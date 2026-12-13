@@ -1,0 +1,56 @@
+/* Sage tokens (docs/DESIGN_SYSTEM.md §1). Each has its light value, then its dark one.
+   `color-scheme` decides which applies: the system's choice unless <html data-theme> says. */
+
+:root {
+  color-scheme: light dark;
+
+  --sn-bg: light-dark(#e2efe9, #0c1513);
+  --sn-surface: light-dark(#ffffff, #13201c);
+  --sn-surface-2: light-dark(#f3f8f6, #172622);
+  --sn-hover: light-dark(#e8f2ee, #1d2f2a);
+  --sn-line: light-dark(#dbe7e2, #22342f);
+  --sn-line-2: light-dark(#c3d5ce, #2f4640);
+  --sn-ink: light-dark(#1c2a26, #e4efea);
+  --sn-ink-2: light-dark(#4c5f59, #a7bab3);
+  --sn-ink-3: light-dark(#53655f, #8aa098);
+  --sn-brand: light-dark(#2f7a6a, #7cc8b4);
+  --sn-brand-hover: light-dark(#25665a, #9ad8c7);
+  --sn-brand-weak: light-dark(#dcefe8, #18332c);
+  --sn-on-brand: light-dark(#ffffff, #0b1a16);
+  --sn-accent: light-dark(#e9785a, #f29a7c);
+  --sn-income: light-dark(#237a4b, #5fd39a);
+  --sn-income-weak: light-dark(#ddf1e4, #133022);
+  --sn-expense: light-dark(#c8452f, #f08a74);
+  --sn-expense-weak: light-dark(#fbe5df, #3a1d17);
+  --sn-warning: light-dark(#a65f00, #f0b35e);
+  --sn-warning-weak: light-dark(#fcefd9, #36290f);
+  --sn-transfer: light-dark(#5d6f80, #9fb0bd);
+  --sn-transfer-weak: light-dark(#e9eff2, #1e2a2f);
+  --sn-plan: light-dark(#cfe0da, #2c3f3a);
+
+  /* Categories. A category keeps its colour whatever its rank. */
+  --sn-cat-rent: light-dark(#8fc2b3, #7fb8a8);
+  --sn-cat-food: light-dark(#f5bd5e, #e8b155);
+  --sn-cat-groc: light-dark(#b9cfae, #a6bf9a);
+  --sn-cat-shop: light-dark(#ef8f7a, #e88470);
+  --sn-cat-trans: light-dark(#8db3d9, #7fa6cf);
+  --sn-cat-util: light-dark(#b4a6d8, #a597cc);
+  --sn-cat-ent: light-dark(#ec7350, #e46c4b);
+  --sn-cat-health: light-dark(#e59ab3, #d88ca6);
+  --sn-cat-edu: light-dark(#d7b98e, #c9ab80);
+  --sn-cat-oth: light-dark(#b8bfbc, #7f8a86);
+
+  /* Dark cards get a hairline instead of a shadow nobody could see. */
+  --sn-shadow-card:
+    0 8px 24px -14px light-dark(rgb(30 80 66 / 0.28), transparent),
+    0 0 0 1px light-dark(transparent, var(--sn-line));
+  --sn-shadow-pop: 0 18px 40px -12px light-dark(rgb(30 80 66 / 0.3), rgb(0 0 0 / 0.6));
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+}

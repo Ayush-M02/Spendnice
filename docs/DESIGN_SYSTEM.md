@@ -11,11 +11,12 @@ Visual source of truth:
 Define tokens as CSS variables for light and dark, and map them into Tailwind v4 with `@theme inline` so classes like `bg-surface text-ink` work. Components use token names only, never hex values.
 
 ```css
-:root { color-scheme: light dark; }
-:root, [data-theme="light"] { /* light values */ }
-[data-theme="dark"] { /* dark values */ }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { /* dark values */ } }
+:root { color-scheme: light dark; --sn-ink: light-dark(#1c2a26, #e4efea); /* … */ }
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"]  { color-scheme: dark; }
 ```
+
+`light-dark()` keeps both values of a token on one line. With no `data-theme`, the system decides.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
@@ -137,7 +138,7 @@ Build each once; features compose them.
 
 ## 7. Theme
 
-- Light, Dark, System (default). Stored in preferences and a cookie so the server renders the right theme with no flash; a tiny inline script sets `data-theme` before paint.
+- Light, Dark, System (default). Stored in preferences and a cookie (`sn_theme`). The server reads the cookie and sets `<html data-theme>`; for System it sets nothing and CSS follows the device. So there is no flash and no inline script to exempt from the CSP (`src/lib/theme.ts`).
 
 ## 8. Logo
 

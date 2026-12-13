@@ -1,0 +1,106 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+@theme inline {
+  /* Remove Tailwind's own palette, so only Sage tokens exist. */
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-bg: var(--sn-bg);
+  --color-surface: var(--sn-surface);
+  --color-surface-2: var(--sn-surface-2);
+  --color-hover: var(--sn-hover);
+  --color-line: var(--sn-line);
+  --color-line-2: var(--sn-line-2);
+  --color-ink: var(--sn-ink);
+  --color-ink-2: var(--sn-ink-2);
+  --color-ink-3: var(--sn-ink-3);
+  --color-brand: var(--sn-brand);
+  --color-brand-hover: var(--sn-brand-hover);
+  --color-brand-weak: var(--sn-brand-weak);
+  --color-on-brand: var(--sn-on-brand);
+  --color-accent: var(--sn-accent);
+  --color-income: var(--sn-income);
+  --color-income-weak: var(--sn-income-weak);
+  --color-expense: var(--sn-expense);
+  --color-expense-weak: var(--sn-expense-weak);
+  --color-warning: var(--sn-warning);
+  --color-warning-weak: var(--sn-warning-weak);
+  --color-transfer: var(--sn-transfer);
+  --color-transfer-weak: var(--sn-transfer-weak);
+  --color-plan: var(--sn-plan);
+  --color-cat-rent: var(--sn-cat-rent);
+  --color-cat-food: var(--sn-cat-food);
+  --color-cat-groc: var(--sn-cat-groc);
+  --color-cat-shop: var(--sn-cat-shop);
+  --color-cat-trans: var(--sn-cat-trans);
+  --color-cat-util: var(--sn-cat-util);
+  --color-cat-ent: var(--sn-cat-ent);
+  --color-cat-health: var(--sn-cat-health);
+  --color-cat-edu: var(--sn-cat-edu);
+  --color-cat-oth: var(--sn-cat-oth);
+
+  --font-*: initial;
+  --font-sans: var(--font-dm-sans), system-ui, sans-serif;
+
+  --radius-*: initial;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  --shadow-*: initial;
+  --shadow-card: var(--sn-shadow-card);
+  --shadow-pop: var(--sn-shadow-pop);
+
+  --text-*: initial;
+  --text-figure-xl: 2.75rem;
+  --text-figure-xl--line-height: 3rem;
+  --text-figure-xl--letter-spacing: -0.02em;
+  --text-figure-xl--font-weight: 700;
+  --text-figure: 1.625rem;
+  --text-figure--line-height: 2rem;
+  --text-figure--letter-spacing: -0.015em;
+  --text-figure--font-weight: 700;
+  --text-page-title: 1.75rem;
+  --text-page-title--line-height: 2.125rem;
+  --text-page-title--letter-spacing: -0.015em;
+  --text-page-title--font-weight: 700;
+  --text-section-title: 1.125rem;
+  --text-section-title--line-height: 1.5rem;
+  --text-section-title--font-weight: 600;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.375rem;
+  --text-body--font-weight: 400;
+  --text-body-strong: 0.9375rem;
+  --text-body-strong--line-height: 1.375rem;
+  --text-body-strong--font-weight: 600;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.125rem;
+  --text-small--font-weight: 400;
+  --text-label: 0.75rem;
+  --text-label--line-height: 1rem;
+  --text-label--letter-spacing: 0.01em;
+  --text-label--font-weight: 600;
+}
+
+@layer base {
+  body {
+    @apply bg-bg font-sans text-body text-ink;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--sn-brand);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

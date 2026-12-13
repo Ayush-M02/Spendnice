@@ -119,6 +119,7 @@ services:
       - { path: apps/web/.env.local, required: false }
     environment:
       API_INTERNAL_URL: http://api:8000
+      NEXT_PUBLIC_APP_ORIGIN: http://localhost:8080
     ports: ["127.0.0.1:3000:3000"]
     depends_on:
       api: { condition: service_healthy }

@@ -1,0 +1,62 @@
+from decimal import Decimal
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from spendnice.core.money import mul_ratio, parse_inr, percent_of, round_half_up
+
+PAISE = st.integers(min_value=0, max_value=10**12)
+
+
+@pytest.mark.parametrize(
+    ("text", "paise"),
+    [
+        ("0", 0),
+        ("450", 45_000),
+        ("450.5", 45_050),
+        ("1,50,000.50", 1_50_000_50),
+        ("150,000.50", 1_50_000_50),
+        ("1,00,00,000", 1_00_00_000_00),
+        (" ₹ 99.01 ", 9_901),
+        ("0.07", 7),
+    ],
+)
+def test_parses_rupees_into_paise(text: str, paise: int) -> None:
+    assert parse_inr(text) == paise
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["", "-1", "+1", "1.234", "1.", ".5", "NaN", "Infinity", "1e3", "1,5,0", "1,50", "१२", "5 0"],
+)
+def test_rejects_malformed_amounts(text: str) -> None:
+    with pytest.raises(ValueError, match="not a valid rupee amount"):
+        parse_inr(text)
+
+
+@given(PAISE)
+def test_parsing_reverses_plain_formatting(paise: int) -> None:
+    assert parse_inr(f"{paise // 100}.{paise % 100:02d}") == paise
+
+
+@pytest.mark.parametrize(("value", "expected"), [("2.5", 3), ("-2.5", -3), ("2.49", 2), ("3.5", 4)])
+def test_rounds_halves_away_from_zero(value: str, expected: int) -> None:
+    assert round_half_up(Decimal(value)) == expected
+
+
+@given(st.integers(-(10**15), 10**15), st.integers(0, 1000), st.integers(1, 1000))
+def test_ratio_matches_exact_decimal_rounding(amount: int, top: int, bottom: int) -> None:
+    result = mul_ratio(amount, top, bottom)
+    assert abs(result * bottom - amount * top) * 2 <= bottom
+    assert mul_ratio(-amount, top, bottom) == -result
+
+
+def test_ratio_needs_a_positive_denominator() -> None:
+    with pytest.raises(ValueError, match="denominator"):
+        mul_ratio(100, 1, 0)
+
+
+@given(PAISE)
+def test_whole_is_one_hundred_percent(paise: int) -> None:
+    assert percent_of(paise, 100) == paise

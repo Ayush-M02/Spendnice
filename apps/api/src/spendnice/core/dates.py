@@ -1,0 +1,46 @@
+"""Calendar dates in the user's time zone. The only place that decides what "today" is."""
+
+from calendar import monthrange
+from datetime import UTC, date, datetime, timedelta
+from typing import Protocol
+from zoneinfo import ZoneInfo
+
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+class HasTimezone(Protocol):
+    """Anything that carries an IANA time zone name, such as a profile."""
+
+    @property
+    def timezone(self) -> str: ...
+
+
+def utc_now() -> datetime:
+    """Return the current instant as an aware UTC datetime."""
+    return datetime.now(UTC)
+
+
+def today_for(user: HasTimezone) -> date:
+    """Return today's calendar date where the user lives."""
+    return utc_now().astimezone(ZoneInfo(user.timezone)).date()
+
+
+def days_in_month(day: date) -> int:
+    """Return the number of days in the month containing `day`."""
+    return monthrange(day.year, day.month)[1]
+
+
+def month_range(day: date) -> tuple[date, date]:
+    """Return the first and last day of the month containing `day`."""
+    return day.replace(day=1), day.replace(day=days_in_month(day))
+
+
+def week_range(day: date) -> tuple[date, date]:
+    """Return the Monday and Sunday of the week containing `day`."""
+    monday = day - timedelta(days=day.weekday())
+    return monday, monday + timedelta(days=6)
+
+
+def format_day_month(day: date) -> str:
+    """Format as `11 Dec`, for copy the API writes. Not locale dependent."""
+    return f"{day.day:02d} {_MONTHS[day.month - 1]}"

@@ -1,0 +1,112 @@
+[project]
+name = "spendnice"
+version = "0.1.0"
+description = "Spendnice API and worker"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "aioboto3>=15.5.0",
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
+    "cryptography>=51.0.1",
+    "fastapi>=0.168.0",
+    "fastapi-cli>=0.0.34",
+    "filetype>=1.2.0",
+    "procrastinate>=3.12.0",
+    "psycopg[binary,pool]>=3.3.10",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "sqlalchemy[asyncio]>=2.1.10",
+    "structlog>=26.1.0",
+    "tzdata>=2026.6",
+    "uvicorn[standard]>=0.56.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<1"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "asyncpg-stubs>=0.32.0",
+    "httpx>=0.29.0",
+    "hypothesis>=6.173.2",
+    "import-linter>=2.17",
+    "lefthook>=2.3.2",
+    "mypy>=2.4.1",
+    "pip-audit>=2.10.1",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.7",
+    "testcontainers[minio,postgres]>=4.15.0",
+    "time-machine>=3.6.0",
+    "types-aioboto3[s3]>=15.5.0",
+]
+
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "S", "T20", "SIM", "RUF", "ASYNC", "PT", "DTZ", "TID251"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"builtins.float".msg = "Money is integer paise; use core.money for ratios."
+"datetime.datetime.now".msg = "Domain code takes `today` as an argument; use core.dates at the edges."
+"datetime.date.today".msg = "Domain code takes `today` as an argument; use core.dates at the edges."
+
+[tool.ruff.lint.per-file-ignores]
+"src/spendnice/core/**" = ["TID251"]
+"tests/**" = ["S", "TID251"]
+
+[tool.mypy]
+strict = true
+python_version = "3.13"
+files = ["src", "tests", "alembic"]
+mypy_path = ["src", "."]
+explicit_package_bases = true
+plugins = ["pydantic.mypy"]
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
+
+[[tool.mypy.overrides]]
+module = ["testcontainers.*", "filetype.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--strict-markers --strict-config --import-mode=importlib --cov=spendnice --cov-report=term-missing:skip-covered --cov-fail-under=80"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+filterwarnings = ["error", "ignore::DeprecationWarning:testcontainers.*", "ignore::DeprecationWarning:botocore.*"]
+
+[tool.coverage.run]
+branch = true
+omit = ["src/spendnice/main.py", "src/spendnice/worker/app.py"]
+
+[tool.importlinter]
+root_package = "spendnice"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "core does not import modules"
+type = "forbidden"
+source_modules = ["spendnice.core", "spendnice.db.base"]
+forbidden_modules = ["spendnice.modules"]
+
+[[tool.importlinter.contracts]]
+name = "domain code does no I/O"
+type = "forbidden"
+source_modules = ["spendnice.modules.*.domain"]
+forbidden_modules = ["sqlalchemy", "fastapi", "spendnice.core.db", "spendnice.core.storage"]
+
+[[tool.importlinter.contracts]]
+name = "modules do not form cycles"
+type = "acyclic_siblings"
+ancestors = ["spendnice.modules"]

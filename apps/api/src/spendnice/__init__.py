@@ -1,0 +1,1 @@
+"""Spendnice API."""

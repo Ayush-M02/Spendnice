@@ -1,0 +1,93 @@
+"""Decide what an upload is from its bytes. Extensions and MIME types are ignored."""
+
+import codecs
+import zipfile
+from enum import StrEnum
+from typing import BinaryIO, Final
+
+import filetype
+
+from spendnice.core.errors import ErrorCode, StatementImportError
+
+_HEADER_BYTES = 8192
+_OLE2_MAGIC = bytes.fromhex("D0CF11E0A1B11AE1")
+
+
+class FileType(StrEnum):
+    PDF = "pdf"
+    CSV = "csv"
+    XLS = "xls"
+    XLSX = "xlsx"
+    JPEG = "jpeg"
+    PNG = "png"
+    WEBP = "webp"
+    HEIC = "heic"
+
+
+STATEMENT_TYPES: Final = frozenset({FileType.PDF, FileType.CSV, FileType.XLS, FileType.XLSX})
+PROFILE_PHOTO_TYPES: Final = frozenset({FileType.JPEG, FileType.PNG, FileType.WEBP})
+ATTACHMENT_TYPES: Final = PROFILE_PHOTO_TYPES | {FileType.HEIC, FileType.PDF}
+
+_IMAGE_MIME_TYPES: Final = {
+    "image/jpeg": FileType.JPEG,
+    "image/png": FileType.PNG,
+    "image/webp": FileType.WEBP,
+    "image/heic": FileType.HEIC,
+}
+
+
+def require_file_type(file: BinaryIO, allowed: frozenset[FileType]) -> FileType:
+    """Return the file's real type, or raise if it is unknown or not allowed here."""
+    found = sniff_file_type(file)
+    if found is None or found not in allowed:
+        raise StatementImportError(
+            "file type not allowed",
+            code=ErrorCode.UNSUPPORTED_FILE,
+            meta={"detected": found},
+        )
+    return found
+
+
+def sniff_file_type(file: BinaryIO) -> FileType | None:
+    """Identify a seekable file by content, leaving it rewound to the start."""
+    file.seek(0)
+    header = file.read(_HEADER_BYTES)
+    file.seek(0)
+    try:
+        return _sniff(header, file)
+    finally:
+        file.seek(0)
+
+
+def _sniff(header: bytes, file: BinaryIO) -> FileType | None:
+    if header.startswith(b"%PDF-"):
+        return FileType.PDF
+    if header.startswith(_OLE2_MAGIC):
+        return FileType.XLS
+    if header.startswith(b"PK\x03\x04"):
+        return FileType.XLSX if _is_xlsx(file) else None
+    image = filetype.guess(header)
+    if image is not None:
+        return _IMAGE_MIME_TYPES.get(image.mime)
+    return FileType.CSV if _is_delimited_text(file) else None
+
+
+def _is_xlsx(file: BinaryIO) -> bool:
+    try:
+        with zipfile.ZipFile(file) as archive:
+            names = set(archive.namelist())
+    except zipfile.BadZipFile:
+        return False
+    # Word and PowerPoint files also have [Content_Types].xml; macro workbooks are refused.
+    has_workbook = {"[Content_Types].xml", "xl/workbook.xml"} <= names
+    return has_workbook and "xl/vbaProject.bin" not in names
+
+
+def _is_delimited_text(file: BinaryIO) -> bool:
+    data = file.read()
+    is_utf16 = data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE))
+    try:
+        text = data.decode("utf-16" if is_utf16 else "utf-8-sig")
+    except UnicodeDecodeError:
+        return False
+    return bool(text.strip()) and "\x00" not in text and any(sep in text for sep in ",;\t|")

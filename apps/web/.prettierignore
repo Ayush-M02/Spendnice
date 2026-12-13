@@ -1,0 +1,5 @@
+.next
+pnpm-lock.yaml
+src/api/generated
+next-env.d.ts
+CLAUDE.md

@@ -1,0 +1,23 @@
+# Run the production images locally: the strict CSP, read-only filesystems and JSON logs.
+#   docker compose -f docker-compose.yml -f docker-compose.prod-check.yml up --build
+# CI runs the Playwright tests against this.
+
+services:
+  api:
+    build: { target: production }
+    image: spendnice-api:prod
+    command: !reset null
+    environment: { ENV: staging }
+    read_only: true
+    tmpfs: [/tmp]
+  worker:
+    build: { target: production }
+    image: spendnice-api:prod
+    environment: { ENV: staging }
+    read_only: true
+    tmpfs: [/tmp]
+  web:
+    build: { target: production }
+    image: spendnice-web:prod
+    read_only: true
+    tmpfs: [/tmp, /app/.next/cache]

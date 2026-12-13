@@ -1,0 +1,192 @@
+# Architecture
+
+How Spendnice is built and why. The stack is a **recommendation** (Python backend chosen by Ayush on 13 Dec 2026). If you change a part of it, update this file first, then the `CLAUDE.md` files and any doc that names the old choice.
+
+## 1. Goals that shape the design
+
+- **Correct money maths**: one implementation of every formula, consistent on every screen.
+- **Private by default**: statements and transactions are sensitive personal data (India's DPDP Act 2023).
+- **Simple to run**: one database, three processes (web, api, worker), no microservices.
+- **Modular**: each feature is a module with a public API, so it can grow without rewrites.
+- **Fast on phones**: most users will open it on a mid-range Android phone.
+
+## 2. Stack
+
+### Backend (`apps/api`)
+| Concern | Choice | Why |
+|---|---|---|
+| Language and tooling | Python 3.13, **uv** (deps, lockfile, venv) | Fast, reproducible installs |
+| Web framework | **FastAPI** | Async, typed, generates the OpenAPI contract the frontend is built from |
+| Validation | **Pydantic v2**; **pydantic-settings** for env | One model per request/response shape |
+| ORM | **SQLAlchemy 2.0** (async) with **asyncpg** | Mature, typed `select()` API |
+| Migrations | **Alembic** (autogenerate from SQLAlchemy models, reviewed by hand) | Versioned, reversible schema changes |
+| Database | **PostgreSQL 16+** | Constraints, `bigint` money, trigram search, also hosts the job queue |
+| Background jobs | **Procrastinate** (Postgres-based task queue, async) | Durable jobs without adding Redis. It has no asyncpg connector, so it brings **psycopg** for its own connections; our queries stay on asyncpg |
+| Auth | In-house **session auth**: **pwdlib[argon2]** password hashing, opaque session tokens stored hashed in Postgres, HttpOnly cookies; **Authlib** for optional Google sign-in | Small, auditable, no third-party user store |
+| Files | **aioboto3** to an S3-compatible private bucket (AWS S3 `ap-south-1` or Cloudflare R2; MinIO locally) | MinIO withdrew its own images, so we pin Chainguard's build of it by digest |
+| Statement parsing | CSV: stdlib `csv` + `charset-normalizer`; XLSX: **openpyxl** (read-only, values only) with **defusedxml**; XLS: **xlrd**; PDF: **pdfplumber** (pdfminer.six, supports passwords); type sniffing: **filetype** + own checks | Covers PDF, CSV, XLS, XLSX safely |
+| Images | **Pillow** | Re-encode profile photos, strip EXIF |
+| Encryption | **cryptography** (AES-256-GCM) | Short-lived secrets (PDF passwords in job payloads) |
+| Logging | **structlog** (JSON) with contextvars | Structured, request-scoped |
+| Errors | **sentry-sdk** (optional) | |
+| Email | Resend Python SDK or AWS SES via one `core/mailer.py` | |
+| Tests | **pytest**, pytest-asyncio, httpx `AsyncClient`, **testcontainers** (Postgres, MinIO), **Hypothesis**, polyfactory | |
+| Quality | **ruff** (lint + format), **mypy --strict**, **import-linter**, pip-audit | |
+| Server | **uvicorn** behind Caddy (`fastapi dev` locally, for reload) | |
+
+### Frontend (`apps/web`)
+| Concern | Choice |
+|---|---|
+| Framework | **Next.js 16** (App Router, Server Components), React, TypeScript strict, pnpm |
+| API client | **Orval** generates a typed client, TanStack Query hooks and **Zod** schemas from the API's OpenAPI file |
+| Data | Server components fetch on the server; **TanStack Query** for client mutations and import polling |
+| UI | **Tailwind CSS v4** mapped to Sage tokens, **Radix UI** primitives, line icons (lucide style), DM Sans via `next/font` |
+| Forms | **React Hook Form** + generated Zod schemas |
+| Charts | Small in-house SVG components with **d3-shape** / **d3-scale** (donut with category icons inside slices) |
+| Tests | **Vitest**, Testing Library, **Playwright** (end to end across web + api) |
+| Quality | ESLint (boundaries, no-console), Prettier, `tsc --noEmit` |
+
+### Platform
+| Concern | Choice |
+|---|---|
+| Entry point | **Caddy** reverse proxy: `/api/*` → FastAPI, everything else → Next.js. One origin, so cookies are first-party and no CORS is needed |
+| Containers | Docker images for `web` and `api` (the worker uses the api image). Docker Compose locally |
+| Hosting | Any container host in or near India (Render, Railway, Fly.io, AWS ECS); managed Postgres with backups and point-in-time recovery |
+| CI | GitHub Actions: ruff, mypy, import-linter, pytest, pip-audit; eslint, tsc, vitest, pnpm audit; Playwright smoke; check generated client is up to date |
+
+## 3. System overview
+
+```mermaid
+flowchart LR
+  B[Browser] -->|HTTPS| C[Caddy]
+  C -->|/*| W[Next.js web]
+  C -->|/api/*| A[FastAPI api]
+  W -->|server-side fetch with session cookie| A
+  A --> SVC[Module services]
+  SVC --> DOM[Pure domain functions]
+  SVC --> REPO[Repositories: SQLAlchemy]
+  REPO --> DB[(PostgreSQL)]
+  SVC -->|defer job| DB
+  WK[Procrastinate worker] --> DB
+  WK --> S3[(Private object storage)]
+  A --> S3
+```
+
+- **Browser → API** (client mutations, uploads, polling) goes through Caddy at `/api/v1/...`.
+- **Next.js server → API** (server component data loading) calls `API_INTERNAL_URL` directly and forwards the session cookie and `x-request-id`.
+- The **worker** shares the API codebase and database; it never serves HTTP. It exits if it loses the database, so every host must restart it automatically.
+- The API trusts `X-Forwarded-For` only from Caddy's address (`FORWARDED_ALLOW_IPS`). Set it in every environment, or IP rate limits treat all visitors as one.
+
+## 4. Backend layers
+
+| Layer | Lives in | Does | Must not |
+|---|---|---|---|
+| **Router** | `modules/*/router.py` | Declare path, dependencies (`CurrentUser`, `DbSession`, rate limit), call one service function, return a response schema | Contain business rules or queries |
+| **Service** | `modules/*/service.py` | Orchestrate a use case in one DB transaction; call domain functions; defer jobs after commit; record audit events | Know about HTTP (no `Request`, no status codes) |
+| **Domain** | `modules/*/domain/*.py` | Pure functions: balances, budget alert state and copy, emergency fund, dedupe, categorisation rules | Do I/O, read the clock, import SQLAlchemy or FastAPI |
+| **Repository** | `modules/*/repository.py` | All queries for the module's tables; `user_id` required | Be imported outside its module |
+| **Core** | `core/*` | Config, DB engine, errors, logging, security, money, dates, storage, crypto, rate limit, mailer | Import from `modules` |
+
+import-linter contracts enforce: `core` must not import `modules`; `domain` must not import `sqlalchemy`, `fastapi` or `core.db`; modules import each other only through the package `__init__`.
+
+**Why this gives "no duplicate code"**: each formula has one domain function, each table one repository, each input one Pydantic schema (and the frontend's types and Zod schemas are generated from it), and every error path goes through one set of exception handlers.
+
+## 5. Modules
+
+| Module | Owns | Main endpoints |
+|---|---|---|
+| `auth` | Users, sessions, password hashing, verification and reset tokens, `CurrentUser` dependency | `POST /auth/sign-up`, `/auth/sign-in`, `/auth/sign-out`, `/auth/verify-email`, `/auth/forgot-password`, `/auth/reset-password`, `GET /auth/me` |
+| `profile` | Name, phone, city, household type, photo | `GET/PATCH /profile`, `PUT/DELETE /profile/photo` |
+| `preferences` | Theme, alerts, humour, threshold, email prefs | `GET/PATCH /preferences` |
+| `categories` | The category **registry** (code) and seed | `GET /categories` |
+| `accounts` | Bank accounts, cards, cash (labels only; no opening balances) | `GET/POST/PATCH /accounts` |
+| `transactions` | CRUD, search, filters, soft delete, restore | `GET/POST /transactions`, `PATCH/DELETE /transactions/{id}`, `POST /transactions/{id}/restore` |
+| `wallet` | Wallet View read model: period, KPIs, donut, category detail | `GET /wallet/summary?mode=&m=&from=&to=`, `GET /wallet/categories/{id}` |
+| `budgets` | Overall + category budgets, budget vs actual | `GET /budgets?month=`, `PUT /budgets/overall`, `PUT/DELETE /budgets/categories/{id}`, `GET /budgets/vs-actual` |
+| `alerts` | Alert engine, humorous and serious copy, breach detection | `GET /alerts?month=` (also returned inside write responses as `breaches`) |
+| `emergency_fund` | Calculator inputs and result, essentials suggestion | `GET/PUT /emergency-fund`, `GET /emergency-fund/suggested-essentials` |
+| `imports` | Upload, extraction task, parsers, bank adapters, categoriser, dedupe, review, commit | `POST /imports`, `GET /imports/{id}`, `PATCH /imports/{id}/rows`, `POST /imports/{id}/commit`, `POST /imports/{id}/cancel`, `POST /imports/{id}/password` |
+| `attachments` | Receipt uploads | `POST /transactions/{id}/attachment`, `GET /attachments/{id}` (signed redirect) |
+| `exports` | CSV export (Excel, PDF later), full data export | `GET /exports/transactions.csv`, `POST /exports/my-data` |
+| `audit` | Append-only security events | internal only |
+| `system` | Health checks, public limits | `GET /health`, `/health/ready`, `/config` |
+| `account` | Delete account | `DELETE /me` (re-auth) |
+
+All routes are under `/api/v1`. Every route except sign-up, sign-in, verify, forgot/reset password and health requires a session.
+
+## 6. Key flows
+
+### 6.1 Manual transaction
+1. The dialog form validates with the generated Zod schema `CreateTransactionBody`.
+2. `useApiMutation(createTransaction)` posts to `/api/v1/transactions`.
+3. Router: `CurrentUser`, rate limit, Pydantic `TransactionCreate` (extra fields forbidden).
+4. Service (one transaction): check the category matches the type, the account belongs to the user, the date is between 01 Sep 2026 and today; compute alert states before and after; insert; commit.
+5. Response: the created transaction plus `breaches` (list of budgets that just crossed a threshold). The client shows "Transaction saved" with Undo and a breach toast if needed, then `router.refresh()` so server components reload.
+
+### 6.2 Statement import
+```mermaid
+sequenceDiagram
+  participant U as Browser
+  participant A as FastAPI
+  participant S3 as Private storage
+  participant DB as Postgres
+  participant W as Worker
+  U->>A: POST /api/v1/imports (multipart, ≤10 MB)
+  A->>A: auth, rate limit, stream to temp file with byte cap, magic-byte check
+  A->>S3: put object (random key, SSE)
+  A->>DB: imports row (queued) + defer imports.extract(import_id)
+  A-->>U: 202 {import_id}
+  W->>S3: get object
+  W->>W: parse with limits → normalise → classify type → categorise → dedupe
+  W->>DB: import_rows, status=ready (or needs_password / failed)
+  W->>S3: delete object (finally)
+  U->>A: GET /imports/{id} every 1.5 s (TanStack Query polling)
+  U->>A: PATCH rows (type, category, selected), then POST commit
+  A->>DB: create transactions in one DB transaction, return breaches
+```
+- Encrypted PDF: the worker sets `needs_password`; the user posts the password to `/imports/{id}/password`; the API encrypts it (AES-256-GCM) into the deferred job's arguments; the worker decrypts in memory; the job row is deleted on completion. The password is never stored in a table or logged. Because the file is deleted only after a successful read or a final failure, a `needs_password` import keeps its object until the password arrives or the 24 h lifecycle rule removes it.
+- Nothing becomes a transaction until the user saves on the review screen.
+- Rows dated before 01 Sep 2026 are skipped and counted.
+- Cancel sets `cancelled`; the worker checks status between stages and stops.
+
+### 6.3 Wallet View
+`app/(app)/wallet/page.tsx` (server component) reads the period from search params and calls `GET /api/v1/wallet/summary` via `serverApi()`. The API runs aggregate SQL (sums by type and category with indexes on `(user_id, date)`), passes them to `wallet/domain/kpis.py`, and returns ready-to-draw values in paise. The web formats and draws; it does no maths.
+
+### 6.4 Budget alerts
+`alerts/domain/engine.py` takes budgets, month spend, the previous 3 months' over/under history, threshold and `today`, and returns alert states plus final text from `alerts/domain/copy.py` (humorous or serious per preference). The same function feeds `GET /alerts`, the bell count and breach detection after writes.
+
+## 7. Data and caching
+- User data responses send `Cache-Control: private, no-store`. Next.js pages that show user data are dynamic.
+- After a mutation, the client calls `router.refresh()` (and invalidates TanStack queries) so server components refetch.
+- The category list is static and cacheable.
+- Aggregations happen in SQL; no N+1 loops.
+
+## 8. Configuration
+- API: `core/config.py` (`Settings` from pydantic-settings) loads and validates env at startup; the process exits if anything is missing.
+- Web: `src/lib/env.ts` validates server env with Zod; only `NEXT_PUBLIC_*` values reach the browser.
+- Limits and constants: `core/limits.py` (API). The web reads limits it needs for hints (e.g. max upload size) from `GET /api/v1/config`, so they are defined once.
+
+## 9. Environments
+| Env | Database | Storage | Notes |
+|---|---|---|---|
+| local | Docker Postgres | MinIO | Demo user (Ananya Iyer sample data, dated from 01 Sep 2026) |
+| test | Testcontainers Postgres per session, transaction rollback per test | MinIO container | |
+| staging | Managed Postgres | Private bucket | Same config shape as production |
+| production | Managed Postgres in an India region, PITR, daily backups | Private bucket, SSE, 24 h lifecycle on `statements/` | Sentry on, `LOG_LEVEL=INFO` |
+
+## 10. Scaling path (when needed, not before)
+1. Monthly rollup table (`monthly_category_spend`) if aggregates slow down.
+2. More worker replicas (Procrastinate locks jobs safely).
+3. More API replicas behind Caddy (stateless; sessions are in Postgres).
+4. Redis only if rate limiting or caching in Postgres becomes a bottleneck.
+
+## 11. Decisions log
+| Date | Decision |
+|---|---|
+| 13 Dec 2026 | Two screens (Wallet View, Budget); Settings and Profile at sidebar bottom |
+| 13 Dec 2026 | Sage design system; wordmark option D, app icon "s with smile" |
+| 13 Dec 2026 | Transfer type for uploads and edits; manual entry offers Income and Expense only |
+| 13 Dec 2026 | Money stored as integer paise |
+| 13 Dec 2026 | No opening balances; Starting amount comes from recorded transactions only |
+| 13 Dec 2026 | Earliest allowed transaction date 01 Sep 2026 |
+| 13 Dec 2026 | Python backend (FastAPI, SQLAlchemy, Alembic) with a Next.js frontend; frontend client generated from OpenAPI |

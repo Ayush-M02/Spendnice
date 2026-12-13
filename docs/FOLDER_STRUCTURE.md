@@ -1,0 +1,194 @@
+# Folder structure
+
+Put every file where this map says. If something has no obvious home, add it here in the same change.
+
+```text
+spendnice/
+├── CLAUDE.md                        # Root rules (Claude Code reads every session)
+├── README.md                        # Human setup guide
+├── Makefile                         # setup, dev, migrate, migration, seed, api-client, lint, test, e2e, check
+├── docker-compose.yml               # db (Postgres), minio, create-bucket, migrate, api, worker, web, caddy
+├── docker-compose.prod-check.yml    # overlay: run the production images locally and in CI
+├── Caddyfile                        # /api/* -> api:8000, /* -> web:3000, security headers
+├── openapi.json                     # Exported API contract (generated; committed so CI can diff it)
+├── .claude/settings.json            # Claude Code permissions (blocks reading .env files)
+├── .github/workflows/ci.yml
+├── docs/                            # This folder
+├── docker/                          # files mounted into containers
+│   ├── postgres/init.sql            # the two DB roles (also used by the API tests)
+│   └── minio/                       # start.sh (encryption key), create-bucket.sh (bucket, 24 h lifecycle)
+├── lefthook.yml                     # pre-commit hooks
+├── e2e/                             # Playwright tests across web + api
+│   ├── playwright.config.ts
+│   ├── tests/                       # one spec per user flow
+│   └── fixtures/statements/         # anonymised sample statements (CSV, XLSX, XLS, PDF, locked PDF)
+│
+├── apps/api/                        # ── Python backend ──
+│   ├── CLAUDE.md
+│   ├── pyproject.toml               # deps, ruff, mypy, pytest, import-linter config
+│   ├── uv.lock
+│   ├── .env.example
+│   ├── Dockerfile
+│   ├── alembic.ini
+│   ├── alembic/
+│   │   ├── env.py                   # async engine, imports spendnice.db.models for autogenerate
+│   │   ├── sql/                     # SQL run by migrations (the job queue schema)
+│   │   └── versions/                # migrations, never edited once applied
+│   ├── src/spendnice/
+│   │   ├── main.py                  # entry point: app = create_app(get_settings())
+│   │   ├── app_factory.py           # create_app(): middleware, exception handlers, routers (reads no env)
+│   │   ├── api.py                   # mounts every module router under /api/v1
+│   │   ├── core/                    # infrastructure; must not import modules
+│   │   │   ├── config.py            # Settings (pydantic-settings)
+│   │   │   ├── limits.py            # sizes, row caps, timeouts, EARLIEST_TRANSACTION_DATE
+│   │   │   ├── db.py                # async engine, session factory, DbSession dependency
+│   │   │   ├── errors.py            # AppError + subclasses + ErrorCode
+│   │   │   ├── error_handlers.py    # FastAPI exception handlers → error envelope
+│   │   │   ├── logging.py           # structlog setup, redaction, get_logger
+│   │   │   ├── request_context.py   # contextvars: request_id, user_id
+│   │   │   ├── middleware.py        # request id, access log, error boundary, body size guard
+│   │   │   ├── security.py          # password hashing (pwdlib), token generation and hashing
+│   │   │   ├── csrf.py              # Origin / Sec-Fetch-Site check for unsafe methods
+│   │   │   ├── rate_limit.py        # Postgres sliding-window limiter + RateLimit dependency
+│   │   │   ├── money.py             # parse_inr, mul_ratio, percent_of, round_half_up
+│   │   │   ├── dates.py             # today_for(user), month_range, week_range, days_in_month
+│   │   │   ├── storage.py           # put_private, open_stream, delete, signed_get_url
+│   │   │   ├── crypto.py            # AES-256-GCM encrypt/decrypt with key ids
+│   │   │   ├── file_types.py        # magic-byte sniffing and allowlists
+│   │   │   ├── csv_safe.py          # CSV writer with formula-injection escaping
+│   │   │   ├── mailer.py
+│   │   │   ├── audit.py             # record_audit_event()
+│   │   │   ├── validators.py        # shared Pydantic validators (no control chars, INR amounts, date range)
+│   │   │   └── tasks.py             # task_with_context: args validation, log context, retries
+│   │   ├── db/
+│   │   │   ├── base.py              # DeclarativeBase, naming convention, common columns
+│   │   │   └── models.py            # imports every module's models (for Alembic)
+│   │   ├── modules/
+│   │   │   ├── auth/                # router, schemas, service, repository, models, deps.py (CurrentUser)
+│   │   │   ├── profile/
+│   │   │   ├── preferences/
+│   │   │   ├── categories/
+│   │   │   │   ├── registry.py      # THE category list: id, name, type, colour token, icon, essential
+│   │   │   │   └── seed.py
+│   │   │   ├── accounts/
+│   │   │   ├── transactions/
+│   │   │   │   ├── __init__.py      # public API
+│   │   │   │   ├── router.py
+│   │   │   │   ├── schemas.py
+│   │   │   │   ├── service.py
+│   │   │   │   ├── repository.py
+│   │   │   │   ├── models.py
+│   │   │   │   └── domain/          # normalise_description.py, validation rules
+│   │   │   ├── wallet/
+│   │   │   │   └── domain/          # period.py, kpis.py, category_detail.py
+│   │   │   ├── budgets/
+│   │   │   │   └── domain/          # amount.py (budget for month/week, elapsed fraction)
+│   │   │   ├── alerts/
+│   │   │   │   └── domain/          # engine.py, copy.py, breach.py
+│   │   │   ├── emergency_fund/
+│   │   │   │   └── domain/          # calc.py, essentials.py
+│   │   │   ├── imports/
+│   │   │   │   ├── router.py  schemas.py  service.py  repository.py  models.py
+│   │   │   │   ├── tasks.py         # imports.extract task
+│   │   │   │   ├── parsers/         # csv_parser.py, xlsx_parser.py, xls_parser.py, pdf_parser.py → RawRow
+│   │   │   │   ├── banks/           # generic.py, hdfc.py, icici.py, sbi.py adapters
+│   │   │   │   └── domain/          # normalise.py, classify_type.py, categorise.py, dedupe.py
+│   │   │   ├── attachments/
+│   │   │   ├── exports/
+│   │   │   ├── audit/
+│   │   │   ├── account/             # delete my account, export my data
+│   │   │   └── system/              # /health, /health/ready, /config (public, no tables)
+│   │   ├── worker/
+│   │   │   ├── app.py               # entry point: the worker's Procrastinate App
+│   │   │   ├── factory.py           # build_task_app(): imports module tasks; also used by the API to queue jobs
+│   │   │   └── periodic.py          # purge jobs: rate limits, import_rows (7 d), soft-deleted transactions (30 d)
+│   │   └── scripts/
+│   │       ├── create_env_files.py  # make setup: missing .env files with fresh keys
+│   │       ├── export_openapi.py
+│   │       └── seed_demo.py         # refuses to run in production
+│   └── tests/
+│       ├── conftest.py              # Testcontainers Postgres and MinIO, async client, log capture
+│       ├── support.py               # helpers for tests: settings, databases, constants
+│       ├── unit/<module>/           # domain tests (pytest + Hypothesis)
+│       └── integration/<module>/    # endpoint + repository tests, cross-user tests
+│
+└── apps/web/                        # ── Next.js frontend ──
+    ├── CLAUDE.md
+    ├── package.json  pnpm-lock.yaml
+    ├── .env.example
+    ├── Dockerfile
+    ├── next.config.ts
+    ├── orval.config.ts              # input ../../openapi.json → src/api/generated
+    ├── eslint.config.mjs  vitest.config.ts  tsconfig.json
+    ├── public/brand/                # wordmark (light, dark), app icon, favicons
+    └── src/
+        ├── proxy.ts                 # Next.js 16 proxy: redirect to /sign-in if no session cookie, CSP nonce
+        ├── instrumentation.ts       # validates env at startup
+        ├── api/
+        │   ├── index.ts             # the only import path for the client: `@/api`
+        │   └── generated/           # Orval output. Never edit by hand
+        ├── app/
+        │   ├── layout.tsx  global-error.tsx  not-found.tsx
+        │   ├── (auth)/              # sign-in, sign-up, forgot-password, reset-password, verify-email
+        │   └── (app)/
+        │       ├── layout.tsx       # loads /auth/me; Sidebar, TopBar, BottomTabs
+        │       ├── page.tsx         # redirect('/wallet')
+        │       ├── wallet/          # page.tsx, loading.tsx, error.tsx
+        │       ├── budget/          # page.tsx, loading.tsx, error.tsx
+        │       ├── settings/page.tsx
+        │       └── profile/page.tsx
+        ├── features/                # one folder per feature; import others only via index.ts
+        │   ├── transactions/        # AddTransactionMenu, ManualEntryForm, TransactionsCard, EditTransactionDialog
+        │   ├── imports/             # UploadDropzone, PasswordPrompt, ImportProgress, ReviewTable
+        │   ├── wallet/              # PeriodFilter, KpiRow, SpendDonut, CategoryDetail
+        │   ├── emergency-fund/      # EmergencyFundCard
+        │   ├── budgets/             # OverallBudgetForm, CategoryBudgetsTable, BudgetVsActual
+        │   ├── alerts/              # AlertCard, AlertBell, BreachToast
+        │   ├── settings/
+        │   └── profile/
+        ├── components/
+        │   ├── ui/                  # design-system primitives (see DESIGN_SYSTEM.md)
+        │   ├── charts/              # Donut, BarChart
+        │   ├── layout/              # Sidebar, TopBar, BottomTabs, PageHeader, ThemeToggle, ErrorCard, Providers
+        │   └── category/            # CategoryIcon, CategoryTag (from the /categories response)
+        ├── lib/
+        │   ├── env.ts               # Zod-validated env
+        │   ├── format.ts            # formatINR, formatDate, formatRange, formatFileSize (display only)
+        │   ├── csp.ts               # the Content-Security-Policy
+        │   ├── theme.ts             # theme cookie and <html data-theme>
+        │   ├── toast.ts             # showToast(); drawn by components/ui/Toast
+        │   ├── api/
+        │   │   ├── fetcher.ts       # Orval mutator: base URL, credentials, request id, error envelope
+        │   │   ├── server.ts        # serverApi(): server-side calls forwarding cookie
+        │   │   ├── mutation.ts      # useApiMutation(): toasts, field errors, refresh
+        │   │   └── errors.ts        # ApiError type, applyFieldErrors()
+        │   ├── logger.ts            # pino (server only), same fields and redaction list as the API
+        │   └── report-error.ts      # Sentry wrapper
+        └── styles/
+            ├── globals.css
+            └── tokens.css           # Sage tokens (light + dark)
+```
+
+## Naming
+
+| Thing | Convention | Example |
+|---|---|---|
+| Python modules and files | snake_case | `classify_type.py` |
+| Python classes | PascalCase | `TransactionCreate`, `BudgetAlert` |
+| Python tests | `test_<thing>.py`, mirroring `src` | `tests/unit/alerts/test_engine.py` |
+| React component files | PascalCase | `SpendDonut.tsx` |
+| Other TS files | kebab-case | `report-error.ts` |
+| DB tables and columns | snake_case, plural tables | `category_budgets.amount_paise` |
+| JSON fields in the API | snake_case (Orval keeps them; do not remap) | `amount_paise` |
+| API paths | plural nouns, kebab-case, `/api/v1` | `/api/v1/emergency-fund` |
+| Tasks | `module.verb` | `imports.extract` |
+| Error codes | SCREAMING_SNAKE | `IMPORT_FILE_TOO_LARGE` |
+| Log events | dotted, past tense | `transaction.created` |
+
+## Where does this go?
+
+- A formula about money, budgets, periods or alerts → API `modules/<module>/domain/`.
+- Infrastructure used by two or more API modules → API `core/`.
+- A UI piece used by two or more features → web `components/`; by one feature → `features/<feature>/`.
+- A number that limits something → `core/limits.py` (the web reads it from `/api/v1/config`).
+- A new table → SQLAlchemy model in the owning module's `models.py`, then an Alembic migration.

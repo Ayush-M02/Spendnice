@@ -1,0 +1,26 @@
+# lefthook ships as a dev dependency of the API, so no global install is needed.
+lefthook: uv run --project apps/api lefthook
+
+pre-commit:
+  parallel: true
+  commands:
+    ruff-check:
+      root: apps/api/
+      glob: "*.py"
+      run: uv run ruff check {staged_files}
+    ruff-format:
+      root: apps/api/
+      glob: "*.py"
+      run: uv run ruff format --check {staged_files}
+    eslint:
+      root: apps/web/
+      glob: "*.{ts,tsx,mjs}"
+      exclude:
+        - "apps/web/src/api/generated/**"
+      run: pnpm exec eslint --no-warn-ignored {staged_files}
+    prettier:
+      root: apps/web/
+      glob: "*.{ts,tsx,mjs,css,json}"
+      exclude:
+        - "apps/web/src/api/generated/**"
+      run: pnpm exec prettier --check --ignore-unknown {staged_files}

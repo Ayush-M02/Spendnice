@@ -1,0 +1,3 @@
+# esbuild's postinstall only re-checks a binary that pnpm has already installed.
+allowBuilds:
+  esbuild: false

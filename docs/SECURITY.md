@@ -1,0 +1,148 @@
+# Security
+
+Spendnice holds bank statements and spending history: treat every byte as sensitive personal and financial data. These rules are mandatory. A pull request that breaks one is not done.
+
+## 1. Principles
+
+1. **Deny by default.** Every API route needs a session unless it is on the short public list (sign-up, sign-in, verify email, forgot/reset password, health, config). Routers get `CurrentUser` as a router-level dependency.
+2. **Never trust the client.** Re-validate everything in the API: ids, types, sizes, file contents, ownership. The web's validation is only for a better experience.
+3. **Least data.** Collect only what a feature needs; delete statements after extraction; never store full account or card numbers.
+4. **Least privilege.** The API's DB role cannot change the schema; Alembic runs with a separate migration role. Storage credentials can only touch the Spendnice bucket.
+5. **Defence in depth.** Pydantic validation + ownership checks + DB constraints + headers + rate limits.
+6. **Fail closed.** On any doubt (unknown file type, failed check, missing session), refuse and log.
+
+## 2. Authentication (in-house sessions, `modules/auth`)
+
+| Topic | Rule |
+|---|---|
+| Method | Email + password; Google sign-in optional (Authlib, OpenID Connect with `state` and PKCE). Email must be verified before importing statements |
+| Passwords | 12–128 characters. Check against breached passwords (Have I Been Pwned k-anonymity range API; fail open with a `warn` log if unreachable). Hash with **pwdlib argon2id** (`core/security.py`); rehash on login if parameters change. Never log or return them |
+| Session token | 32 random bytes (`secrets.token_urlsafe(32)`) in the cookie; only its SHA-256 hash is stored in `sessions` |
+| Cookie | `__Host-sn_session`, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`. Idle expiry 7 days (sliding), absolute 30 days |
+| Session fixation | New session on every sign-in; old one deleted |
+| Sign out | Deletes the session row and clears the cookie. Password change deletes all other sessions |
+| Brute force | Rate limit by IP and by email (§7) plus account backoff: after 10 failures, lock for 15 minutes. Same message for unknown email and wrong password: "Email or password is incorrect." Constant-time comparison; hash a dummy password when the user does not exist so timing is equal |
+| Tokens (verify, reset, change email) | Random, stored hashed, single use, expire in 24 h (verify) and 1 h (reset). Sent only by email. Forgot-password always answers "If that email exists, we've sent a link." |
+| Re-authentication | Changing email or password, exporting all data and deleting the account require the current password |
+| 2FA | Plan TOTP (pyotp) later; not in v1 |
+
+`CurrentUser` (`modules/auth/deps.py`) is the only way to get the user in a route. It reads the cookie, looks up the hashed token, checks expiry and `password_changed_at`, refreshes `last_seen_at` at most once a minute, binds `user_id` into the log context, and raises `UnauthorizedError` otherwise.
+
+The web's `proxy.ts` only checks that the cookie exists to redirect to `/sign-in` early; the API is the real check.
+
+## 3. Authorisation (the most important rule)
+
+- Repository functions take `user_id` and add `.where(Model.user_id == user_id)` to **every** select, update and delete.
+- Never accept `user_id` from a body, query or path.
+- When a request references another row (account, category budget, import, attachment, transaction), load it with `user_id`; if not found, raise `NotFoundError`. Do not reveal whether it exists for someone else.
+- System categories are global and read-only.
+- Every repository function has an integration test proving user B cannot read, change or delete user A's rows.
+
+## 4. Input validation
+
+- Every request body, query and path parameter is a Pydantic model or typed parameter. Input models use `ConfigDict(extra="forbid", str_strip_whitespace=True)`.
+- Strings: `constr` max lengths from `DATA_MODEL.md`; reject control characters with a shared validator in `core/validators.py`. Unicode letters (Hindi, Tamil and others) are allowed.
+- Money: `parse_inr` / positive `int` paise with the max limit. Dates: `date`, between `EARLIEST_TRANSACTION_DATE` (01 Sep 2026) and the user's today.
+- Enums: Python `StrEnum` shared by the model, schema and DB enum.
+- Sorting and filtering: allowlisted fields mapped to columns; page size capped at 100.
+- SQL: SQLAlchemy expressions only. `text()` only with bound parameters; f-strings in SQL are banned (ruff `S608`).
+- Job arguments are validated with Pydantic at the start of each task.
+
+## 5. File uploads
+
+Two kinds: **statements** (PDF, CSV, XLS, XLSX ≤ 10 MB) and **attachments** (JPEG, PNG, WebP, HEIC, PDF ≤ 5 MB). Profile photos: JPEG, PNG, WebP ≤ 2 MB.
+
+1. **Caddy caps request bodies** (`request_body max_size 11MB` on `/api/v1/imports`, smaller elsewhere).
+2. **Auth and rate limit run before the body is read** (dependencies on the route).
+3. **Stream with a byte cap.** Read the upload in chunks into a `SpooledTemporaryFile`, counting bytes; stop and raise `PAYLOAD_TOO_LARGE` (413) past the limit. Never trust `Content-Length` alone.
+4. **Type by content.** `core/file_types.py` sniffs magic bytes (`filetype` + explicit checks: `%PDF-`, ZIP `PK\x03\x04` with `[Content_Types].xml` for XLSX, OLE2 `D0CF11E0` for XLS). CSV must decode as UTF-8 or UTF-16 with BOM via `charset-normalizer` and contain no NUL bytes. The extension and browser MIME type are hints only.
+5. **Random storage keys** (`statements/{uuid}`, `attachments/{user_id}/{uuid}`). Never use the original file name in a key. Keep a sanitised display name (no path separators or control characters, max 120 chars).
+6. **Private bucket, server-side encryption, no public URLs.** Downloads go through `GET /api/v1/attachments/{id}`: ownership check, then a 302 to a signed URL valid for 60 seconds with `Content-Disposition: attachment` and the stored MIME type.
+7. **Parse in the worker, never in the request.** Per job: 60 s wall time (`asyncio.timeout` + parse in a subprocess via `ProcessPoolExecutor` so a hung parser can be killed), 5,000 rows, 50 PDF pages, 512 MB container memory.
+8. **XLSX zip bombs and XML attacks:** before openpyxl, inspect the zip with `zipfile`: reject total uncompressed size > 50 MB, any ratio > 100:1, more than 100 entries, or path traversal names. Install **defusedxml** (openpyxl uses it automatically) to block entity-expansion attacks. Open with `read_only=True, data_only=True`; never evaluate formulas or macros (`.xlsm` is not accepted).
+9. **XLS:** `xlrd` (it reads only legacy `.xls`), with `on_demand=True` and the same row caps.
+10. **PDF:** `pdfplumber` text and table extraction only. Never render or execute embedded content. Cap pages and characters per page.
+11. **PDF password:** sent once over HTTPS to `POST /imports/{id}/password`, encrypted with AES-256-GCM (`core/crypto.py`, key from env, key id prefix for rotation) into the job's arguments, decrypted only in worker memory, never written to a table, never logged (redacted by name), and the finished job is deleted.
+12. **Delete the statement** in a `finally` block once extraction finishes or fails for good (`needs_password` keeps it until the password arrives); the bucket lifecycle deletes `statements/` objects older than 24 h as a backstop.
+13. **Images:** re-encode profile photos with Pillow (strip EXIF and GPS), cap pixel dimensions (`Image.MAX_IMAGE_PIXELS`).
+14. **Optional:** ClamAV scan of attachments in the worker.
+
+## 6. Output safety
+
+- API responses are Pydantic response models: internal fields (hashes, storage keys, other users' data) can never leak.
+- React escapes text. `dangerouslySetInnerHTML` is banned by ESLint. Alert copy from the API is rendered as text.
+- **CSV export** (`core/csv_safe.py`): quote all fields; prefix any cell starting with `=`, `+`, `-`, `@`, tab or carriage return with `'`.
+- Error responses never contain stack traces, SQL, file paths or other users' ids. FastAPI's automatic `/docs` and `/redoc` are disabled in production.
+
+## 7. Rate limits (`core/rate_limit.py`, Postgres-backed)
+
+| Action | Limit |
+|---|---|
+| Sign in | 5 per 15 min per email, 20 per 15 min per IP |
+| Sign up, forgot password, resend verification | 3 per hour per email, 10 per hour per IP |
+| Statement upload | 10 per hour per user, 1 in progress at a time |
+| Attachment upload | 60 per hour per user |
+| Export | 10 per hour per user |
+| Other writes | 120 per minute per user |
+
+Exceeding a limit raises `RateLimitError` (429 with `Retry-After`) and logs `warn`. The client IP comes from Caddy's `X-Forwarded-For`, trusted only from Caddy's address (uvicorn `--forwarded-allow-ips`).
+
+## 8. CSRF, CORS and headers
+
+- Same origin through Caddy, so **no CORS** middleware (requests from other origins are not allowed).
+- **CSRF:** `SameSite=Lax` cookies, plus `core/csrf.py` middleware rejecting `POST/PUT/PATCH/DELETE` whose `Origin` (or `Sec-Fetch-Site`) is not our own origin. Never change state on `GET`.
+- **Headers** set in Caddy for every response: `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, `Cross-Origin-Opener-Policy: same-origin`. API responses also get `Cache-Control: private, no-store`.
+- **CSP** set by Next.js `proxy.ts` with a per-request nonce: `default-src 'self'; script-src 'self' 'nonce-{n}' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {storage host}; connect-src 'self' {sentry host}; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`.
+- Fonts are self-hosted (`next/font`), so no third-party font requests.
+
+## 9. Secrets and configuration
+
+- All secrets in env vars, validated at startup (`core/config.py` with `SecretStr`, `apps/web/src/lib/env.ts`). Production secrets in the host's secret manager, never in the repo, image or logs.
+- `.env*` files are git-ignored except `.env.example`. Claude Code is blocked from reading `.env` files by `.claude/settings.json`.
+- Only browser-safe values use `NEXT_PUBLIC_`. Server-only web modules import `server-only`.
+- Rotate `APP_ENCRYPTION_KEYS`, `AUDIT_HASH_KEY` and storage keys yearly and on suspicion of a leak; `APP_ENCRYPTION_KEYS` holds several keys with ids so old ciphertext still decrypts during rotation.
+
+## 10. Data protection and privacy (DPDP Act 2023)
+
+- Plain-language privacy notice and consent at sign-up.
+- **Export my data** (JSON + CSV) and **Delete my account** in Settings; deletion completes within 24 h, including storage objects.
+- Database and storage in an India region where possible; TLS 1.2+ in transit; encryption at rest.
+- No third-party analytics or ad trackers on signed-in pages. Any future analytics must not receive amounts, descriptions or emails.
+- Backups encrypted, kept 30 days, restore tested quarterly.
+
+## 11. Dependencies and supply chain
+
+- Lockfiles committed (`uv.lock`, `pnpm-lock.yaml`); CI installs with `uv sync --locked` and `pnpm install --frozen-lockfile`.
+- `pip-audit` and `pnpm audit --prod` in CI; fail on high or critical. Renovate or Dependabot weekly.
+- Justify every new dependency in the PR. Prefer the libraries already chosen in `ARCHITECTURE.md`.
+- Pin GitHub Actions to commit SHAs; enable secret scanning and push protection.
+- Containers: slim official base images (`python:3.13-slim`, `node:lts-slim`), non-root user, read-only filesystem except `/tmp`.
+- ruff's `S` (bandit) rules are on for the API.
+
+## 12. Security logging and monitoring
+
+Security events (sign-in success and failure, lockouts, password and email changes, exports, account deletion, rate-limit hits, ownership-check failures) are written to `audit_events` and logged. Alert on spikes in failed sign-ins and 5xx responses. See `ERROR_HANDLING_AND_LOGGING.md`.
+
+## 13. OWASP Top 10 (2025) checklist
+
+| Risk | Our controls |
+|---|---|
+| A01 Broken Access Control | `CurrentUser` on every private router, `user_id`-scoped repositories, ownership checks, cross-user tests |
+| A02 Security Misconfiguration | Settings validated at boot, docs endpoints off in production, security headers, private bucket, least-privilege DB roles, no CORS |
+| A03 Software Supply Chain Failures | Lockfiles, pip-audit and pnpm audit in CI, Renovate, pinned Actions, defusedxml for XML parsing |
+| A04 Cryptographic Failures | TLS everywhere, argon2id passwords, hashed session and reset tokens, AES-256-GCM for short-lived secrets, `secrets` module for randomness, no custom crypto |
+| A05 Injection | SQLAlchemy bound parameters, ruff S608, Pydantic validation, React escaping, CSV formula escaping |
+| A06 Insecure Design | Statements deleted after use, review before save, rate limits, re-auth for sensitive actions, parsing isolated in the worker |
+| A07 Authentication Failures | Breached-password check, lockout and backoff, session rotation, revocation on password change, generic errors, timing-safe checks |
+| A08 Software or Data Integrity Failures | Magic-byte checks, no formula or macro evaluation, signed short-lived URLs, reviewed migrations, generated client checked in CI |
+| A09 Logging and Alerting Failures | structlog JSON with request ids, audit table, alerts on auth failures and error spikes, redaction |
+| A10 Mishandling of Exceptional Conditions | `AppError` hierarchy, global handlers, fail closed, `finally` cleanup of files, no bare `except` |
+
+## 14. Security review before each release
+
+- [ ] New tables have `user_id`, cascade delete, and user-scoped repository functions with cross-user tests
+- [ ] New inputs have Pydantic models with `extra="forbid"` and limits
+- [ ] No secrets, PII or financial values in logs (check captured test logs)
+- [ ] New uploads follow §5
+- [ ] `pip-audit` and `pnpm audit --prod` clean
+- [ ] Claude Code `/security-review` run on the branch

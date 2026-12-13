@@ -1,0 +1,257 @@
+# Data model and calculations
+
+The schema lives in the SQLAlchemy models (`apps/api/src/spendnice/modules/*/models.py`) and is changed only through **Alembic** migrations. This document is the design; the code is the truth once written. Every formula in §4 has exactly one implementation, in the API domain file named next to it (under `apps/api/src/spendnice/modules/`), with unit tests.
+
+## 1. Money and dates
+
+| Concern | Rule |
+|---|---|
+| Storage | `BigInteger` column `*_paise`, always **positive**. The sign comes from the transaction type |
+| In Python | `int` (type alias `Paise = int` in `core/money.py`). Never `float` |
+| In the API | JSON integers in paise (`amount_paise: 45000`). Inputs from forms may also be sent as a decimal string in rupees where noted; the API parses it with `parse_inr` |
+| Parsing user input | `parse_inr("1,50,000.50") → 15000050` in `core/money.py` using `Decimal`. Rejects more than 2 decimals, negatives, NaN, infinity |
+| Arithmetic | Integer maths only; ratios with `Decimal` and `ROUND_HALF_UP` via `core/money.py` helpers (`percent_of`, `mul_ratio`) |
+| Display (web only) | `formatINR(paise, { sign? })` in `apps/web/src/lib/format.ts` → `₹1,50,000`, `−₹450`, `+₹60,000`, `₹1,234.50` (paise shown only when non-zero), using `Intl.NumberFormat('en-IN')` |
+| Limits | Single amount: > 0 and ≤ ₹1,00,00,000 (`MAX_TRANSACTION_PAISE` in `core/limits.py`) |
+| Transaction dates | Postgres `date` (no time, no time zone). Must be ≥ 2026-09-01 (`EARLIEST_TRANSACTION_DATE` in `core/limits.py`) and ≤ the user's today; also a DB check constraint `date >= '2026-09-01'` |
+| Timestamps | `timestamptz`, stored UTC |
+| Today | `today_for(user)` in `core/dates.py`, using the user's `timezone` (default `Asia/Kolkata`, `zoneinfo`) |
+| Display (web only) | `formatDate('2026-12-11') → "11 Dec 2026"`, `formatDateShort → "11 Dec"`, `formatRange → "01 Dec – 11 Dec 2026"`. The API sends ISO dates; alert copy built by the API uses the same `DD MMM` format from `core/dates.py` |
+
+## 2. Tables
+
+Primary keys are UUIDs (`uuid4`, generated in Python). Every user-owned table has `user_id uuid not null references users(id) on delete cascade` and an index starting with `user_id`. A shared SQLAlchemy naming convention in `db/base.py` keeps constraint names stable for Alembic.
+
+### users (auth module)
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| email | citext unique | lowercased |
+| email_verified_at | timestamptz null | |
+| password_hash | text null | pwdlib argon2id; null for Google-only users |
+| google_sub | text null unique | |
+| failed_sign_ins / locked_until | int / timestamptz null | Backoff after repeated failures |
+| password_changed_at | timestamptz | Sessions created before this are invalid |
+| created_at / updated_at | timestamptz | |
+
+### sessions
+`id` uuid, `user_id`, `token_hash` (SHA-256 of the opaque cookie token, unique), `created_at`, `last_seen_at`, `expires_at`, `ip_hash`, `user_agent` (truncated). The raw token exists only in the cookie.
+
+### auth_tokens
+`id`, `user_id`, `purpose` (verify_email, reset_password, change_email), `token_hash`, `expires_at`, `used_at`. Single use.
+
+### profiles
+| Column | Type | Notes |
+|---|---|---|
+| user_id | uuid PK, FK | |
+| full_name | varchar(80) | |
+| phone | varchar(10) null | Indian mobile, digits only, `^[6-9]\d{9}$` |
+| city | varchar(60) null | |
+| household_type | enum | college_student, young_professional, married_couple, family, freelancer |
+| photo_key | text null | Private storage key |
+| timezone | text | default `Asia/Kolkata` |
+| created_at / updated_at | timestamptz | |
+
+### preferences
+| Column | Type | Default |
+|---|---|---|
+| user_id | PK, FK | |
+| theme | enum light, dark, system | system |
+| alerts_enabled | boolean | true |
+| humour_enabled | boolean | true |
+| warn_threshold_pct | smallint, check in (70, 80, 90) | 80 |
+| large_expense_alert | boolean | true |
+| large_expense_paise | bigint | 500000 (₹5,000) |
+| email_monthly / email_weekly / email_product | boolean | true / false / false |
+
+### categories (system data, seeded from the registry)
+| Column | Type |
+|---|---|
+| id | text PK (e.g. `food`) |
+| type | enum income, expense, transfer |
+| name | text |
+| color_token | text (e.g. `cat-food`), null for income/transfer |
+| icon | text (icon name) |
+| is_essential | boolean |
+| sort_order | smallint |
+
+### accounts
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| user_id | FK | |
+| name | varchar(60) | "HDFC Savings" |
+| kind | enum savings, current, credit_card, cash, wallet | |
+| last4 | char(4) null | Never store full account or card numbers |
+| archived_at | timestamptz null | |
+
+### transactions
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| user_id | FK | |
+| date | date | |
+| description | varchar(140) | |
+| description_norm | varchar(140) | lowercased, collapsed spaces, no reference numbers; for search and dedupe |
+| type | enum income, expense, transfer | |
+| category_id | FK categories | must match `type` (checked in service and by a DB trigger) |
+| amount_paise | bigint, check > 0 | |
+| payment_method | enum upi, debit_card, credit_card, net_banking, cash | |
+| account_id | uuid null FK accounts | must belong to the same user |
+| source | enum manual, bank_upload | |
+| import_id | uuid null FK imports | |
+| bank_reference | varchar(64) null | UTR/ref number from the statement |
+| attachment_id | uuid null FK attachments | |
+| created_at / updated_at | timestamptz | |
+| deleted_at | timestamptz null | Soft delete for Undo; purged after 30 days |
+
+Indexes: `(user_id, date desc) where deleted_at is null`, `(user_id, category_id, date)`, `(user_id, type, date)`, `(user_id, date, amount_paise)` for dedupe, trigram index on `description_norm` for search (pg_trgm).
+
+### budget_settings
+| Column | Type | Notes |
+|---|---|---|
+| user_id | PK, FK | |
+| overall_amount_paise | bigint null | null = no overall budget yet |
+| overall_period | enum monthly, weekly | |
+| overall_start_date | date | |
+| category_period | enum monthly, weekly | Shared by all category budgets |
+
+### category_budgets
+`id`, `user_id`, `category_id` (expense categories only), `amount_paise > 0`, unique `(user_id, category_id)`.
+
+### emergency_funds
+`user_id` PK, `essentials_paise`, `target_months` (check in 3, 6, 9, 12; default 6), `current_savings_paise`, `monthly_contribution_paise`, `updated_at`.
+
+### imports
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| user_id | FK | |
+| status | enum queued, processing, needs_password, ready, committing, committed, cancelled, failed | |
+| stage | smallint | 0–4, the progress step shown in the UI |
+| file_name | varchar(120) | Sanitised display name only |
+| file_kind | enum pdf, csv, xls, xlsx | From magic bytes, not the extension |
+| file_size | integer | |
+| storage_key | text null | Set to null once the object is deleted |
+| detected_bank | text null | |
+| error_code | text null | |
+| row_count | integer | |
+| created_at / updated_at | timestamptz | |
+
+### import_rows
+`id`, `import_id` (FK, cascade), `user_id`, `row_index`, `date`, `description_raw`, `description_clean`, `amount_paise`, `direction` (credit, debit), `type`, `category_id`, `confidence` (0–100), `status` (new, review, dup, xfer, edited), `duplicate_of` (uuid null), `selected` boolean, `bank_reference`. **Purged 7 days after the import is committed, cancelled or failed.**
+
+### attachments
+`id`, `user_id`, `transaction_id`, `storage_key`, `mime_type`, `size_bytes`, `sha256`, `created_at`.
+
+### audit_events
+`id`, `user_id` null, `event` (e.g. `auth.sign_in`, `auth.password_changed`, `data.exported`, `account.deleted`, `import.committed`), `ip_hash` (HMAC of IP), `user_agent` (truncated), `metadata` jsonb (ids and counts only, no PII), `created_at`. Append-only; retained 1 year.
+
+### rate_limits
+`key` text, `window_start` timestamptz, `count` integer, PK `(key, window_start)`.
+
+### procrastinate_* (job queue)
+Created by Procrastinate's own schema migration, applied through an Alembic migration that runs its SQL. Finished jobs are deleted (the PDF password lives only in a job's encrypted arguments).
+
+## 3. Category registry (`modules/categories/registry.py`)
+
+The only list of categories. The seed, the parsers, the exports and `GET /api/v1/categories` (which the web uses for forms, colours and icons) all read it.
+
+| id | Name | Type | Colour token | Essential |
+|---|---|---|---|---|
+| rent | Rent & Housing | expense | cat-rent | yes |
+| food | Food & Dining | expense | cat-food | no |
+| groc | Groceries | expense | cat-groc | yes |
+| shop | Shopping | expense | cat-shop | no |
+| trans | Transportation | expense | cat-trans | yes |
+| util | Utilities | expense | cat-util | yes |
+| ent | Entertainment | expense | cat-ent | no |
+| health | Healthcare | expense | cat-health | yes |
+| edu | Education | expense | cat-edu | yes |
+| oth | Others | expense | cat-oth | no |
+| salary | Salary | income | | |
+| freelance | Freelance | income | | |
+| interest | Interest | income | | |
+| refund | Refund | income | | |
+| oinc | Other income | income | | |
+| xsave | To savings & investments | transfer | | |
+| xcard | Card bill payment | transfer | | |
+| xcash | Cash withdrawal | transfer | | |
+| xself | Between own accounts | transfer | | |
+
+Expense category order above is fixed for colours and legends. A category's colour never changes with its rank.
+
+## 4. Calculations (one implementation each)
+
+Notation: `Σ` over the user's non-deleted transactions. `inc`, `exp` = sums of income and expense; `sav` = sum of transfers with category `xsave`.
+
+### 4.1 Periods — `wallet/domain/period.py`
+- `month`: first day to last day of the month, `to` capped at today.
+- `week`: Monday to Sunday, `to` capped at today.
+- `custom`: `from`–`to` as chosen.
+- Previous period: same length immediately before (`month` → previous calendar month).
+
+### 4.2 Wallet KPIs — `wallet/domain/kpis.py`
+```
+startingAmount     = inc(< from) − exp(< from) − sav(< from)   // no opening balances (decided 13 Dec 2026)
+totalExpenses      = exp(from..to)
+availableBalance   = startingAmount + inc(from..to) − exp(from..to) − sav(from..to)
+spendSplit         = { spent: exp, saved: sav, available: max(0, availableBalance) }
+```
+Transfers other than `xsave` (own accounts, card bills, cash withdrawals) move money between the user's own pots and do not change these numbers.
+
+### 4.3 Budget for a period — `budgets/domain/amount.py`
+```
+budgetForMonth(amount, period, month) =
+  period = monthly → amount
+  period = weekly  → round(amount × daysInMonth / 7)
+budgetForWeek(amount, period) =
+  period = weekly  → amount
+  period = monthly → round(amount × 7 / 30.4)
+elapsedFraction(month, today) = (days from month start to min(today, month end) + 1) / daysInMonth
+```
+
+### 4.4 Alert state — `alerts/domain/engine.py`
+Inputs: `budget`, `spent`, `history` (was it over in each of the previous 3 months), `thresholdPct`, `elapsedFraction`, `isOverall`.
+```
+p        = spent / budget
+overCount= number of true in history
+if p > 1                      → overCount ≥ 2 ? 'repeat' : 'over'
+else if p × 100 ≥ threshold   → overCount ≥ 2 ? 'repeat' : 'near'
+else if elapsed < 1 and spent > 0 and !isOverall
+        and spent / elapsed > budget × 1.1 → 'pace'
+else                          → 'ok'
+closedNearMiss = elapsed ≥ 1 and state = 'near'   // uses the "Close call!" copy
+projectedCross = monthStart + ceil(budget / (spent / elapsedDays)) − 1 day
+copyIndex      = hash(budgetId + monthKey) mod templates.length
+```
+Sort order for display: repeat, over, near, pace, ok.
+
+### 4.5 Breach detection — `alerts/domain/breach.py`
+Compute states for the current month before and after a write. Report each budget whose state moved from `ok`/`pace` to `near`, `over` or `repeat`, or from `near` to `over`/`repeat`. Also report a large single expense if `amount ≥ large_expense_paise` and the alert is on.
+
+### 4.6 Emergency fund — `emergency_fund/domain/calc.py`
+```
+target        = essentials × months
+coverage      = essentials > 0 ? saved / essentials : 0        // shown to 1 decimal
+stillNeeded   = max(0, target − saved)
+monthsToGoal  = stillNeeded = 0 ? 0 : (monthly > 0 ? ceil(stillNeeded / monthly) : null)
+goalReached   = stillNeeded = 0 ? "Reached" : monthsToGoal ? monthName(currentMonth + monthsToGoal) : "—"
+status        = coverage ≥ months ? 'fully_covered' : coverage ≥ 3 ? 'building_well' : 'below_3_months'
+suggestEssentials = round to nearest ₹500 of (Σ expenses in essential categories over the last 3 full months / 3)
+```
+Example: essentials ₹25,000, saved ₹50,000, 6 months, ₹5,000/month → target ₹1,50,000, coverage 2.0, still needed ₹1,00,000, 20 months.
+
+### 4.7 Duplicate key — `imports/domain/dedupe.py`
+A row is a possible duplicate if an existing non-deleted transaction (or an earlier row in the same file) has the same `bank_reference`, or the same `date`, `amount_paise`, `type` and `description_norm`.
+
+## 5. Data lifecycle
+
+| Data | Kept |
+|---|---|
+| Raw statement file | Deleted right after extraction (in `finally`); storage lifecycle deletes anything older than 24 h |
+| PDF password | Never stored in a table. Encrypted in the job's arguments only; the job is deleted on completion |
+| import_rows | 7 days after the import finishes |
+| Soft-deleted transactions | 30 days |
+| Audit events | 1 year |
+| Account deletion | All user rows cascade-deleted and storage objects removed within 24 h; audit event kept without PII |

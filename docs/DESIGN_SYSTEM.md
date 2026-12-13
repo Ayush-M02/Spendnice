@@ -1,0 +1,144 @@
+# Design system — Spendnice Sage
+
+Visual source of truth:
+- Sage design system: https://claude.ai/artifact/QwDnt1Ac273jkYYWGBPMLY
+- Sage clickable wireframe (both screens, all states): https://claude.ai/artifact/Azj3XGp1LZ1E1o4voE2EY7
+
+**Feel:** calm, friendly and reassuring. Mint ground, white cards with no borders, pill shapes, pastel category colours. Money should feel less stressful.
+
+## 1. Tokens (`apps/web/src/styles/tokens.css`)
+
+Define tokens as CSS variables for light and dark, and map them into Tailwind v4 with `@theme inline` so classes like `bg-surface text-ink` work. Components use token names only, never hex values.
+
+```css
+:root { color-scheme: light dark; }
+:root, [data-theme="light"] { /* light values */ }
+[data-theme="dark"] { /* dark values */ }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { /* dark values */ } }
+```
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `bg` | #e2efe9 | #0c1513 | Page background |
+| `surface` | #ffffff | #13201c | Cards, dialogs, sidebar |
+| `surface-2` | #f3f8f6 | #172622 | Table headers, input wells |
+| `hover` | #e8f2ee | #1d2f2a | Hover rows, meter tracks |
+| `line` | #dbe7e2 | #22342f | Hairlines |
+| `line-2` | #c3d5ce | #2f4640 | Input borders |
+| `ink` | #1c2a26 | #e4efea | Primary text, headline numbers |
+| `ink-2` | #4c5f59 | #a7bab3 | Secondary text |
+| `ink-3` | #53655f | #8aa098 | Captions (on `surface`, not on `bg`) |
+| `brand` | #2f7a6a | #7cc8b4 | Primary buttons, active nav, links, focus ring |
+| `brand-hover` | #25665a | #9ad8c7 | Hover/pressed brand |
+| `brand-weak` | #dcefe8 | #18332c | Active nav ground, selected chips, info banners |
+| `on-brand` | #ffffff | #0b1a16 | Text on brand |
+| `accent` | #e9785a | #f29a7c | Decorative highlights only; never text < 24px in light mode |
+| `income` / `income-weak` | #237a4b / #ddf1e4 | #5fd39a / #133022 | Income, always with + or up arrow |
+| `expense` / `expense-weak` | #c8452f / #fbe5df | #f08a74 / #3a1d17 | Expense, over budget, always with − or arrow |
+| `warning` / `warning-weak` | #a65f00 / #fcefd9 | #f0b35e / #36290f | Near limit, always with an icon |
+| `transfer` / `transfer-weak` | #5d6f80 / #e9eff2 | #9fb0bd / #1e2a2f | Transfers |
+| `plan` | #cfe0da | #2c3f3a | Planned budget bars |
+
+**Category colours** (fixed order, never change with rank; an 11th category folds into Others):
+
+| Token | Category | Light | Dark |
+|---|---|---|---|
+| `cat-rent` | Rent & Housing | #8fc2b3 | #7fb8a8 |
+| `cat-food` | Food & Dining | #f5bd5e | #e8b155 |
+| `cat-groc` | Groceries | #b9cfae | #a6bf9a |
+| `cat-shop` | Shopping | #ef8f7a | #e88470 |
+| `cat-trans` | Transportation | #8db3d9 | #7fa6cf |
+| `cat-util` | Utilities | #b4a6d8 | #a597cc |
+| `cat-ent` | Entertainment | #ec7350 | #e46c4b |
+| `cat-health` | Healthcare | #e59ab3 | #d88ca6 |
+| `cat-edu` | Education | #d7b98e | #c9ab80 |
+| `cat-oth` | Others | #b8bfbc | #7f8a86 |
+
+Category icons are white line icons inside a filled `cat-*` circle (dark icons on the dark theme where contrast needs it).
+
+**Shape, space, shadow**
+
+| Token | Value | Use |
+|---|---|---|
+| `radius-sm` | 10px | Small badges, table inputs |
+| `radius-md` | 14px | Inputs, menus, inset panels, table wrappers |
+| `radius-lg` | 20px | Cards, dialogs |
+| `radius-pill` | 999px | Buttons, tabs, chips, segmented controls, progress bars |
+| `space-1…8` | 4, 8, 12, 16, 20, 24, 32px | 4-point scale. Card padding `space-5`; desktop grid gap `space-6`; phone gap `space-4`; between sections `space-8` |
+| `shadow-card` | light `0 8px 24px -14px rgba(30,80,66,.28)`; dark: hairline `line` border instead | Resting cards |
+| `shadow-pop` | light `0 18px 40px -12px rgba(30,80,66,.30)`; dark `0 18px 40px -12px rgba(0,0,0,.6)` | Menus, dialogs, toasts |
+
+## 2. Typography
+
+DM Sans for everything (self-host with `next/font`). Numbers use tabular figures (`font-variant-numeric: tabular-nums`).
+
+| Style | Size / line | Weight | Use |
+|---|---|---|---|
+| `figure-xl` | 44 / 48, −0.02em | 700 | One hero number per screen (Available balance) |
+| `figure` | 26 / 32, −0.015em | 700 | KPI values |
+| `page-title` | 28 / 34, −0.015em | 700 | One per screen |
+| `section-title` | 18 / 24 | 600 | Card headings |
+| `body` | 15 / 22 | 400 | Default |
+| `body-strong` | 15 / 22 | 600 | Merchant names, emphasis |
+| `small` | 13 / 18 | 400 | Dates, captions, helper text |
+| `label` | 12 / 16, +0.01em | 600 | Badges, chips, axis labels |
+
+## 3. Layout
+
+- Desktop (≥ 1024px): collapsible sidebar (Wallet View, Budget on top; Settings, Profile at the bottom), top bar, 12-column card grid with `space-6` gaps, content max width 1280px.
+- Tablet (768–1023px): sidebar collapses to icons.
+- Phone (< 768px): bottom tab bar (Wallet View, Budget, More), round **+** in the top bar, cards stack, tables become stacked label/value rows.
+- Wallet View desktop: hero balance band with 3 KPIs; donut card (7 cols) beside emergency fund card (5 cols); Transactions card full width, collapsed.
+
+## 4. Components (`apps/web/src/components/ui`)
+
+Build each once; features compose them.
+
+| Component | Notes |
+|---|---|
+| `Button` | Variants `primary` (brand), `secondary`, `ghost`, `danger`; sizes `sm`, `md`; pill; `loading` state disables and shows spinner; icon slot |
+| `Card` | `surface`, `radius-lg`, `shadow-card`, header with title + actions |
+| `KpiCard` | Label, value (`figure`), optional delta (signed, coloured, with arrow), info tooltip |
+| `Amount` | Takes paise (from the API) + type; renders sign, colour and `formatINR`. The only way to show money |
+| `Chip` / `Badge` | Variants `brand`, `income`, `expense`, `warning`, `transfer`, `neutral`; always text, optional icon |
+| `TypeTag` | Income (down arrow, green), Expense (up arrow, red), Transfer (arrows, slate) |
+| `CategoryTag` / `CategoryIcon` | From the `GET /categories` response (which comes from the API registry) |
+| `Segmented` | Pill radio group (period filter, type, alert tone) |
+| `Tabs` | Radix Tabs; selected tab has a 3px `brand` underline |
+| `Dialog` | Radix Dialog; wide variant for Add transaction; focus trapped; Escape closes (asks to confirm if an upload is running) |
+| `Menu` | Radix Dropdown (Add transaction menu) |
+| `Input`, `MoneyInput` (₹ prefix, numeric keyboard), `Select`, `DateInput`, `Toggle` | Label above, helper text, error text in `expense` with `aria-invalid` |
+| `Table` | Sortable headers, stacked rows on phones (`data-label`), empty and loading rows |
+| `Toast` | `success`, `error`, `warning`, `info`; optional action (Undo); bottom-centre on phones |
+| `Banner` | Inline message for errors (upload), info ("Nothing has been saved yet.") |
+| `EmptyState` | Icon, title, one line, primary action |
+| `Skeleton` | Matches the shape of the content it replaces |
+| `Meter` | Pill progress bar; colour by state |
+| `Tooltip` | KPI explanations; works on tap |
+| `Donut` (`components/charts`) | Category slices, white icons in large slices, selectable, keyboard focusable, `aria-label` with totals |
+| `BarChart` | Budget vs actual grouped bars (`plan` vs `brand`, over months in `expense`) |
+
+## 5. Content and tone
+
+- Plain, friendly English, sentence case. Say what happened and what to do next: "You've used 85% of December's budget."
+- Buttons are verbs: "Save transaction", "Upload a statement", "Show transactions".
+- Budget comments: **jokes only for overspending or running ahead of pace; cheesy praise when on track.** Never at the person's expense. Serious mode uses plain facts. Copy lives in `PRODUCT_SPEC.md` §6.4 and the API's `alerts/domain/copy.py`; the web shows the text the API returns.
+- No emoji in the interface.
+- Money ₹1,50,000; dates 11 Dec 2026; ranges 01 Dec – 11 Dec 2026.
+
+## 6. Accessibility
+
+- Text meets 4.5:1 on `surface` in both themes. In light mode `ink-3`, `brand`, `expense` and `warning` are just under 4.5:1 on the mint `bg`: put them on cards, not on the page ground.
+- State is never shown by colour alone (sign, icon or text).
+- All interactive elements reachable by keyboard with a visible `brand` focus ring (2px, offset 2px).
+- Touch targets at least 44 × 44px on phones.
+- Charts: `role="img"`, an `aria-label` summary, and the same data available in a list or table.
+- Respect `prefers-reduced-motion` (no animated chart transitions).
+
+## 7. Theme
+
+- Light, Dark, System (default). Stored in preferences and a cookie so the server renders the right theme with no flash; a tiny inline script sets `data-theme` before paint.
+
+## 8. Logo
+
+Chosen (13 Dec 2026): **option D, Smiling wordmark**. App icon (also locked 13 Dec 2026): **"s with smile"**, a white lowercase s on a `brand` sage tile with a coral (`accent`) smile under it. Use it for the favicon, PWA and home-screen icons and the collapsed sidebar. Source files go to the project's `spendnice/logo/` folder; copy them into `apps/web/public/brand/` (wordmark light and dark, app icon SVG and PNG sizes).

@@ -1,0 +1,41 @@
+# Build order
+
+Build in this order. Each milestone ends with `make check` green and a short demo. Give Claude Code one milestone (or one bullet) at a time and ask it to plan first. Within a milestone, build the API part with tests, run `make api-client`, then build the UI.
+
+## M0 — Foundations
+- Monorepo skeleton: `apps/api` (uv, FastAPI, ruff, mypy, import-linter, pytest), `apps/web` (Next.js 16, pnpm, ESLint, Vitest), `e2e/` (Playwright), Makefile, CI workflow.
+- `docker-compose.yml` (Postgres, MinIO, api, worker, web, Caddy) and `Caddyfile` with security headers.
+- API core: `config`, `db` (async engine, `DbSession`), `db/base.py` naming convention, Alembic setup (async `env.py`, migration role), `errors` + `error_handlers`, `logging` (structlog + redaction), `request_context`, `middleware`, `csrf`, `rate_limit`, `money`, `dates`, `limits`, `storage`, `crypto`, `file_types`, `csv_safe`, `core/tasks.py`, Procrastinate app, `/health` and `/config` — each with tests.
+- Web core: `env.ts`, `format.ts`, `lib/api/*` (Orval mutator, `serverApi`, `useApiMutation`), Orval config, `tokens.css` + Tailwind theme + DM Sans, theme switching without flash, `proxy.ts` with CSP nonce.
+
+## M1 — Auth and shell
+- API: users, sessions, auth tokens; sign-up, sign-in, sign-out, verify email, forgot/reset password, `GET /auth/me`, `CurrentUser`, lockout, breached-password check, audit events.
+- Web: auth pages, app shell (sidebar, top bar, bottom tabs), Add transaction menu and bell (stubbed).
+- Profile and preferences (API + Settings and Profile screens), defaults created at sign-up.
+
+## M2 — Transactions
+- API: category registry + seed + `GET /categories`; accounts; transactions CRUD, filters, search (pg_trgm), soft delete + restore; attachments; CSV export.
+- Web: manual entry dialog, edit dialog, Transactions card (search, filters, sort, pagination), delete with Undo, export.
+
+## M3 — Wallet View
+- API: `wallet/domain/period.py` and `kpis.py`, `GET /wallet/summary`, category detail; emergency fund endpoints and essentials suggestion.
+- Web: period filter (URL state), KPI row and split bar, category donut with icons and detail panel, emergency fund card (auto-save), empty state, skeletons.
+
+## M4 — Budget
+- API: budget settings, category budgets, budget vs actual, alert engine + copy (humorous and serious), breach detection returned from writes.
+- Web: overall budget form + KPIs, category budgets table and dialog, alert cards with humour toggle, Budget vs actual tab, breach toast, bell count and nav badge.
+
+## M5 — Statement import
+- API: upload route (streamed byte cap, magic bytes), storage, imports and import_rows, `imports.extract` task with timeouts and limits, parsers (CSV, XLSX, XLS, PDF with password), generic adapter then HDFC, ICICI, SBI; type classification, categorisation rules, dedupe, skip rows before 01 Sep 2026, review edits, commit, cancel, periodic purges.
+- Web: upload dropzone, password prompt, progress steps (polling), review table, all error states.
+
+## M6 — Hardening and launch
+- Export my data and Delete my account (re-auth); audit review.
+- Security review (`SECURITY.md` §14), malicious-file tests, load test Wallet queries with 5 years of data.
+- Sentry, alerts, backups and restore test, production deploy with a migration release step, privacy notice.
+
+## Prompts that work well with Claude Code
+- "Read docs/PRODUCT_SPEC.md §5.1 and docs/ARCHITECTURE.md §6.1. Plan manual entry across apps/api and apps/web: list the files to create or change. Don't write code yet."
+- "Implement the API part. Write the domain and integration tests first (including a cross-user test), then the code. Run make check, then make api-client."
+- "Now build the UI on the generated client. Add a Playwright test for the flow."
+- "Review this branch against docs/SECURITY.md and docs/CONVENTIONS.md §3 (no duplicated logic). List issues, then fix them."

@@ -32,7 +32,7 @@ How Spendnice is built and why. The stack is a **recommendation** (Python backen
 | Email | Resend Python SDK or AWS SES via one `core/mailer.py` | |
 | Tests | **pytest**, pytest-asyncio, httpx `AsyncClient`, **testcontainers** (Postgres, MinIO), **Hypothesis**, polyfactory | |
 | Quality | **ruff** (lint + format), **mypy --strict**, **import-linter**, pip-audit | |
-| Server | **uvicorn** (via `fastapi run`) behind Caddy | |
+| Server | **uvicorn** behind Caddy (`fastapi dev` locally, for reload) | |
 
 ### Frontend (`apps/web`)
 | Concern | Choice |

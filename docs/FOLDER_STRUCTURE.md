@@ -13,6 +13,8 @@ spendnice/
 ├── .claude/settings.json            # Claude Code permissions (blocks reading .env files)
 ├── .github/workflows/ci.yml
 ├── docs/                            # This folder
+├── docker/                          # files mounted into containers (postgres/init.sql: the two DB roles)
+├── lefthook.yml                     # pre-commit hooks
 ├── e2e/                             # Playwright tests across web + api
 │   ├── playwright.config.ts
 │   ├── tests/                       # one spec per user flow
@@ -27,9 +29,11 @@ spendnice/
 │   ├── alembic.ini
 │   ├── alembic/
 │   │   ├── env.py                   # async engine, imports spendnice.db.models for autogenerate
+│   │   ├── sql/                     # SQL run by migrations (the job queue schema)
 │   │   └── versions/                # migrations, never edited once applied
 │   ├── src/spendnice/
-│   │   ├── main.py                  # create_app(): middleware, exception handlers, routers
+│   │   ├── main.py                  # entry point: app = create_app(get_settings())
+│   │   ├── app_factory.py           # create_app(): middleware, exception handlers, routers (reads no env)
 │   │   ├── api.py                   # mounts every module router under /api/v1
 │   │   ├── core/                    # infrastructure; must not import modules
 │   │   │   ├── config.py            # Settings (pydantic-settings)
@@ -39,11 +43,11 @@ spendnice/
 │   │   │   ├── error_handlers.py    # FastAPI exception handlers → error envelope
 │   │   │   ├── logging.py           # structlog setup, redaction, get_logger
 │   │   │   ├── request_context.py   # contextvars: request_id, user_id
-│   │   │   ├── middleware.py        # request id, access log, body size guard
+│   │   │   ├── middleware.py        # request id, access log, error boundary, body size guard
 │   │   │   ├── security.py          # password hashing (pwdlib), token generation and hashing
 │   │   │   ├── csrf.py              # Origin / Sec-Fetch-Site check for unsafe methods
 │   │   │   ├── rate_limit.py        # Postgres sliding-window limiter + RateLimit dependency
-│   │   │   ├── money.py             # parse_inr, add/sub, percent_of, round_half_up
+│   │   │   ├── money.py             # parse_inr, mul_ratio, percent_of, round_half_up
 │   │   │   ├── dates.py             # today_for(user), month_range, week_range, days_in_month
 │   │   │   ├── storage.py           # put_private, open_stream, delete, signed_get_url
 │   │   │   ├── crypto.py            # AES-256-GCM encrypt/decrypt with key ids
@@ -89,15 +93,19 @@ spendnice/
 │   │   │   ├── attachments/
 │   │   │   ├── exports/
 │   │   │   ├── audit/
-│   │   │   └── account/             # delete my account, export my data
+│   │   │   ├── account/             # delete my account, export my data
+│   │   │   └── system/              # /health, /health/ready, /config (public, no tables)
 │   │   ├── worker/
-│   │   │   ├── app.py               # Procrastinate App, imports module tasks
-│   │   │   └── periodic.py          # purge jobs: import_rows (7 d), soft-deleted transactions (30 d)
+│   │   │   ├── app.py               # entry point: the worker's Procrastinate App
+│   │   │   ├── factory.py           # build_task_app(): imports module tasks; also used by the API to queue jobs
+│   │   │   └── periodic.py          # purge jobs: rate limits, import_rows (7 d), soft-deleted transactions (30 d)
 │   │   └── scripts/
+│   │       ├── create_env_files.py  # make setup: missing .env files with fresh keys
 │   │       ├── export_openapi.py
 │   │       └── seed_demo.py         # refuses to run in production
 │   └── tests/
-│       ├── conftest.py              # Testcontainers Postgres, async client, user factories, frozen time
+│       ├── conftest.py              # Testcontainers Postgres and MinIO, async client, log capture
+│       ├── support.py               # helpers for tests: settings, databases, constants
 │       ├── unit/<module>/           # domain tests (pytest + Hypothesis)
 │       └── integration/<module>/    # endpoint + repository tests, cross-user tests
 │

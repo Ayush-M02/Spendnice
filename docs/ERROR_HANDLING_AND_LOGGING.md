@@ -45,8 +45,10 @@ class ForbiddenError(AppError):       status_code = 403; code = ErrorCode.FORBID
 class NotFoundError(AppError):        status_code = 404; code = ErrorCode.NOT_FOUND;         expose = True
 class ConflictError(AppError):        status_code = 409; code = ErrorCode.CONFLICT;          expose = True
 class RateLimitError(AppError):       status_code = 429; code = ErrorCode.RATE_LIMITED;      expose = True  # + retry_after
-class StatementImportError(AppError):         status_code = 422; expose = True   # IMPORT_*, UNSUPPORTED_FILE, PAYLOAD_TOO_LARGE
+class PayloadTooLargeError(AppError): status_code = 413; code = ErrorCode.PAYLOAD_TOO_LARGE; expose = True
+class StatementImportError(AppError):         status_code = 422; expose = True   # IMPORT_*, UNSUPPORTED_FILE
 class ExternalServiceError(AppError): status_code = 502; code = ErrorCode.EXTERNAL_SERVICE
+class ServiceUnavailableError(AppError): status_code = 503; code = ErrorCode.EXTERNAL_SERVICE   # /health/ready
 ```
 
 User-facing text for each code lives in one dict, `USER_MESSAGES` in `core/errors.py`, matching the copy in `PRODUCT_SPEC.md`. Do not write user-facing error strings anywhere else. Always chain the cause: `raise StatementImportError(...) from exc`.
@@ -72,7 +74,9 @@ This shape is declared as a response model so Orval generates its type for the w
 Routes never build error responses by hand and never catch exceptions just to return a status.
 
 ### Middleware (`core/middleware.py`)
-Order: request id (read `x-request-id` or create a UUID, bind to structlog contextvars, echo in response) → access log (method, path template, status, duration; one line per request) → CSRF check → body-size guard.
+Order: request id (read `x-request-id` or create a UUID, bind to structlog contextvars, echo in response) → access log (method, path template, status, duration; one line per request) → error boundary → CSRF check → body-size guard.
+
+The error boundary gives refusals from the middleware inside it, and unexpected crashes, the same envelope as routes. Everything goes through `response_for` in `core/error_handlers.py`.
 
 ### Background tasks (Procrastinate)
 A `@task_with_context` decorator in `core/tasks.py`: validates arguments with Pydantic, binds `request_id`/`user_id`/`job_id` from the arguments into the log context, logs start, finish and duration, and catches exceptions. For an import: `AppError` with `expose=True` → mark the import `failed` (or `needs_password`) with its `error_code`, do not retry; `ExternalServiceError` → retry up to 3 times with exponential backoff (`RetryStrategy`); anything else → mark failed with `INTERNAL`, log `error`, report to Sentry.
@@ -110,7 +114,8 @@ Narrow your catches to the exceptions you expect. In TypeScript, narrow `unknown
 ## 4. Database transactions
 
 - One transaction per use case, opened in the service (`async with session.begin():`). Repositories never commit.
-- Do not call storage, email or HTTP inside a DB transaction. Do them after commit, or defer a task (Procrastinate's `defer_async` in the same connection is fine because the job row commits with the data).
+- Do not call storage, email or HTTP inside a DB transaction. Do them after commit, or defer a task.
+- **Defer tasks after commit** with `TaskQueue.defer`. Data uses asyncpg and Procrastinate uses psycopg, so a job cannot commit together with the data. A crash between the two loses the job: any flow that depends on one needs a way to notice (for imports, a periodic check for rows stuck in `queued`).
 - Use `SELECT … FOR UPDATE` when two requests could race on the same row (committing an import).
 
 ## 5. Logging (API: `core/logging.py`)
@@ -139,7 +144,7 @@ log.warning("import.parser_fallback", import_id=str(imp.id), bank="hdfc")
 
 **Never log:** passwords, PDF passwords, session or reset tokens, cookies, `Authorization` headers, API keys, email addresses, phone numbers, transaction descriptions, merchant names, amounts, balances, account numbers, file contents, statement rows, request or response bodies.
 
-A redaction processor (`redact_sensitive`) replaces values for keys matching `password|pdf_password|token|secret|cookie|authorization|email|phone|description|amount|balance` (case-insensitive, nested) with `"[REDACTED]"`. It is a safety net; the rule is to log ids and counts, not data. SQLAlchemy `echo` stays off outside local development.
+A redaction processor (`redact_sensitive`) replaces values for keys matching `password|pdf_password|token|secret|cookie|authorization|email|phone|description|amount|balance` (case-insensitive, nested) with `"[REDACTED]"`. It is a safety net; the rule is to log ids and counts, not data. Tracebacks keep their frames but hide the messages of SQLAlchemy, asyncpg, psycopg and Pydantic errors, which quote the offending values, and Procrastinate's messages, which spell out job arguments, are replaced. SQLAlchemy `echo` stays off outside local development.
 
 **Web:** server-side Next.js code logs only through `src/lib/logger.ts` (pino JSON, same field names and redaction list) and only operational events; no user data. Browser code does not log.
 

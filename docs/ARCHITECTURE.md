@@ -21,9 +21,9 @@ How Spendnice is built and why. The stack is a **recommendation** (Python backen
 | ORM | **SQLAlchemy 2.0** (async) with **asyncpg** | Mature, typed `select()` API |
 | Migrations | **Alembic** (autogenerate from SQLAlchemy models, reviewed by hand) | Versioned, reversible schema changes |
 | Database | **PostgreSQL 16+** | Constraints, `bigint` money, trigram search, also hosts the job queue |
-| Background jobs | **Procrastinate** (Postgres-based task queue, async) | Durable jobs without adding Redis |
+| Background jobs | **Procrastinate** (Postgres-based task queue, async) | Durable jobs without adding Redis. It has no asyncpg connector, so it brings **psycopg** for its own connections; our queries stay on asyncpg |
 | Auth | In-house **session auth**: **pwdlib[argon2]** password hashing, opaque session tokens stored hashed in Postgres, HttpOnly cookies; **Authlib** for optional Google sign-in | Small, auditable, no third-party user store |
-| Files | **aioboto3** to an S3-compatible private bucket (AWS S3 `ap-south-1` or Cloudflare R2; MinIO locally) | |
+| Files | **aioboto3** to an S3-compatible private bucket (AWS S3 `ap-south-1` or Cloudflare R2; MinIO locally) | MinIO withdrew its own images, so we pin Chainguard's build of it by digest |
 | Statement parsing | CSV: stdlib `csv` + `charset-normalizer`; XLSX: **openpyxl** (read-only, values only) with **defusedxml**; XLS: **xlrd**; PDF: **pdfplumber** (pdfminer.six, supports passwords); type sniffing: **filetype** + own checks | Covers PDF, CSV, XLS, XLSX safely |
 | Images | **Pillow** | Re-encode profile photos, strip EXIF |
 | Encryption | **cryptography** (AES-256-GCM) | Short-lived secrets (PDF passwords in job payloads) |
@@ -108,6 +108,7 @@ import-linter contracts enforce: `core` must not import `modules`; `domain` must
 | `attachments` | Receipt uploads | `POST /transactions/{id}/attachment`, `GET /attachments/{id}` (signed redirect) |
 | `exports` | CSV export (Excel, PDF later), full data export | `GET /exports/transactions.csv`, `POST /exports/my-data` |
 | `audit` | Append-only security events | internal only |
+| `system` | Health checks, public limits | `GET /health`, `/health/ready`, `/config` |
 | `account` | Delete account | `DELETE /me` (re-auth) |
 
 All routes are under `/api/v1`. Every route except sign-up, sign-in, verify, forgot/reset password and health requires a session.

@@ -48,7 +48,7 @@ Do not abstract early: extract on the second real use, into the lowest layer tha
 - **import-linter** contracts in `pyproject.toml`:
   - `spendnice.core` must not import `spendnice.modules`.
   - `spendnice.modules.*.domain` must not import `sqlalchemy`, `fastapi`, `spendnice.core.db` or `spendnice.core.storage`.
-  - Modules are independent except through their `__init__` public API; no cycles.
+  - Modules have no import cycles. Importing a module other than through its `__init__` fails `tests/unit/test_architecture.py`, because import-linter cannot say that without listing every module.
 - Web features: `src/features/<feature>/index.ts` is the only import path for other features (ESLint `no-restricted-imports`).
 - Services take `session`, `user_id` and validated input; they never see `Request`, cookies or `UploadFile` (routers convert uploads to a temp-file path and metadata).
 

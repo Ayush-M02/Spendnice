@@ -7,7 +7,8 @@ spendnice/
 ├── CLAUDE.md                        # Root rules (Claude Code reads every session)
 ├── README.md                        # Human setup guide
 ├── Makefile                         # setup, dev, migrate, migration, seed, api-client, lint, test, e2e, check
-├── docker-compose.yml               # db (Postgres), minio, api, worker, web, caddy
+├── docker-compose.yml               # db (Postgres), minio, create-bucket, migrate, api, worker, web, caddy
+├── docker-compose.prod-check.yml    # overlay: run the production images locally and in CI
 ├── Caddyfile                        # /api/* -> api:8000, /* -> web:3000, security headers
 ├── openapi.json                     # Exported API contract (generated; committed so CI can diff it)
 ├── .claude/settings.json            # Claude Code permissions (blocks reading .env files)
@@ -122,7 +123,10 @@ spendnice/
     ├── public/brand/                # wordmark (light, dark), app icon, favicons
     └── src/
         ├── proxy.ts                 # Next.js 16 proxy: redirect to /sign-in if no session cookie, CSP nonce
-        ├── api/generated/           # Orval output. Never edit by hand
+        ├── instrumentation.ts       # validates env at startup
+        ├── api/
+        │   ├── index.ts             # the only import path for the client: `@/api`
+        │   └── generated/           # Orval output. Never edit by hand
         ├── app/
         │   ├── layout.tsx  global-error.tsx  not-found.tsx
         │   ├── (auth)/              # sign-in, sign-up, forgot-password, reset-password, verify-email
@@ -145,11 +149,14 @@ spendnice/
         ├── components/
         │   ├── ui/                  # design-system primitives (see DESIGN_SYSTEM.md)
         │   ├── charts/              # Donut, BarChart
-        │   ├── layout/              # Sidebar, TopBar, BottomTabs, PageHeader, ThemeToggle
+        │   ├── layout/              # Sidebar, TopBar, BottomTabs, PageHeader, ThemeToggle, ErrorCard, Providers
         │   └── category/            # CategoryIcon, CategoryTag (from the /categories response)
         ├── lib/
         │   ├── env.ts               # Zod-validated env
-        │   ├── format.ts            # formatINR, formatDate, formatRange (display only)
+        │   ├── format.ts            # formatINR, formatDate, formatRange, formatFileSize (display only)
+        │   ├── csp.ts               # the Content-Security-Policy
+        │   ├── theme.ts             # theme cookie and <html data-theme>
+        │   ├── toast.ts             # showToast(); drawn by components/ui/Toast
         │   ├── api/
         │   │   ├── fetcher.ts       # Orval mutator: base URL, credentials, request id, error envelope
         │   │   ├── server.ts        # serverApi(): server-side calls forwarding cookie

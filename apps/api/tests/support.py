@@ -12,6 +12,7 @@ from pathlib import Path
 
 import asyncpg
 from fastapi import FastAPI
+from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 from testcontainers.community.postgres import PostgresContainer
 
 from spendnice.core.config import Settings
@@ -33,8 +34,23 @@ def random_key() -> str:
     return b64encode(os.urandom(32)).decode()
 
 
+class IsolatedSettings(Settings):
+    """Settings from arguments alone. Otherwise values from a local .env would be merged in."""
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        return (init_settings,)
+
+
 def make_settings(**overrides: object) -> Settings:
-    """Settings that ignore the developer's .env file."""
+    """Valid settings for tests, with any field replaced."""
     values: dict[str, object] = {
         "env": "test",
         "log_level": "INFO",
@@ -48,7 +64,7 @@ def make_settings(**overrides: object) -> Settings:
         "s3_access_key_id": "minio",
         "s3_secret_access_key": "minio-secret",
     }
-    return Settings.model_validate(values | overrides)
+    return IsolatedSettings.model_validate(values | overrides)
 
 
 @dataclass(frozen=True)

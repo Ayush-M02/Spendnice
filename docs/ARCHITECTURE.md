@@ -74,7 +74,8 @@ flowchart LR
 
 - **Browser → API** (client mutations, uploads, polling) goes through Caddy at `/api/v1/...`.
 - **Next.js server → API** (server component data loading) calls `API_INTERNAL_URL` directly and forwards the session cookie and `x-request-id`.
-- The **worker** shares the API codebase and database; it never serves HTTP.
+- The **worker** shares the API codebase and database; it never serves HTTP. It exits if it loses the database, so every host must restart it automatically.
+- The API trusts `X-Forwarded-For` only from Caddy's address (`FORWARDED_ALLOW_IPS`). Set it in every environment, or IP rate limits treat all visitors as one.
 
 ## 4. Backend layers
 

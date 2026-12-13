@@ -8,14 +8,15 @@ Python 3.13 · uv · FastAPI · Pydantic v2 + pydantic-settings · SQLAlchemy 2.
 ## Commands (from apps/api)
 ```bash
 uv sync
-uv run fastapi dev src/spendnice/main.py        # API on :8000
-uv run procrastinate --app=spendnice.worker.app.app worker   # worker
+# The API and worker run in Docker: use `make dev` from the repo root. Started natively on
+# Windows they fail, because psycopg (the job queue's driver) needs a Linux-style event loop.
+docker compose logs -f api worker
 uv run alembic upgrade head
 uv run alembic revision --autogenerate -m "add category budgets"
-uv run pytest                                    # all tests
+uv run pytest                                    # all tests (starts its own Postgres and MinIO)
 uv run pytest tests/unit/budgets -k repeat       # a subset
 uv run ruff check . && uv run ruff format --check . && uv run mypy src && uv run lint-imports
-uv run python -m spendnice.scripts.export_openapi > ../../openapi.json
+uv run python -m spendnice.scripts.export_openapi ../../openapi.json
 ```
 
 ## Module shape (`src/spendnice/modules/<name>/`)

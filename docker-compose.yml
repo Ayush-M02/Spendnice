@@ -1,0 +1,147 @@
+# The local stack. `make dev` runs all of it; `docker compose up -d db minio` runs just the data.
+# Ports are published on 127.0.0.1 only. Open http://localhost:8080.
+
+name: spendnice
+
+x-minio-image: &minio-image
+  # MinIO withdrew its own images; Chainguard builds this one from the MinIO source.
+  # Same digest as apps/api/tests/support.py.
+  image: cgr.dev/chainguard/minio@sha256:8f5871e8b468f4495c6c25abd7823e8b41dd8e74eb3c6befc0447a22bcb24ad5
+  # The volume belongs to root. Local only.
+  user: "0"
+
+x-minio-env: &minio-env
+  MINIO_ROOT_USER: minio
+  MINIO_ROOT_PASSWORD: minio-secret
+
+x-api: &api
+  build: { context: apps/api, target: dev }
+  image: spendnice-api:dev
+  env_file:
+    # Optional here so that `docker compose up -d db minio` works before `make setup`.
+    - { path: apps/api/.env, required: false }
+  environment: &api-env
+    DATABASE_URL: postgresql+asyncpg://spendnice_app:spendnice@db:5432/spendnice
+    # Blanked: only the migrate job may hold the schema owner's password.
+    DATABASE_MIGRATION_URL: ""
+    S3_ENDPOINT_URL: http://minio:9000
+    S3_PUBLIC_ENDPOINT_URL: http://localhost:9000
+    # Believe X-Forwarded-For from Caddy and nobody else.
+    FORWARDED_ALLOW_IPS: 172.30.57.10
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    create-bucket: { condition: service_completed_successfully }
+
+services:
+  db:
+    image: postgres:18.7
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: spendnice
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - db:/var/lib/postgresql
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      # Over TCP: during first-run setup the server listens on the socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "spendnice"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  minio:
+    <<: *minio-image
+    entrypoint: ["sh", "/start.sh"]
+    environment: *minio-env
+    ports: ["127.0.0.1:9000:9000"]
+    volumes:
+      - minio:/state
+      - ./docker/minio/start.sh:/start.sh:ro
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  create-bucket:
+    <<: *minio-image
+    entrypoint: ["sh", "/create-bucket.sh"]
+    environment:
+      <<: *minio-env
+      BUCKET: spendnice-private
+    volumes: ["./docker/minio/create-bucket.sh:/create-bucket.sh:ro"]
+    depends_on:
+      minio: { condition: service_healthy }
+
+  migrate:
+    build: { context: apps/api, target: dev }
+    image: spendnice-api:dev
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_MIGRATION_URL: postgresql+asyncpg://spendnice_owner:spendnice@db:5432/spendnice
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *api
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/api/v1/health", timeout=2)
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    develop:
+      watch:
+        - { action: sync, path: apps/api/src, target: /app/src }
+        - { action: rebuild, path: apps/api/uv.lock }
+
+  worker:
+    <<: *api
+    command: ["procrastinate", "--app=spendnice.worker.app.app", "worker"]
+    # Procrastinate exits when it loses the database, so something must start it again.
+    # Production hosts need the same policy.
+    restart: unless-stopped
+    # As in production: parsing a hostile file must not take the host down (SECURITY.md §5).
+    mem_limit: 512m
+    develop:
+      watch:
+        - { action: sync+restart, path: apps/api/src, target: /app/src }
+        - { action: rebuild, path: apps/api/uv.lock }
+
+  web:
+    build: { context: apps/web, target: dev }
+    image: spendnice-web:dev
+    env_file:
+      - { path: apps/web/.env.local, required: false }
+    environment:
+      API_INTERNAL_URL: http://api:8000
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+    develop:
+      watch:
+        - { action: sync, path: apps/web/src, target: /app/src }
+        - { action: sync, path: apps/web/public, target: /app/public }
+        - { action: rebuild, path: apps/web/pnpm-lock.yaml }
+        - { action: rebuild, path: apps/web/next.config.ts }
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    ports: ["127.0.0.1:8080:8080"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro"]
+    networks:
+      default:
+        ipv4_address: 172.30.57.10
+
+networks:
+  default:
+    ipam:
+      config: [{ subnet: 172.30.57.0/24 }]
+
+volumes:
+  db:
+  minio:

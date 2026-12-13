@@ -13,7 +13,9 @@ spendnice/
 ├── .claude/settings.json            # Claude Code permissions (blocks reading .env files)
 ├── .github/workflows/ci.yml
 ├── docs/                            # This folder
-├── docker/                          # files mounted into containers (postgres/init.sql: the two DB roles)
+├── docker/                          # files mounted into containers
+│   ├── postgres/init.sql            # the two DB roles (also used by the API tests)
+│   └── minio/                       # start.sh (encryption key), create-bucket.sh (bucket, 24 h lifecycle)
 ├── lefthook.yml                     # pre-commit hooks
 ├── e2e/                             # Playwright tests across web + api
 │   ├── playwright.config.ts

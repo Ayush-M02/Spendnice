@@ -16,9 +16,9 @@ The API's OpenAPI schema is the contract. The web app's API client and Zod schem
 ## Commands (run from the repo root)
 
 ```bash
-docker compose up -d db minio      # local Postgres + MinIO
-make setup                         # uv sync (api) + pnpm install (web)
-make dev                           # api :8000, worker, web :3000, Caddy :8080 (same-origin entry)
+make setup                         # uv sync (api) + pnpm install (web, e2e) + missing .env files
+docker compose up -d db minio      # only Postgres + MinIO, for native migrations
+make dev                           # whole stack in Docker with live reload; open Caddy on :8080
 make migrate                       # alembic upgrade head
 make migration m="add budgets"     # alembic revision --autogenerate -m "..."
 make seed                          # system categories (+ demo user in development only)

@@ -103,6 +103,6 @@ Do not abstract early: extract on the second real use, into the lowest layer tha
 
 ## 10. Lint rules that enforce our rules
 
-- API: ruff `T20` (no print), `S608` (no SQL strings), `S` (bandit), `DTZ` (aware datetimes), banned-api for `float(` in `modules/**` money code and `datetime.now`/`date.today` in `domain/`.
+- API: ruff `T20` (no print), `S608` (no SQL strings), `S` (bandit), `DTZ` (aware datetimes), banned-api for `datetime.now`/`date.today` outside `core/`. Ruff cannot ban builtins, so `float` in `modules/**` is caught by `tests/unit/test_architecture.py`.
 - Web: `no-console`, ban `dangerouslySetInnerHTML`, ban `toFixed`/`toLocaleString` outside `lib/format.ts`, ban `fetch(` outside `lib/api/`, ban imports from `api/generated` internals other than its index.
 - Pre-commit (lefthook): ruff format + check, eslint, prettier on staged files.

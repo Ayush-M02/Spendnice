@@ -1,0 +1,46 @@
+# One origin for the browser: /api/* goes to FastAPI, everything else to Next.js.
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	# SECURITY.md §8. The CSP is set by Next.js, which knows the nonce.
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Cross-Origin-Opener-Policy same-origin
+		-Server
+		-X-Powered-By
+	}
+
+	handle /api/* {
+		# Keep in step with BODY_LIMITS in apps/api/src/spendnice/app_factory.py.
+		@imports path /api/v1/imports
+		@attachments path /api/v1/transactions/*/attachment
+		@photo path /api/v1/profile/photo
+		@other not path /api/v1/imports /api/v1/transactions/*/attachment /api/v1/profile/photo
+		request_body @imports {
+			max_size 11MiB
+		}
+		request_body @attachments {
+			max_size 6MiB
+		}
+		request_body @photo {
+			max_size 3MiB
+		}
+		request_body @other {
+			max_size 1MiB
+		}
+		reverse_proxy api:8000
+	}
+
+	handle {
+		request_body {
+			max_size 1MiB
+		}
+		reverse_proxy web:3000
+	}
+}

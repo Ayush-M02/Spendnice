@@ -63,7 +63,7 @@ format: ## Format both apps
 test: test-api test-web ## Run the API and web tests (API tests need Docker)
 
 test-api:
-	$(API) uv run pytest
+	$(API) uv run pytest --cov=spendnice --cov-report=term-missing:skip-covered --cov-fail-under=80
 
 test-web:
 	$(WEB) pnpm test

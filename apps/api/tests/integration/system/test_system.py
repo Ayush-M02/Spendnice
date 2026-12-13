@@ -1,7 +1,7 @@
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from tests.support import APP_ORIGIN, make_settings, swapped_state
+from tests.support import APP_ORIGIN, ReadLogs, make_settings, swapped_state
 
 from spendnice.app_factory import create_app
 from spendnice.core import limits
@@ -43,3 +43,12 @@ async def test_api_docs_are_off_in_production(env: str, status: int) -> None:
     async with AsyncClient(transport=transport, base_url=APP_ORIGIN) as client:
         assert (await client.get("/api/v1/openapi.json")).status_code == status
         assert (await client.get("/api/v1/docs")).status_code == status
+
+
+async def test_access_log_shows_the_full_route_template(
+    client: AsyncClient, log_lines: ReadLogs
+) -> None:
+    await client.get("/api/v1/health?token=leak")
+    (line,) = log_lines()
+    assert line["path"] == "/api/v1/health"
+    assert "leak" not in str(line)

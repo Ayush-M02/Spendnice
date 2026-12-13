@@ -56,7 +56,6 @@ select = ["E", "F", "W", "I", "N", "UP", "B", "S", "T20", "SIM", "RUF", "ASYNC",
 extend-immutable-calls = ["fastapi.Depends"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-"builtins.float".msg = "Money is integer paise; use core.money for ratios."
 "datetime.datetime.now".msg = "Domain code takes `today` as an argument; use core.dates at the edges."
 "datetime.date.today".msg = "Domain code takes `today` as an argument; use core.dates at the edges."
 
@@ -80,7 +79,7 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "--strict-markers --strict-config --import-mode=importlib --cov=spendnice --cov-report=term-missing:skip-covered --cov-fail-under=80"
+addopts = "--strict-markers --strict-config --import-mode=importlib"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"

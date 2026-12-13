@@ -81,7 +81,10 @@ class AccessLogMiddleware:
 
 
 def _path_template(scope: Scope) -> str:
-    path = getattr(scope.get("route"), "path", None)
+    # `route.path` lacks the prefixes of the routers it was included through. FastAPI keeps
+    # the full template here; test_access_log_shows_the_full_route_template guards upgrades.
+    context = scope.get("fastapi", {}).get("effective_route_context")
+    path = getattr(context or scope.get("route"), "path", None)
     return path if isinstance(path, str) else "unmatched"
 
 

@@ -1,0 +1,31 @@
+"""The session cookie (SECURITY.md §2)."""
+
+from datetime import timedelta
+
+from fastapi import Request, Response
+
+# The __Host- prefix makes browsers insist on Secure, Path=/ and no Domain.
+SESSION_COOKIE = "__Host-sn_session"
+
+
+def read_session_cookie(request: Request) -> str | None:
+    """Return the session token the browser sent."""
+    return request.cookies.get(SESSION_COOKIE)
+
+
+def set_session_cookie(response: Response, token: str, *, max_age: timedelta | None) -> None:
+    """Store the token. With no `max_age` the cookie ends when the browser closes."""
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=None if max_age is None else int(max_age.total_seconds()),
+        path="/",
+        secure=True,
+        httponly=True,
+        samesite="lax",
+    )
+
+
+def clear_session_cookie(response: Response) -> None:
+    """Make the browser forget the token."""
+    response.delete_cookie(SESSION_COOKIE, path="/", secure=True, httponly=True, samesite="lax")

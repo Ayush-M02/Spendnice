@@ -35,3 +35,70 @@ export const SystemConfigResponse = zod.object({
   "max_transaction_paise": zod.int(),
   "earliest_transaction_date": zod.iso.date()
 }).describe('Limits the web shows as hints. The API enforces them.')
+
+
+/**
+ * Start a session and set its cookie.
+ * @summary Sign In
+ */
+export const authSignInBodyEmailMax = 254;
+
+export const authSignInBodyPasswordMin = 1;
+export const authSignInBodyPasswordMax = 128;
+
+export const authSignInBodyKeepSignedInDefault = true;
+
+export const AuthSignInBody = zod.object({
+  "email": zod.email().max(authSignInBodyEmailMax),
+  "password": zod.string().min(authSignInBodyPasswordMin).max(authSignInBodyPasswordMax),
+  "keep_signed_in": zod.boolean().default(authSignInBodyKeepSignedInDefault)
+})
+
+export const AuthSignInResponse = zod.void()
+
+
+/**
+ * End the session, if any. Safe to repeat.
+ * @summary Sign Out
+ */
+export const AuthSignOutResponse = zod.void()
+
+
+/**
+ * Create an account. It does not sign in, because that would reveal a taken email.
+ * @summary Sign Up
+ */
+export const authSignUpBodyFullNameMin = 1;
+export const authSignUpBodyFullNameMax = 80;
+
+export const authSignUpBodyEmailMax = 254;
+
+export const authSignUpBodyPasswordMin = 12;
+export const authSignUpBodyPasswordMax = 128;
+
+
+
+export const AuthSignUpBody = zod.object({
+  "full_name": zod.string().min(authSignUpBodyFullNameMin).max(authSignUpBodyFullNameMax),
+  "email": zod.email().max(authSignUpBodyEmailMax),
+  "password": zod.string().min(authSignUpBodyPasswordMin).max(authSignUpBodyPasswordMax)
+})
+
+export const authSignUpResponseNextStepDefault = `check_email`;
+
+export const AuthSignUpResponse = zod.object({
+  "next_step": zod.literal("check_email").default(authSignUpResponseNextStepDefault).meta({ title: 'Next Step' })
+}).describe('The same whether or not the email already had an account.')
+
+
+/**
+ * Return the signed-in user.
+ * @summary Me
+ */
+export const AuthMeResponse = zod.object({
+  "id": zod.uuid(),
+  "full_name": zod.string(),
+  "email": zod.string(),
+  "is_email_verified": zod.boolean(),
+  "theme": zod.enum(['light', 'dark', 'system'])
+}).describe('The signed-in user, for the app shell.')

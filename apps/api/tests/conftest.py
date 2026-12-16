@@ -14,6 +14,7 @@ from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import HttpWaitStrategy
 from tests.support import (
     APP_ORIGIN,
+    BREACHED_PASSWORD,
     MINIO_IMAGE,
     DatabaseUrls,
     ReadLogs,
@@ -27,6 +28,7 @@ from spendnice.app_factory import create_app
 from spendnice.core.config import Settings
 from spendnice.core.db import Database, SessionFactory
 from spendnice.core.logging import configure_logging
+from spendnice.core.rate_limit import RateLimiter
 
 
 def pytest_asyncio_loop_factories(
@@ -91,15 +93,29 @@ async def running_app(settings: Settings) -> AsyncIterator[FastAPI]:
         yield app
 
 
+class FakeBreachedPasswords:
+    """Stands in for Have I Been Pwned, which tests never call."""
+
+    async def contains(self, password: str) -> bool:
+        return password == BREACHED_PASSWORD
+
+
 @pytest.fixture
 async def client(
     running_app: FastAPI, session_factory: SessionFactory
 ) -> AsyncIterator[AsyncClient]:
     """A client that behaves like our own pages and whose writes are rolled back."""
-    transport = ASGITransport(running_app)
-    with swapped_state(running_app, "session_factory", session_factory):
+    limiter = RateLimiter(session_factory, b"test")
+    with (
+        swapped_state(running_app, "session_factory", session_factory),
+        swapped_state(running_app, "rate_limiter", limiter),
+        swapped_state(running_app, "breached_passwords", FakeBreachedPasswords()),
+    ):
+        # https, because the client refuses to send a Secure cookie over http.
         async with AsyncClient(
-            transport=transport, base_url=APP_ORIGIN, headers={"Origin": APP_ORIGIN}
+            transport=ASGITransport(running_app),
+            base_url="https://localhost",
+            headers={"Origin": APP_ORIGIN},
         ) as client:
             yield client
 

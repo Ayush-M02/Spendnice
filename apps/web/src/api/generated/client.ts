@@ -5,22 +5,31 @@
  * OpenAPI spec version: 1
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import { apiFetch } from '../../lib/api/fetcher';
 import type { ErrorType } from '../../lib/api/fetcher';
+/**
+ * @maxLength 254
+ */
+export type Email = string;
+
 export type ErrorBodyFieldErrors = {[key: string]: string};
 
 export type ErrorCode = typeof ErrorCode[keyof typeof ErrorCode];
@@ -29,6 +38,7 @@ export type ErrorCode = typeof ErrorCode[keyof typeof ErrorCode];
 export const ErrorCode = {
   VALIDATION_FAILED: 'VALIDATION_FAILED',
   UNAUTHENTICATED: 'UNAUTHENTICATED',
+  INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
   FORBIDDEN: 'FORBIDDEN',
   NOT_FOUND: 'NOT_FOUND',
   CONFLICT: 'CONFLICT',
@@ -58,10 +68,48 @@ export interface ErrorEnvelope {
   error: ErrorBody;
 }
 
+/**
+ * @minLength 1
+ * @maxLength 128
+ */
+export type ExistingPassword = string;
+
+/**
+ * @minLength 1
+ * @maxLength 80
+ */
+export type FullName = string;
+
 export const HealthStatusValue = {
   status: 'ok',
 } as const;
 export type HealthStatus = typeof HealthStatusValue;
+
+export type Theme = typeof Theme[keyof typeof Theme];
+
+
+export const Theme = {
+  light: 'light',
+  dark: 'dark',
+  system: 'system',
+} as const;
+
+/**
+ * The signed-in user, for the app shell.
+ */
+export interface Me {
+  id: string;
+  full_name: string;
+  email: string;
+  is_email_verified: boolean;
+  theme: Theme;
+}
+
+/**
+ * @minLength 12
+ * @maxLength 128
+ */
+export type NewPassword = string;
 
 /**
  * Limits the web shows as hints. The API enforces them.
@@ -74,8 +122,48 @@ export interface PublicConfig {
   earliest_transaction_date: string;
 }
 
+export interface SignInRequest {
+  email: Email;
+  password: ExistingPassword;
+  keep_signed_in?: boolean;
+}
+
+export interface SignUpRequest {
+  full_name: FullName;
+  email: Email;
+  password: NewPassword;
+}
+
+/**
+ * The same whether or not the email already had an account.
+ */
+export const SignUpResultValue = {
+  next_step: 'check_email',
+} as const;
+export type SignUpResult = globalThis.Partial<typeof SignUpResultValue>;
+
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -428,6 +516,349 @@ export function useSystemConfig<TData = Awaited<ReturnType<typeof systemConfig>>
   const queryOptions = getSystemConfigQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof systemConfig>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAuthSignInUrl = () => {
+
+
+
+
+  return `/api/v1/auth/sign-in`
+}
+
+/**
+ * Start a session and set its cookie.
+ * @summary Sign In
+ */
+export const authSignIn = async (signInRequest: SignInRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getAuthSignInUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(signInRequest)
+  }
+);}
+
+
+
+
+
+export const getAuthSignInMutationKey = () => ['authSignIn'] as const;
+
+export const getAuthSignInMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authSignIn>>, TError,AuthSignInMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof authSignIn>>, TError,AuthSignInMutationVariables, TContext> => {
+
+const mutationKey = getAuthSignInMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authSignIn>>, AuthSignInMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authSignIn(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthSignInMutationResult = NonNullable<Awaited<ReturnType<typeof authSignIn>>>
+    export type AuthSignInMutationBody = SignInRequest
+    export type AuthSignInMutationError = ErrorType<ErrorEnvelope>
+    export type AuthSignInMutationVariables = {data: SignInRequest}
+
+    /**
+ * Start a session and set its cookie.
+ * @summary Sign In
+ */
+export const useAuthSignIn = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authSignIn>>, TError,AuthSignInMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authSignIn>>,
+        TError,
+        AuthSignInMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthSignInMutationOptions(options), queryClient);
+    }
+
+export const getAuthSignOutUrl = () => {
+
+
+
+
+  return `/api/v1/auth/sign-out`
+}
+
+/**
+ * End the session, if any. Safe to repeat.
+ * @summary Sign Out
+ */
+export const authSignOut = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getAuthSignOutUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getAuthSignOutMutationKey = () => ['authSignOut'] as const;
+
+export const getAuthSignOutMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authSignOut>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof authSignOut>>, TError,void, TContext> => {
+
+const mutationKey = getAuthSignOutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authSignOut>>, void> = () => {
+
+
+          return  authSignOut(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthSignOutMutationResult = NonNullable<Awaited<ReturnType<typeof authSignOut>>>
+
+    export type AuthSignOutMutationError = ErrorType<ErrorEnvelope>
+
+
+    /**
+ * End the session, if any. Safe to repeat.
+ * @summary Sign Out
+ */
+export const useAuthSignOut = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authSignOut>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authSignOut>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getAuthSignOutMutationOptions(options), queryClient);
+    }
+
+export const getAuthSignUpUrl = () => {
+
+
+
+
+  return `/api/v1/auth/sign-up`
+}
+
+/**
+ * Create an account. It does not sign in, because that would reveal a taken email.
+ * @summary Sign Up
+ */
+export const authSignUp = async (signUpRequest: SignUpRequest, options?: Parameters<typeof apiFetch>[1]): Promise<SignUpResult> => {
+
+  return apiFetch<SignUpResult>(getAuthSignUpUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(signUpRequest)
+  }
+);}
+
+
+
+
+
+export const getAuthSignUpMutationKey = () => ['authSignUp'] as const;
+
+export const getAuthSignUpMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authSignUp>>, TError,AuthSignUpMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof authSignUp>>, TError,AuthSignUpMutationVariables, TContext> => {
+
+const mutationKey = getAuthSignUpMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authSignUp>>, AuthSignUpMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authSignUp(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthSignUpMutationResult = NonNullable<Awaited<ReturnType<typeof authSignUp>>>
+    export type AuthSignUpMutationBody = SignUpRequest
+    export type AuthSignUpMutationError = ErrorType<ErrorEnvelope>
+    export type AuthSignUpMutationVariables = {data: SignUpRequest}
+
+    /**
+ * Create an account. It does not sign in, because that would reveal a taken email.
+ * @summary Sign Up
+ */
+export const useAuthSignUp = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authSignUp>>, TError,AuthSignUpMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authSignUp>>,
+        TError,
+        AuthSignUpMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthSignUpMutationOptions(options), queryClient);
+    }
+
+export const getAuthMeUrl = () => {
+
+
+
+
+  return `/api/v1/auth/me`
+}
+
+/**
+ * Return the signed-in user.
+ * @summary Me
+ */
+export const authMe = async ( options?: Parameters<typeof apiFetch>[1]): Promise<Me> => {
+
+  return apiFetch<Me>(getAuthMeUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAuthMeQueryKey = () => {
+    const queryKey = [
+    `/api/v1/auth/me`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof authMe>>, ErrorType<ErrorEnvelope>>;
+    }
+
+
+export const getAuthMeQueryOptions = <TData = Awaited<ReturnType<typeof authMe>>, TError = ErrorType<ErrorEnvelope>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authMe>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAuthMeQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof authMe>>> = ({ signal }) => authMe({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof authMe>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authMe>>, TError> }
+}
+
+export type AuthMeQueryResult = NonNullable<Awaited<ReturnType<typeof authMe>>>
+export type AuthMeQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * Return the signed-in user.
+ * @summary Me
+ */
+export function useAuthMe<TData = Awaited<ReturnType<typeof authMe>>, TError = ErrorType<ErrorEnvelope>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof authMe>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof authMe>>,
+          TError,
+          Awaited<ReturnType<typeof authMe>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authMe>>, TError> }
+/**
+ * Return the signed-in user.
+ * @summary Me
+ */
+export function useAuthMe<TData = Awaited<ReturnType<typeof authMe>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authMe>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof authMe>>,
+          TError,
+          Awaited<ReturnType<typeof authMe>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authMe>>, TError> }
+/**
+ * Return the signed-in user.
+ * @summary Me
+ */
+export function useAuthMe<TData = Awaited<ReturnType<typeof authMe>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authMe>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authMe>>, TError> }
+/**
+ * Return the signed-in user.
+ * @summary Me
+ */
+export function useAuthMe<TData = Awaited<ReturnType<typeof authMe>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authMe>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authMe>>, TError> } {
+
+  const queryOptions = getAuthMeQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authMe>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

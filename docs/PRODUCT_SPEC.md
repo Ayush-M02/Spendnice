@@ -172,14 +172,19 @@ When saving a transaction or import pushes a budget into `near` or `over` (it wa
 - **Account:** Change password (current, new, confirm; min 12 chars). Email preferences: Monthly money report (on), Weekly spending digest (off), Product updates (off).
 - **Notifications:** Budget alerts on/off; Alert tone Humorous | Serious; Warn me at 70 / 80 / 90% used; Large expense alert for any single expense above ₹5,000.
 - **Region:** Currency ₹ INR; Date and number format DD MMM YYYY, 1,50,000 (read-only in v1).
-- **Support:** Contact us, Help and support (FAQ), Report an issue.
+- **Support:** Contact us, Help and support (FAQ), Report an issue. Hidden until there is a real support address.
 - **Account actions:** Log out (confirm). Also **Export my data** and **Delete my account** (needed for DPDP compliance; delete requires password and typed confirmation).
 
 ## 8. Profile (`/profile`)
 Photo (upload/remove, image ≤ 2 MB), full name, email (verified chip; changing email requires re-verification), phone (+91, optional), city, "Which best describes you?" (College student, Young working professional, Married couple, Family, Freelancer or self-employed), account created date, stats (transactions recorded, months tracked). Edit and save; Reset discards changes.
 
 ## 9. Auth pages
-Sign up (name, email, password ≥ 12 chars with strength hint), email verification, sign in, forgot password, reset password. Generic error on bad credentials: "Email or password is incorrect."
+Screens, as in the final design: sign in, sign up, check your email, email verified, verification link expired, forgot password, reset email sent, set a new password, reset link expired, password updated. Two columns on desktop; below 900px only the card, with the logo on top.
+
+- **Sign up:** name, email, password (12 characters or more, with a strength hint). Links to the Terms and Privacy Policy. Always leads to "Check your email", which has **Resend email** (once a minute), **Use a different email** and **Sign in**. People can sign in before verifying, but must verify before uploading statements.
+- **Sign in:** "Keep me signed in" is ticked by default. Bad credentials: "Email or password is incorrect." Too many attempts: sign-in pauses for 15 minutes and suggests a password reset.
+- **Links:** verification works for 24 hours and reset for 1 hour, once each. An expired or used link offers a new one.
+- **Google:** "Continue with Google" shows only when Google sign-in is set up.
 
 ## 10. States every screen must have
 Loading (skeletons), empty, error (with retry), validation errors inline, success toasts, confirmation dialogs for destructive actions (delete, cancel upload, log out, delete account).

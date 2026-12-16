@@ -12,6 +12,8 @@ Build in this order. Each milestone ends with `make check` green and a short dem
 - API: users, sessions, auth tokens; sign-up, sign-in, sign-out, verify email, forgot/reset password, `GET /auth/me`, `CurrentUser`, lockout, breached-password check, audit events.
 - Web: auth pages, app shell (sidebar, top bar, bottom tabs), Add transaction menu and bell (stubbed).
 - Profile and preferences (API + Settings and Profile screens), defaults created at sign-up.
+- Profile photo and changing email, both on the Edit profile form.
+- Google sign-in, last. Its buttons stay hidden until the keys are set.
 
 ## M2 — Transactions
 - API: category registry + seed + `GET /categories`; accounts; transactions CRUD, filters, search (pg_trgm), soft delete + restore; attachments; CSV export.

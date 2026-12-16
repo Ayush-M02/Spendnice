@@ -14,6 +14,7 @@ spendnice/
 ├── .claude/settings.json            # Claude Code permissions (blocks reading .env files)
 ├── .github/workflows/ci.yml
 ├── docs/                            # This folder
+│   └── design/LOGO.md               # logo spec; the files are in apps/web/public/brand/
 ├── docker/                          # files mounted into containers
 │   ├── postgres/init.sql            # the two DB roles (also used by the API tests)
 │   └── minio/                       # start.sh (encryption key), create-bucket.sh (bucket, 24 h lifecycle)
@@ -98,7 +99,7 @@ spendnice/
 │   │   │   ├── exports/
 │   │   │   ├── live/                # WS /live: open sockets and the Postgres listener (M2b, no tables)
 │   │   │   ├── audit/
-│   │   │   ├── account/             # delete my account, export my data
+│   │   │   ├── account/             # sign-up, /auth/me, delete my account, export my data
 │   │   │   └── system/              # /health, /health/ready, /config (public, no tables)
 │   │   ├── worker/
 │   │   │   ├── app.py               # entry point: the worker's Procrastinate App

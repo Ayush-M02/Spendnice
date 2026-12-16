@@ -2,7 +2,9 @@
 
 Visual source of truth:
 - Sage design system: https://claude.ai/artifact/QwDnt1Ac273jkYYWGBPMLY
-- Sage clickable wireframe (both screens, all states): https://claude.ai/artifact/Azj3XGp1LZ1E1o4voE2EY7
+- **Final design** (both screens, auth pages, Settings and Profile; all states, light and dark): https://claude.ai/artifact/U5sgRNp9fu2mP5Sn6cy3YR. Use its "Jump to state" menu to see empty, error and alert states.
+
+The final design decides layout. This file decides tokens and rules, and `PRODUCT_SPEC.md` and `SECURITY.md` decide behaviour. Where the design differs, follow the docs: its Change password dialog asks for 8 characters (we need 12), and its `ink-3` is slightly lighter than ours.
 
 **Feel:** calm, friendly and reassuring. Mint ground, white cards with no borders, pill shapes, pastel category colours. Money should feel less stressful.
 
@@ -142,4 +144,16 @@ Build each once; features compose them.
 
 ## 8. Logo
 
-Chosen (13 Dec 2026): **option D, Smiling wordmark**. App icon (also locked 13 Dec 2026): **"s with smile"**, a white lowercase s on a `brand` sage tile with a coral (`accent`) smile under it. Use it for the favicon, PWA and home-screen icons and the collapsed sidebar. Source files go to the project's `spendnice/logo/` folder; copy them into `apps/web/public/brand/` (wordmark light and dark, app icon SVG and PNG sizes).
+Locked 13 Dec 2026. Full spec: `docs/design/LOGO.md`. Files: `apps/web/public/brand/`.
+
+- **Wordmark (option D, Smiling wordmark):** DM Sans 700. "Spend" in `ink`, "nice" in `brand`, the dot of the i and the smile under "nice" in `accent`. In the app, build it as a `Logo` component in HTML and CSS with tokens, so it follows the theme.
+- **App icon ("s with smile"):** white s on a `brand` tile with an `accent` smile. Used for the collapsed sidebar, favicon and home-screen icons.
+
+| File | Use |
+|---|---|
+| `favicon-32.png` | Browser tab |
+| `apple-touch-icon-180.png` | iPhone home screen |
+| `app-icon-192.png`, `app-icon-512.png` | Web app manifest |
+| `app-icon-1024.png`, `icon-square.svg` | Store listings and maskable icons (the platform rounds them) |
+| `wordmark-light.png`, `wordmark-dark.png` | Emails and social previews |
+| `icon.svg` | Rounded source. Its s is live DM Sans text, which a favicon cannot load, so use the PNG there |

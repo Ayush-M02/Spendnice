@@ -59,6 +59,8 @@ Open the app at http://localhost:8080 (Caddy sends `/api/*` to FastAPI and every
 | Exceptions, try/except rules, logging | `docs/ERROR_HANDLING_AND_LOGGING.md` |
 | Code style, DRY, tests, git | `docs/CONVENTIONS.md` |
 | Colours, type, components, copy tone | `docs/DESIGN_SYSTEM.md` |
+| What each screen looks like | Final design, linked from `docs/DESIGN_SYSTEM.md` |
+| Logo spec and files | `docs/design/LOGO.md`, `apps/web/public/brand/` |
 | Build order | `docs/ROADMAP.md` |
 
 Read the doc that matches your task first. If code and docs disagree, stop and ask; if a decision changes, update the doc in the same change.

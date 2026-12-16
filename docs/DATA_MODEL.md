@@ -32,10 +32,11 @@ Primary keys are UUIDs (`uuid4`, generated in Python). Every user-owned table ha
 | google_sub | text null unique | |
 | failed_sign_ins / locked_until | int / timestamptz null | Backoff after repeated failures |
 | password_changed_at | timestamptz | Sessions created before this are invalid |
+| terms_accepted_at | timestamptz | When the person accepted the Terms and Privacy Policy |
 | created_at / updated_at | timestamptz | |
 
 ### sessions
-`id` uuid, `user_id`, `token_hash` (SHA-256 of the opaque cookie token, unique), `created_at`, `last_seen_at`, `expires_at`, `ip_hash`, `user_agent` (truncated). The raw token exists only in the cookie.
+`id` uuid, `user_id`, `token_hash` (SHA-256 of the opaque cookie token, unique), `created_at`, `last_seen_at`, `expires_at` (30 days, or 24 hours without "Keep me signed in"), `ip_hash`, `user_agent` (truncated). The raw token exists only in the cookie.
 
 ### auth_tokens
 `id`, `user_id`, `purpose` (verify_email, reset_password, change_email), `token_hash`, `expires_at`, `used_at`. Single use.

@@ -30,7 +30,7 @@ How Spendnice is built and why. The stack is a **recommendation** (Python backen
 | Encryption | **cryptography** (AES-256-GCM) | Short-lived secrets (PDF passwords in job payloads) |
 | Logging | **structlog** (JSON) with contextvars | Structured, request-scoped |
 | Errors | **sentry-sdk** (optional) | |
-| Email | Resend Python SDK or AWS SES via one `core/mailer.py` | |
+| Email | SMTP through one `core/mailer.py` (**aiosmtplib**), sent by the worker. Mailpit locally, Resend or AWS SES in production | One code path for every provider |
 | Tests | **pytest**, pytest-asyncio, httpx `AsyncClient`, **testcontainers** (Postgres, MinIO), **Hypothesis**, polyfactory | |
 | Quality | **ruff** (lint + format), **mypy --strict**, **import-linter**, pip-audit | |
 | Server | **uvicorn** behind Caddy (`fastapi dev` locally, for reload) | |
@@ -100,7 +100,7 @@ import-linter contracts enforce: `core` must not import `modules`; `domain` must
 
 | Module | Owns | Main endpoints |
 |---|---|---|
-| `auth` | Users, sessions, password hashing, verification and reset tokens, `CurrentUser` dependency | `POST /auth/sign-up`, `/auth/sign-in`, `/auth/sign-out`, `/auth/verify-email`, `/auth/forgot-password`, `/auth/reset-password`, `GET /auth/me` |
+| `auth` | Users, sessions, password hashing, verification and reset tokens, `CurrentUser` dependency | `POST /auth/sign-in`, `/auth/sign-out`, `/auth/verify-email`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/change-password` |
 | `profile` | Name, phone, city, household type, photo | `GET/PATCH /profile`, `PUT/DELETE /profile/photo` |
 | `preferences` | Theme, alerts, humour, threshold, email prefs | `GET/PATCH /preferences` |
 | `categories` | The category **registry** (code) and seed | `GET /categories` |
@@ -116,7 +116,7 @@ import-linter contracts enforce: `core` must not import `modules`; `domain` must
 | `live` (M2b) | Open WebSocket connections and the Postgres listener; no tables | `WS /live` |
 | `audit` | Append-only security events | internal only |
 | `system` | Health checks, public limits | `GET /health`, `/health/ready`, `/config` |
-| `account` | Delete account | `DELETE /me` (re-auth) |
+| `account` | Use cases that span `auth`, `profile` and `preferences`: sign-up, who am I, delete account. It sits above them because they need `CurrentUser` from `auth`, so `auth` cannot import them back | `POST /auth/sign-up`, `GET /auth/me`, `DELETE /me` (re-auth) |
 
 All routes are under `/api/v1`. Every route except sign-up, sign-in, verify, forgot/reset password and health requires a session.
 
@@ -210,3 +210,7 @@ Security rules for the connection are in `SECURITY.md` §8.
 | 16 Dec 2026 | No cache of totals for now; measure in M6, then add a rollup table or Redis only if needed |
 | 16 Dec 2026 | Live sync across devices by WebSocket, built after M2, using Postgres `LISTEN`/`NOTIFY` |
 | 16 Dec 2026 | Sign-in keeps opaque session tokens in an HttpOnly cookie; JWT considered and not used |
+| 16 Dec 2026 | Email goes over SMTP (Mailpit locally) instead of the Resend SDK |
+| 16 Dec 2026 | Sign-up never says whether an email already has an account, so it does not sign the person in |
+| 16 Dec 2026 | "Keep me signed in": ticked 30 days, unticked until the browser closes or 24 hours |
+| 16 Dec 2026 | Google sign-in is built at the end of M1 and hidden until its keys are set |

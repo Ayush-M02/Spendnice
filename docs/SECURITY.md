@@ -16,13 +16,15 @@ Spendnice holds bank statements and spending history: treat every byte as sensit
 | Topic | Rule |
 |---|---|
 | Method | Email + password; Google sign-in optional (Authlib, OpenID Connect with `state` and PKCE). Email must be verified before importing statements |
+| Sign-up | Always answers "Check your email", whether or not the email has an account. An existing owner gets an email saying someone tried to sign up. Sign-up does not create a session, because that would give the answer away |
+| Google and existing accounts | Accept only emails Google says are verified. If the matching account never verified its email, remove its password and sessions before linking, so nobody can claim another person's email first |
 | Passwords | 12–128 characters. Check against breached passwords (Have I Been Pwned k-anonymity range API; fail open with a `warn` log if unreachable). Hash with **pwdlib argon2id** (`core/security.py`); rehash on login if parameters change. Never log or return them |
 | Session token | 32 random bytes (`secrets.token_urlsafe(32)`) in the cookie; only its SHA-256 hash is stored in `sessions` |
-| Cookie | `__Host-sn_session`, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`. Idle expiry 7 days (sliding), absolute 30 days |
+| Cookie | `__Host-sn_session`, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`. With "Keep me signed in": idle expiry 7 days (sliding), absolute 30 days. Without it: a cookie with no `Max-Age`, so it ends with the browser, and an absolute expiry of 24 hours |
 | Session fixation | New session on every sign-in; old one deleted |
 | Sign out | Deletes the session row and clears the cookie. Password change deletes all other sessions |
-| Brute force | Rate limit by IP and by email (§7) plus account backoff: after 10 failures, lock for 15 minutes. Same message for unknown email and wrong password: "Email or password is incorrect." Constant-time comparison; hash a dummy password when the user does not exist so timing is equal |
-| Tokens (verify, reset, change email) | Random, stored hashed, single use, expire in 24 h (verify) and 1 h (reset). Sent only by email. Forgot-password always answers "If that email exists, we've sent a link." |
+| Brute force | Rate limit by IP and by email (§7) plus account backoff: after 10 failures, lock for 15 minutes. Same message for unknown email and wrong password: "Email or password is incorrect." Constant-time comparison; hash a dummy password when the user does not exist so timing is equal. "Too many attempts" must behave the same for unknown emails, so it does not reveal who has an account |
+| Tokens (verify, reset, change email) | Random, stored hashed, single use, expire in 24 h (verify) and 1 h (reset). Sent only by email. The worker creates the token as it sends, so a raw token is never in a job or a log. Links carry it after `#`, which browsers do not send to servers, and opening a link changes nothing until the page posts it. Forgot-password always answers "If that email exists, we've sent a link." |
 | Re-authentication | Changing email or password, exporting all data and deleting the account require the current password |
 | Mobile app (after launch) | Same opaque session token, kept in the device's secure storage (Keychain/Keystore) and sent in an `Authorization` header. Design this, including how it passes the CSRF check, before the app is built |
 | 2FA | Plan TOTP (pyotp) later; not in v1 |
@@ -111,7 +113,7 @@ Exceeding a limit raises `RateLimitError` (429 with `Retry-After`) and logs `war
 
 ## 10. Data protection and privacy (DPDP Act 2023)
 
-- Plain-language privacy notice and consent at sign-up.
+- Plain-language privacy notice and consent at sign-up. Record when each user accepted the Terms and Privacy Policy.
 - **Export my data** (JSON + CSV) and **Delete my account** in Settings; deletion completes within 24 h, including storage objects.
 - Database and storage in an India region where possible; TLS 1.2+ in transit; encryption at rest.
 - No third-party analytics or ad trackers on signed-in pages. Any future analytics must not receive amounts, descriptions or emails.

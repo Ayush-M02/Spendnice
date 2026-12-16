@@ -17,6 +17,12 @@ Build in this order. Each milestone ends with `make check` green and a short dem
 - API: category registry + seed + `GET /categories`; accounts; transactions CRUD, filters, search (pg_trgm), soft delete + restore; attachments; CSV export.
 - Web: manual entry dialog, edit dialog, Transactions card (search, filters, sort, pagination), delete with Undo, export.
 
+## M2b — Live sync across devices
+- API: `core/live_sync.py` (`notify_user_changed`), `live` module (`WS /live`, Postgres listener), connection rules from `SECURITY.md` §8; signal from transaction and account writes. Tests: cross-user, wrong `Origin`, revoked session, rolled-back write.
+- Web: one connection in the app shell that refetches on a signal and on reconnect, without losing a half-filled form.
+- Playwright: an expense added in one browser appears in a second one without a reload.
+- Later milestones call `notify_user_changed` from every new write (budgets, emergency fund, import commit).
+
 ## M3 — Wallet View
 - API: `wallet/domain/period.py` and `kpis.py`, `GET /wallet/summary`, category detail; emergency fund endpoints and essentials suggestion.
 - Web: period filter (URL state), KPI row and split bar, category donut with icons and detail panel, emergency fund card (auto-save), empty state, skeletons.
@@ -31,8 +37,11 @@ Build in this order. Each milestone ends with `make check` green and a short dem
 
 ## M6 — Hardening and launch
 - Export my data and Delete my account (re-auth); audit review.
-- Security review (`SECURITY.md` §14), malicious-file tests, load test Wallet queries with 5 years of data.
+- Security review (`SECURITY.md` §14), malicious-file tests, load test Wallet queries with 5 years of data (this decides whether totals need a rollup table or cache, `ARCHITECTURE.md` §10).
 - Sentry, alerts, backups and restore test, production deploy with a migration release step, privacy notice.
+
+## After launch
+- Mobile app in `apps/mobile/` (React Native with Expo) on the same API. Agree its sign-in design first (`SECURITY.md` §2).
 
 ## Prompts that work well with Claude Code
 - "Read docs/PRODUCT_SPEC.md §5.1 and docs/ARCHITECTURE.md §6.1. Plan manual entry across apps/api and apps/web: list the files to create or change. Don't write code yet."

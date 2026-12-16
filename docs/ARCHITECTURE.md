@@ -22,7 +22,8 @@ How Spendnice is built and why. The stack is a **recommendation** (Python backen
 | Migrations | **Alembic** (autogenerate from SQLAlchemy models, reviewed by hand) | Versioned, reversible schema changes |
 | Database | **PostgreSQL 16+** | Constraints, `bigint` money, trigram search, also hosts the job queue |
 | Background jobs | **Procrastinate** (Postgres-based task queue, async) | Durable jobs without adding Redis. It has no asyncpg connector, so it brings **psycopg** for its own connections; our queries stay on asyncpg |
-| Auth | In-house **session auth**: **pwdlib[argon2]** password hashing, opaque session tokens stored hashed in Postgres, HttpOnly cookies; **Authlib** for optional Google sign-in | Small, auditable, no third-party user store |
+| Auth | In-house **session auth**: **pwdlib[argon2]** password hashing, opaque session tokens stored hashed in Postgres, HttpOnly cookies; **Authlib** for optional Google sign-in | Small, auditable, no third-party user store. Not JWT: a stored session can be revoked at once on sign-out or password change |
+| Live sync | **WebSocket** (`/api/v1/live`, from M2b) with Postgres **`LISTEN`/`NOTIFY`** between processes | Other devices update without polling, and no Redis is needed (§6.5) |
 | Files | **aioboto3** to an S3-compatible private bucket (AWS S3 `ap-south-1` or Cloudflare R2; MinIO locally) | MinIO withdrew its own images, so we pin Chainguard's build of it by digest |
 | Statement parsing | CSV: stdlib `csv` + `charset-normalizer`; XLSX: **openpyxl** (read-only, values only) with **defusedxml**; XLS: **xlrd**; PDF: **pdfplumber** (pdfminer.six, supports passwords); type sniffing: **filetype** + own checks | Covers PDF, CSV, XLS, XLSX safely |
 | Images | **Pillow** | Re-encode profile photos, strip EXIF |
@@ -45,6 +46,9 @@ How Spendnice is built and why. The stack is a **recommendation** (Python backen
 | Charts | Small in-house SVG components with **d3-shape** / **d3-scale** (donut with category icons inside slices) |
 | Tests | **Vitest**, Testing Library, **Playwright** (end to end across web + api) |
 | Quality | ESLint (boundaries, no-console), Prettier, `tsc --noEmit` |
+
+### Mobile (after launch)
+A React Native app built with **Expo** in its own `apps/mobile/`, calling the same API. The web app stays on Next.js. Business rules are already shared because they live in the API; the generated client and Zod schemas can be shared too. Screens are written separately for each app. Move the generated client to a shared package when the mobile app starts, not before.
 
 ### Platform
 | Concern | Choice |
@@ -74,6 +78,7 @@ flowchart LR
 
 - **Browser → API** (client mutations, uploads, polling) goes through Caddy at `/api/v1/...`.
 - **Next.js server → API** (server component data loading) calls `API_INTERNAL_URL` directly and forwards the session cookie and `x-request-id`.
+- **Browser ↔ API live sync** (from M2b) is a WebSocket through Caddy at `/api/v1/live` (§6.5).
 - The **worker** shares the API codebase and database; it never serves HTTP. It exits if it loses the database, so every host must restart it automatically.
 - The API trusts `X-Forwarded-For` only from Caddy's address (`FORWARDED_ALLOW_IPS`). Set it in every environment, or IP rate limits treat all visitors as one.
 
@@ -108,6 +113,7 @@ import-linter contracts enforce: `core` must not import `modules`; `domain` must
 | `imports` | Upload, extraction task, parsers, bank adapters, categoriser, dedupe, review, commit | `POST /imports`, `GET /imports/{id}`, `PATCH /imports/{id}/rows`, `POST /imports/{id}/commit`, `POST /imports/{id}/cancel`, `POST /imports/{id}/password` |
 | `attachments` | Receipt uploads | `POST /transactions/{id}/attachment`, `GET /attachments/{id}` (signed redirect) |
 | `exports` | CSV export (Excel, PDF later), full data export | `GET /exports/transactions.csv`, `POST /exports/my-data` |
+| `live` (M2b) | Open WebSocket connections and the Postgres listener; no tables | `WS /live` |
 | `audit` | Append-only security events | internal only |
 | `system` | Health checks, public limits | `GET /health`, `/health/ready`, `/config` |
 | `account` | Delete account | `DELETE /me` (re-auth) |
@@ -155,7 +161,17 @@ sequenceDiagram
 ### 6.4 Budget alerts
 `alerts/domain/engine.py` takes budgets, month spend, the previous 3 months' over/under history, threshold and `today`, and returns alert states plus final text from `alerts/domain/copy.py` (humorous or serious per preference). The same function feeds `GET /alerts`, the bell count and breach detection after writes.
 
+### 6.5 Live sync across devices (M2b)
+1. A service that changes user data calls `notify_user_changed(session, user_id)` (`core/live_sync.py`) inside its transaction. Postgres delivers a `NOTIFY` only if that transaction commits, so a rolled-back write never signals. The worker uses the same function.
+2. Each API replica keeps one dedicated `LISTEN` connection (direct to Postgres, not through a transaction-mode pooler) and passes the signal to that user's open sockets.
+3. The socket message is only a "something changed" signal. It never carries amounts, descriptions or ids. The client responds by calling `router.refresh()` and invalidating TanStack queries, so data always comes through the normal, authorised API.
+4. Signals can be missed while a device is offline or the listener reconnects. The client reconnects with backoff and refetches each time it connects; a replica whose listener drops closes its sockets so that clients do this.
+5. Live sync is an extra: if the socket is down, the app still works and shows fresh data on the next load.
+
+Security rules for the connection are in `SECURITY.md` §8.
+
 ## 7. Data and caching
+- **No server-side cache of totals.** Totals are read from Postgres, so they are never out of date after a write. §10 says when to revisit this.
 - User data responses send `Cache-Control: private, no-store`. Next.js pages that show user data are dynamic.
 - After a mutation, the client calls `router.refresh()` (and invalidates TanStack queries) so server components refetch.
 - The category list is static and cacheable.
@@ -175,10 +191,10 @@ sequenceDiagram
 | production | Managed Postgres in an India region, PITR, daily backups | Private bucket, SSE, 24 h lifecycle on `statements/` | Sentry on, `LOG_LEVEL=INFO` |
 
 ## 10. Scaling path (when needed, not before)
-1. Monthly rollup table (`monthly_category_spend`) if aggregates slow down.
+1. Monthly rollup table (`monthly_category_spend`) if aggregates slow down. Decide from the M6 load test (5 years of data), not by guessing.
 2. More worker replicas (Procrastinate locks jobs safely).
 3. More API replicas behind Caddy (stateless; sessions are in Postgres).
-4. Redis only if rate limiting or caching in Postgres becomes a bottleneck.
+4. Redis only if rate limiting or the rollup table in Postgres becomes a bottleneck. A cache of totals needs per-user keys and must be cleared on every write; a short TTL alone would show old totals.
 
 ## 11. Decisions log
 | Date | Decision |
@@ -190,3 +206,7 @@ sequenceDiagram
 | 13 Dec 2026 | No opening balances; Starting amount comes from recorded transactions only |
 | 13 Dec 2026 | Earliest allowed transaction date 01 Sep 2026 |
 | 13 Dec 2026 | Python backend (FastAPI, SQLAlchemy, Alembic) with a Next.js frontend; frontend client generated from OpenAPI |
+| 16 Dec 2026 | Web stays on Next.js; a React Native (Expo) mobile app comes after launch and uses the same API |
+| 16 Dec 2026 | No cache of totals for now; measure in M6, then add a rollup table or Redis only if needed |
+| 16 Dec 2026 | Live sync across devices by WebSocket, built after M2, using Postgres `LISTEN`/`NOTIFY` |
+| 16 Dec 2026 | Sign-in keeps opaque session tokens in an HttpOnly cookie; JWT considered and not used |

@@ -184,8 +184,10 @@ Sign up (name, email, password ≥ 12 chars with strength hint), email verificat
 ## 10. States every screen must have
 Loading (skeletons), empty, error (with retry), validation errors inline, success toasts, confirmation dialogs for destructive actions (delete, cancel upload, log out, delete account).
 
+**Live sync:** when a user is signed in on more than one device, a change saved on one (for example, a new expense) appears on the others within a few seconds, without a reload. It must not clear a form the user is filling in. If the connection drops, the app keeps working and catches up when it reconnects.
+
 ## 11. Out of scope for v1
-Unit Economics / spending analytics screen, multi-currency, shared or family budgets, bank account linking via Account Aggregator, AI categorisation, native apps, Excel/PDF export, monthly email reports (setting exists, sending comes later).
+Unit Economics / spending analytics screen, multi-currency, shared or family budgets, bank account linking via Account Aggregator, AI categorisation, native apps (a React Native app is planned after launch), Excel/PDF export, monthly email reports (setting exists, sending comes later).
 
 ## 12. Open questions
 None right now.

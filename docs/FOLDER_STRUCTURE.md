@@ -58,6 +58,7 @@ spendnice/
 │   │   │   ├── csv_safe.py          # CSV writer with formula-injection escaping
 │   │   │   ├── mailer.py
 │   │   │   ├── audit.py             # record_audit_event()
+│   │   │   ├── live_sync.py         # notify_user_changed(): Postgres NOTIFY inside the write's transaction (M2b)
 │   │   │   ├── validators.py        # shared Pydantic validators (no control chars, INR amounts, date range)
 │   │   │   └── tasks.py             # task_with_context: args validation, log context, retries
 │   │   ├── db/
@@ -95,6 +96,7 @@ spendnice/
 │   │   │   │   └── domain/          # normalise.py, classify_type.py, categorise.py, dedupe.py
 │   │   │   ├── attachments/
 │   │   │   ├── exports/
+│   │   │   ├── live/                # WS /live: open sockets and the Postgres listener (M2b, no tables)
 │   │   │   ├── audit/
 │   │   │   ├── account/             # delete my account, export my data
 │   │   │   └── system/              # /health, /health/ready, /config (public, no tables)
@@ -162,6 +164,7 @@ spendnice/
         │   │   ├── server.ts        # serverApi(): server-side calls forwarding cookie
         │   │   ├── mutation.ts      # useApiMutation(): toasts, field errors, refresh
         │   │   └── errors.ts        # ApiError type, applyFieldErrors()
+        │   ├── live-sync.ts         # useLiveSync(): one WebSocket, refetch on signal and reconnect (M2b)
         │   ├── logger.ts            # pino (server only), same fields and redaction list as the API
         │   └── report-error.ts      # Sentry wrapper
         └── styles/

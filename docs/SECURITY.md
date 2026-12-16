@@ -24,6 +24,7 @@ Spendnice holds bank statements and spending history: treat every byte as sensit
 | Brute force | Rate limit by IP and by email (§7) plus account backoff: after 10 failures, lock for 15 minutes. Same message for unknown email and wrong password: "Email or password is incorrect." Constant-time comparison; hash a dummy password when the user does not exist so timing is equal |
 | Tokens (verify, reset, change email) | Random, stored hashed, single use, expire in 24 h (verify) and 1 h (reset). Sent only by email. Forgot-password always answers "If that email exists, we've sent a link." |
 | Re-authentication | Changing email or password, exporting all data and deleting the account require the current password |
+| Mobile app (after launch) | Same opaque session token, kept in the device's secure storage (Keychain/Keystore) and sent in an `Authorization` header. Design this, including how it passes the CSRF check, before the app is built |
 | 2FA | Plan TOTP (pyotp) later; not in v1 |
 
 `CurrentUser` (`modules/auth/deps.py`) is the only way to get the user in a route. It reads the cookie, looks up the hashed token, checks expiry and `password_changed_at`, refreshes `last_seen_at` at most once a minute, binds `user_id` into the log context, and raises `UnauthorizedError` otherwise.
@@ -91,6 +92,12 @@ Exceeding a limit raises `RateLimitError` (429 with `Retry-After`) and logs `war
 
 - Same origin through Caddy, so **no CORS** middleware (requests from other origins are not allowed).
 - **CSRF:** `SameSite=Lax` cookies, plus `core/csrf.py` middleware rejecting `POST/PUT/PATCH/DELETE` whose `Origin` (or `Sec-Fetch-Site`) is not our own origin. Never change state on `GET`.
+- **WebSocket** (`/api/v1/live`, from M2b): the CSRF middleware does not cover WebSocket handshakes, and browsers do not apply CORS to them. So the endpoint itself must, before accepting:
+  - refuse any `Origin` that is not exactly our own;
+  - authenticate the session cookie with the same lookup as `CurrentUser`. Never put a token in the URL;
+  - rate limit handshakes and cap open sockets per user (`core/limits.py`).
+
+  While open: close the socket when its session is signed out, revoked or expired (signal on revocation, plus a periodic re-check as a backstop). An open socket does not extend the session's idle expiry. Ignore the content of client messages and cap their size. Send only to the session's own user, with a cross-user test.
 - **Headers** set in Caddy for every response: `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, `Cross-Origin-Opener-Policy: same-origin`. API responses also get `Cache-Control: private, no-store`.
 - **CSP** set by Next.js `proxy.ts` with a per-request nonce: `default-src 'self'; script-src 'self' 'nonce-{n}' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {storage host}; connect-src 'self' {sentry host}; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`.
 - Fonts are self-hosted (`next/font`), so no third-party font requests.

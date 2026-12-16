@@ -30,7 +30,6 @@ Primary keys are UUIDs (`uuid4`, generated in Python). Every user-owned table ha
 | email_verified_at | timestamptz null | |
 | password_hash | text null | pwdlib argon2id; null for Google-only users |
 | google_sub | text null unique | |
-| failed_sign_ins / locked_until | int / timestamptz null | Backoff after repeated failures |
 | password_changed_at | timestamptz | Sessions created before this are invalid |
 | terms_accepted_at | timestamptz | When the person accepted the Terms and Privacy Policy |
 | created_at / updated_at | timestamptz | |
@@ -38,8 +37,11 @@ Primary keys are UUIDs (`uuid4`, generated in Python). Every user-owned table ha
 ### sessions
 `id` uuid, `user_id`, `token_hash` (SHA-256 of the opaque cookie token, unique), `created_at`, `last_seen_at`, `expires_at` (30 days, or 24 hours without "Keep me signed in"), `ip_hash`, `user_agent` (truncated). The raw token exists only in the cookie.
 
+### sign_in_attempts
+`email_hash` text PK (HMAC of the email), `failures`, `last_failed_at`, `locked_until`. Failed sign-ins for any email, with or without an account: counting on the user's row would reveal which emails have one. Failures more than a day apart do not add up, and a sign-in clears them. Purged after a day.
+
 ### auth_tokens
-`id`, `user_id`, `purpose` (verify_email, reset_password, change_email), `token_hash`, `expires_at`, `used_at`. Single use.
+`id`, `user_id`, `purpose` (verify_email, reset_password, change_email), `token_hash`, `created_at`, `expires_at`, `used_at`. Single use.
 
 ### profiles
 | Column | Type | Notes |
@@ -48,7 +50,7 @@ Primary keys are UUIDs (`uuid4`, generated in Python). Every user-owned table ha
 | full_name | varchar(80) | |
 | phone | varchar(10) null | Indian mobile, digits only, `^[6-9]\d{9}$` |
 | city | varchar(60) null | |
-| household_type | enum | college_student, young_professional, married_couple, family, freelancer |
+| household_type | enum null | Null until the person picks one, because sign-up does not ask. college_student, young_professional, married_couple, family, freelancer |
 | photo_key | text null | Private storage key |
 | timezone | text | default `Asia/Kolkata` |
 | created_at / updated_at | timestamptz | |
@@ -146,7 +148,7 @@ Indexes: `(user_id, date desc) where deleted_at is null`, `(user_id, category_id
 `id`, `user_id`, `transaction_id`, `storage_key`, `mime_type`, `size_bytes`, `sha256`, `created_at`.
 
 ### audit_events
-`id`, `user_id` null, `event` (e.g. `auth.sign_in`, `auth.password_changed`, `data.exported`, `account.deleted`, `import.committed`), `ip_hash` (HMAC of IP), `user_agent` (truncated), `metadata` jsonb (ids and counts only, no PII), `created_at`. Append-only; retained 1 year.
+`id`, `user_id` null, `event` (e.g. `auth.sign_in`, `auth.password_changed`, `data.exported`, `account.deleted`, `import.committed`), `ip_hash` (HMAC of IP), `user_agent` (truncated), `metadata` jsonb (ids and counts only, no PII), `created_at`. Append-only: a trigger refuses updates. `user_id` has no foreign key, so events outlive a deleted account. Retained 1 year.
 
 ### rate_limits
 `key` text, `window_start` timestamptz, `count` integer, PK `(key, window_start)`.

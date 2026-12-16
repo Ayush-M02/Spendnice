@@ -1,6 +1,6 @@
 """Every size, cap and boundary in one place. The web reads the ones it needs from /config."""
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Final
 
 MIB: Final = 1024 * 1024
@@ -21,6 +21,19 @@ MAX_STATEMENT_BODY_BYTES: Final = MAX_STATEMENT_BYTES + MIB
 
 MAX_PAGE_SIZE: Final = 100
 
+MAX_EMAIL_CHARS: Final = 254
+MAX_FULL_NAME_CHARS: Final = 80
+MAX_USER_AGENT_CHARS: Final = 200
+MIN_PASSWORD_CHARS: Final = 12
+MAX_PASSWORD_CHARS: Final = 128
+
 SIGNED_URL_TTL_SECONDS: Final = 60
 SLOW_QUERY_MS: Final = 500
 MAX_PROFILE_PHOTO_BODY_BYTES: Final = MAX_PROFILE_PHOTO_BYTES + MIB
+
+# Sessions and lockout (SECURITY.md §2)
+SESSION_IDLE: Final = timedelta(days=7)
+SESSION_LIFETIME: Final = timedelta(days=30)
+SESSION_LIFETIME_UNREMEMBERED: Final = timedelta(hours=24)
+MAX_FAILED_SIGN_INS: Final = 10
+SIGN_IN_LOCK: Final = timedelta(minutes=15)

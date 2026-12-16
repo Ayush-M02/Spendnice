@@ -8,6 +8,7 @@ from typing import ClassVar, Final
 class ErrorCode(StrEnum):
     VALIDATION_FAILED = "VALIDATION_FAILED"
     UNAUTHENTICATED = "UNAUTHENTICATED"
+    INVALID_CREDENTIALS = "INVALID_CREDENTIALS"
     FORBIDDEN = "FORBIDDEN"
     NOT_FOUND = "NOT_FOUND"
     CONFLICT = "CONFLICT"
@@ -23,10 +24,24 @@ class ErrorCode(StrEnum):
     INTERNAL = "INTERNAL"
 
 
-# The only place user-facing error text lives. Copy matches PRODUCT_SPEC.md.
+class FieldMessage(StrEnum):
+    """Text shown beside a form field."""
+
+    EMAIL_INVALID = "Enter an email like name@example.com."
+    NAME_MISSING = "Enter your name."
+    NAME_TOO_LONG = "Use 80 characters or fewer."
+    CONTROL_CHARACTERS = "Remove any special control characters."
+    PASSWORD_MISSING = "Enter your password."  # noqa: S105 - copy, not passwords
+    PASSWORD_TOO_SHORT = "Use at least 12 characters."  # noqa: S105
+    PASSWORD_TOO_LONG = "Use 128 characters or fewer."  # noqa: S105
+    PASSWORD_BREACHED = "This password has appeared in a data breach. Choose a different one."  # noqa: S105
+
+
+# User-facing error text lives only here and in FieldMessage. Copy matches PRODUCT_SPEC.md.
 USER_MESSAGES: Final[Mapping[ErrorCode, str]] = {
     ErrorCode.VALIDATION_FAILED: "Check the highlighted fields.",
     ErrorCode.UNAUTHENTICATED: "Please sign in to continue.",
+    ErrorCode.INVALID_CREDENTIALS: "Email or password is incorrect.",
     ErrorCode.FORBIDDEN: "You can't do that.",
     ErrorCode.NOT_FOUND: "We couldn't find that.",
     ErrorCode.CONFLICT: "That conflicts with something already saved. Refresh and try again.",

@@ -7,8 +7,9 @@ share of the previous window that still overlaps the last `window_seconds`.
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Annotated
 
-from fastapi import Request
+from fastapi import Depends, Request
 from sqlalchemy import Integer, Text, delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Mapped, mapped_column
@@ -115,6 +116,16 @@ async def purge_expired_windows(
         return len(deleted.all())
 
 
+def get_rate_limiter(request: Request) -> RateLimiter:
+    """Return the process-wide limiter."""
+    limiter: RateLimiter = request.app.state.rate_limiter
+    return limiter
+
+
+# For limits on something in the body, such as an email. `RateLimit` runs before it is read.
+Limiter = Annotated[RateLimiter, Depends(get_rate_limiter)]
+
+
 def by_ip(request: Request) -> str:
     """Identify the caller by address. uvicorn resolves X-Forwarded-For, from Caddy only."""
     return request.client.host if request.client else "unknown"
@@ -128,5 +139,4 @@ class RateLimit:
         self._by = by
 
     async def __call__(self, request: Request) -> None:
-        limiter: RateLimiter = request.app.state.rate_limiter
-        await limiter.hit(self._limit, self._by(request))
+        await get_rate_limiter(request).hit(self._limit, self._by(request))

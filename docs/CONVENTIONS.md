@@ -31,7 +31,7 @@
 | Limits (sizes, row caps, earliest date, page size) | `api/.../core/limits.py` → served by `GET /config` |
 | An input or output shape | the module's Pydantic `schemas.py` → generated into web types and Zod |
 | A business formula | the module's `domain/` (see `DATA_MODEL.md` §4) |
-| Error copy | `USER_MESSAGES` in `core/errors.py` |
+| Error copy | `USER_MESSAGES` and `FieldMessage` in `core/errors.py` |
 | Alert copy | `alerts/domain/copy.py` |
 | Auth, validation, error mapping, logging around requests | `CurrentUser`, Pydantic, global handlers, middleware |
 | Task wrapping (args, context, retries) | `core/tasks.py` |

@@ -17,7 +17,7 @@ How Spendnice is built and why. The stack is a **recommendation** (Python backen
 |---|---|---|
 | Language and tooling | Python 3.13, **uv** (deps, lockfile, venv) | Fast, reproducible installs |
 | Web framework | **FastAPI** | Async, typed, generates the OpenAPI contract the frontend is built from |
-| Validation | **Pydantic v2**; **pydantic-settings** for env | One model per request/response shape |
+| Validation | **Pydantic v2**; **pydantic-settings** for env; **email-validator** for email addresses | One model per request/response shape |
 | ORM | **SQLAlchemy 2.0** (async) with **asyncpg** | Mature, typed `select()` API |
 | Migrations | **Alembic** (autogenerate from SQLAlchemy models, reviewed by hand) | Versioned, reversible schema changes |
 | Database | **PostgreSQL 16+** | Constraints, `bigint` money, trigram search, also hosts the job queue |
@@ -27,6 +27,7 @@ How Spendnice is built and why. The stack is a **recommendation** (Python backen
 | Files | **aioboto3** to an S3-compatible private bucket (AWS S3 `ap-south-1` or Cloudflare R2; MinIO locally) | MinIO withdrew its own images, so we pin Chainguard's build of it by digest |
 | Statement parsing | CSV: stdlib `csv` + `charset-normalizer`; XLSX: **openpyxl** (read-only, values only) with **defusedxml**; XLS: **xlrd**; PDF: **pdfplumber** (pdfminer.six, supports passwords); type sniffing: **filetype** + own checks | Covers PDF, CSV, XLS, XLSX safely |
 | Images | **Pillow** | Re-encode profile photos, strip EXIF |
+| Outgoing HTTP | **httpx** | Async; used for the breached-password check |
 | Encryption | **cryptography** (AES-256-GCM) | Short-lived secrets (PDF passwords in job payloads) |
 | Logging | **structlog** (JSON) with contextvars | Structured, request-scoped |
 | Errors | **sentry-sdk** (optional) | |
@@ -114,7 +115,6 @@ import-linter contracts enforce: `core` must not import `modules`; `domain` must
 | `attachments` | Receipt uploads | `POST /transactions/{id}/attachment`, `GET /attachments/{id}` (signed redirect) |
 | `exports` | CSV export (Excel, PDF later), full data export | `GET /exports/transactions.csv`, `POST /exports/my-data` |
 | `live` (M2b) | Open WebSocket connections and the Postgres listener; no tables | `WS /live` |
-| `audit` | Append-only security events | internal only |
 | `system` | Health checks, public limits | `GET /health`, `/health/ready`, `/config` |
 | `account` | Use cases that span `auth`, `profile` and `preferences`: sign-up, who am I, delete account. It sits above them because they need `CurrentUser` from `auth`, so `auth` cannot import them back | `POST /auth/sign-up`, `GET /auth/me`, `DELETE /me` (re-auth) |
 

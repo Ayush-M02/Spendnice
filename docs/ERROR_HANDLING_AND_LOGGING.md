@@ -8,6 +8,7 @@ One way to raise errors, one way to turn them into responses, one way to log. If
 class ErrorCode(StrEnum):
     VALIDATION_FAILED = "VALIDATION_FAILED"
     UNAUTHENTICATED = "UNAUTHENTICATED"
+    INVALID_CREDENTIALS = "INVALID_CREDENTIALS"     # 401: wrong email or password
     FORBIDDEN = "FORBIDDEN"
     NOT_FOUND = "NOT_FOUND"
     CONFLICT = "CONFLICT"
@@ -51,7 +52,7 @@ class ExternalServiceError(AppError): status_code = 502; code = ErrorCode.EXTERN
 class ServiceUnavailableError(AppError): status_code = 503; code = ErrorCode.EXTERNAL_SERVICE   # /health/ready
 ```
 
-User-facing text for each code lives in one dict, `USER_MESSAGES` in `core/errors.py`, matching the copy in `PRODUCT_SPEC.md`. Do not write user-facing error strings anywhere else. Always chain the cause: `raise StatementImportError(...) from exc`.
+User-facing text for each code lives in one dict, `USER_MESSAGES` in `core/errors.py`, and text beside form fields in `FieldMessage` next to it, matching the copy in `PRODUCT_SPEC.md`. Do not write user-facing error strings anywhere else. Always chain the cause: `raise StatementImportError(...) from exc`.
 
 ## 2. Turning errors into responses (the only place most code catches)
 

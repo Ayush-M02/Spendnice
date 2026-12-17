@@ -37,12 +37,16 @@ async function clickSave(onError?: (error: ApiError) => boolean) {
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 }
 
+/** Radix ignores clicks until it has counted the toast, a moment after drawing it. */
+const dismissToast = () =>
+  vi.waitFor(() => userEvent.click(screen.getByRole('button', { name: 'Dismiss' })));
+
 it('confirms, refreshes server components, and lets the toast be dismissed', async () => {
   save.mockResolvedValue('lunch');
   await clickSave();
   expect(await screen.findByText('Saved lunch')).toBeVisible();
   expect(refresh).toHaveBeenCalledOnce();
-  await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+  await dismissToast();
   expect(screen.queryByText('Saved lunch')).not.toBeInTheDocument();
 });
 
@@ -51,7 +55,7 @@ it('shows the API message when nothing else handles the error', async () => {
   await clickSave();
   expect(await screen.findByText('Something went wrong. Please try again.')).toBeVisible();
   expect(refresh).not.toHaveBeenCalled();
-  await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+  await dismissToast();
 });
 
 it('stays quiet when the form showed the error', async () => {

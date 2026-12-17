@@ -4,6 +4,10 @@ from collections.abc import Mapping
 from enum import StrEnum
 from typing import ClassVar, Final
 
+from pydantic import GetJsonSchemaHandler
+from pydantic.json_schema import JsonSchemaValue
+from pydantic_core import CoreSchema
+
 
 class ErrorCode(StrEnum):
     VALIDATION_FAILED = "VALIDATION_FAILED"
@@ -26,7 +30,7 @@ class ErrorCode(StrEnum):
 
 
 class FieldMessage(StrEnum):
-    """Text shown beside a form field."""
+    """Text shown beside a form field. The web forms get it through the generated client."""
 
     EMAIL_INVALID = "Enter an email like name@example.com."
     NAME_MISSING = "Enter your name."
@@ -39,6 +43,18 @@ class FieldMessage(StrEnum):
     PASSWORD_TOO_LONG = "Use 128 characters or fewer."  # noqa: S105
     PASSWORD_WRONG = "That isn't your current password."  # noqa: S105
     PASSWORD_BREACHED = "This password has appeared in a data breach. Choose a different one."  # noqa: S105
+    # Only the web form can check this one: the second password is never sent.
+    PASSWORDS_DIFFER = "Passwords don't match."
+
+    @classmethod
+    def __get_pydantic_json_schema__(
+        cls, core_schema: CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        # Names the generated constants: `FieldMessage.EMAIL_INVALID`.
+        reference = handler(core_schema)
+        schema = handler.resolve_ref_schema(reference)
+        schema["x-enum-varnames"] = [message.name for message in cls]
+        return reference
 
 
 # User-facing error text lives only here and in FieldMessage. Copy matches PRODUCT_SPEC.md.

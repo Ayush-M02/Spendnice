@@ -11,13 +11,14 @@ export async function apiFetch<T>(
   { baseUrl = '', ...init }: ApiRequestOptions = {},
 ): Promise<T> {
   let response: Response;
+  let body: unknown;
   try {
     response = await fetch(`${baseUrl}${path}`, { credentials: 'same-origin', ...init });
+    body = await readJson(response);
   } catch (cause) {
     if (init.signal?.aborted) throw cause;
     throw new ApiError(0, undefined, { cause });
   }
-  const body = await readJson(response);
   if (!response.ok) {
     throw new ApiError(response.status, isErrorEnvelope(body) ? body.error : undefined);
   }
@@ -28,7 +29,9 @@ export async function apiFetch<T>(
 export type ErrorType<_Body> = ApiError;
 
 async function readJson(response: Response): Promise<unknown> {
-  // Empty for 204, and not JSON when Caddy answers instead of the API.
+  // Not JSON when Caddy answers instead of the API.
   if (!response.headers.get('content-type')?.includes('json')) return undefined;
-  return response.json();
+  // The API labels its empty 204 responses as JSON too.
+  const text = await response.text();
+  return text === '' ? undefined : JSON.parse(text);
 }

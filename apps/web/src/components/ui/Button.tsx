@@ -1,6 +1,7 @@
 import type { VariantProps } from 'class-variance-authority';
 import { cva } from 'class-variance-authority';
 import { LoaderCircle } from 'lucide-react';
+import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
 
 const button = cva(
@@ -27,6 +28,13 @@ interface ButtonProps extends ComponentProps<'button'>, VariantProps<typeof butt
   /** Disables the button and shows a spinner in place of the icon. */
   loading?: boolean;
   icon?: ReactNode;
+}
+
+interface ButtonLinkProps extends ComponentProps<typeof Link>, VariantProps<typeof button> {}
+
+/** A link that looks like a button. Use it to go somewhere, and `Button` to do something. */
+export function ButtonLink({ variant, size, className, ...props }: ButtonLinkProps) {
+  return <Link className={button({ variant, size, className })} {...props} />;
 }
 
 export function Button({

@@ -57,6 +57,7 @@ export type City = string;
 
 /**
  * @maxLength 254
+ * @pattern ^[^\s@]+@[^\s@]+\.[^\s@]+$
  */
 export type Email = string;
 
@@ -64,7 +65,28 @@ export interface EmailRequest {
   email: Email;
 }
 
-export type ErrorBodyFieldErrors = {[key: string]: string};
+/**
+ * Text shown beside a form field. The web forms get it through the generated client.
+ */
+export type FieldMessage = typeof FieldMessage[keyof typeof FieldMessage];
+
+
+export const FieldMessage = {
+  EMAIL_INVALID: 'Enter an email like name@example.com.',
+  NAME_MISSING: 'Enter your name.',
+  NAME_TOO_LONG: 'Use 80 characters or fewer.',
+  PHONE_INVALID: 'Use a 10-digit Indian mobile number.',
+  CITY_TOO_LONG: 'Use 60 characters or fewer.',
+  CONTROL_CHARACTERS: 'Remove any special control characters.',
+  PASSWORD_MISSING: 'Enter your password.',
+  PASSWORD_TOO_SHORT: 'Use at least 12 characters.',
+  PASSWORD_TOO_LONG: 'Use 128 characters or fewer.',
+  PASSWORD_WRONG: 'That isn\'t your current password.',
+  PASSWORD_BREACHED: 'This password has appeared in a data breach. Choose a different one.',
+  PASSWORDS_DIFFER: 'Passwords don\'t match.',
+} as const;
+
+export type ErrorBodyFieldErrors = {[key: string]: FieldMessage | string};
 
 export type ErrorCode = typeof ErrorCode[keyof typeof ErrorCode];
 

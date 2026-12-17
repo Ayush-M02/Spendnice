@@ -36,8 +36,18 @@ describe('apiFetch', () => {
   });
 
   it('accepts an empty response', async () => {
-    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    const headers = { 'content-type': 'application/json' };
+    fetchMock.mockResolvedValue(new Response(null, { status: 204, headers }));
     await expect(apiFetch('/api/v1/x')).resolves.toBeUndefined();
+  });
+
+  it('hides the details of a response that was cut off', async () => {
+    const headers = { 'content-type': 'application/json' };
+    fetchMock.mockResolvedValue(new Response('{"next', { headers }));
+    expect(await failure(apiFetch('/api/v1/x'))).toMatchObject({
+      code: 'NETWORK',
+      message: 'Something went wrong. Please try again.',
+    });
   });
 
   it('turns the error envelope into an ApiError', async () => {

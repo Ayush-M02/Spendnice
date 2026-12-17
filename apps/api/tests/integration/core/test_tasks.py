@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator
 
 import procrastinate
 import pytest
-from tests.support import ReadLogs
+from tests.support import APP_ORIGIN, FakeMailer, ReadLogs
 
 from spendnice.core import tasks
 from spendnice.core.config import Settings
@@ -42,10 +42,14 @@ async def behave(args: Args, _: TaskResources) -> None:
             raise ExternalServiceError("storage down")
 
 
+def resources(database: Database) -> TaskResources:
+    return TaskResources(database.session_factory, FakeMailer(), APP_ORIGIN)
+
+
 @pytest.fixture
 async def worker(settings: Settings, database: Database) -> AsyncIterator[procrastinate.App]:
     failures.clear()
-    app = build_task_app(settings, TaskResources(database))
+    app = build_task_app(settings, resources(database))
     async with app.open_async():
         yield app
         await app.connector.execute_query_async("DELETE FROM procrastinate_jobs")
@@ -105,7 +109,7 @@ async def test_external_failures_are_rescheduled_then_given_up(
     assert job.scheduled_at is not None
     assert failures == []
 
-    await behave.run({"behaviour": "flaky"}, TaskResources(database), attempts=tasks.MAX_RETRIES)
+    await behave.run({"behaviour": "flaky"}, resources(database), attempts=tasks.MAX_RETRIES)
     assert failures == [("flaky", ErrorCode.EXTERNAL_SERVICE)]
 
 

@@ -1,7 +1,7 @@
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from tests.support import APP_ORIGIN, ReadLogs, make_settings, swapped_state
+from tests.support import APP_ORIGIN, PRODUCTION_MAIL, ReadLogs, make_settings, swapped_state
 
 from spendnice.app_factory import create_app
 from spendnice.core import limits
@@ -39,7 +39,7 @@ async def test_config_publishes_the_limits(client: AsyncClient) -> None:
 
 @pytest.mark.parametrize(("env", "status"), [("production", 404), ("staging", 200)])
 async def test_api_docs_are_off_in_production(env: str, status: int) -> None:
-    transport = ASGITransport(create_app(make_settings(env=env)))
+    transport = ASGITransport(create_app(make_settings(env=env, **PRODUCTION_MAIL)))
     async with AsyncClient(transport=transport, base_url=APP_ORIGIN) as client:
         assert (await client.get("/api/v1/openapi.json")).status_code == status
         assert (await client.get("/api/v1/docs")).status_code == status

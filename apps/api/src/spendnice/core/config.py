@@ -10,10 +10,12 @@ from pydantic import (
     AfterValidator,
     Field,
     HttpUrl,
+    NameEmail,
     PostgresDsn,
     SecretStr,
     UrlConstraints,
     field_validator,
+    model_validator,
 )
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -28,6 +30,14 @@ class Environment(StrEnum):
     TEST = "test"
     STAGING = "staging"
     PRODUCTION = "production"
+
+
+class SmtpSecurity(StrEnum):
+    """How the connection to the mail server is encrypted."""
+
+    NONE = "none"
+    STARTTLS = "starttls"  # usually port 587
+    TLS = "tls"  # usually port 465
 
 
 def _without_trailing_slash(url: str) -> str:
@@ -78,6 +88,14 @@ class Settings(_EnvSettings):
     s3_access_key_id: SecretStr
     s3_secret_access_key: SecretStr
 
+    # The defaults reach a local Mailpit. Production must replace them (checked below).
+    mail_from: NameEmail = NameEmail("Spendnice", "no-reply@example.com")
+    smtp_host: str = "localhost"
+    smtp_port: int = Field(default=1025, ge=1, le=65535)
+    smtp_security: SmtpSecurity = SmtpSecurity.NONE
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+
     @field_validator("timezone_default")
     @classmethod
     def _known_timezone(cls, value: str) -> str:
@@ -98,6 +116,17 @@ class Settings(_EnvSettings):
         if value.startswith(_PLACEHOLDER) or len(value) < _MIN_HASH_KEY_CHARS:
             raise ValueError(f"must be a random value of at least {_MIN_HASH_KEY_CHARS} characters")
         return key
+
+    @model_validator(mode="after")
+    def _safe_email_settings(self) -> Self:
+        if (self.smtp_username is None) != (self.smtp_password is None):
+            raise ValueError("set both SMTP_USERNAME and SMTP_PASSWORD, or neither")
+        if self.smtp_security is SmtpSecurity.NONE and (self.is_production or self.smtp_password):
+            # Emails carry sign-in links, so they need encrypting as much as the password does.
+            raise ValueError("SMTP_SECURITY must be starttls or tls")
+        if self.is_production and self.mail_from.email.endswith("@example.com"):
+            raise ValueError("MAIL_FROM must be a real address")
+        return self
 
     @property
     def is_production(self) -> bool:

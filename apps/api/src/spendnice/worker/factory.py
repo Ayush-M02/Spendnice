@@ -4,10 +4,11 @@ import procrastinate
 
 from spendnice.core.config import Settings
 from spendnice.core.tasks import TaskResources, create_task_app
+from spendnice.modules import auth
 from spendnice.worker import periodic
 
 # Importing a module registers its tasks.
-TASK_MODULES = (periodic,)
+TASK_MODULES = (auth, periodic)
 
 
 def build_task_app(settings: Settings, resources: TaskResources | None = None) -> procrastinate.App:

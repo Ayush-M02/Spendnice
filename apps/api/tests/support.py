@@ -7,8 +7,9 @@ import sys
 from base64 import b64encode
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import asyncpg
 from fastapi import FastAPI
@@ -16,6 +17,10 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 from testcontainers.community.postgres import PostgresContainer
 
 from spendnice.core.config import Settings
+from spendnice.core.db import SessionFactory
+from spendnice.core.email_template import EmailContent
+from spendnice.core.mailer import Mailer
+from spendnice.core.tasks import TaskArgs, TaskDefinition, TaskQueue, TaskResources
 
 API_ROOT = Path(__file__).parents[1]
 INIT_SQL = API_ROOT.parents[1] / "docker" / "postgres" / "init.sql"
@@ -25,8 +30,18 @@ MINIO_IMAGE = (
     "cgr.dev/chainguard/minio@sha256:"
     "8f5871e8b468f4495c6c25abd7823e8b41dd8e74eb3c6befc0447a22bcb24ad5"
 )
+# Same version as docker-compose.yml.
+MAILPIT_IMAGE = "axllent/mailpit:v1.35.1"
 APP_ORIGIN = "http://localhost:8080"
 BREACHED_PASSWORD = "known to attackers"
+
+# Production refuses to start with the local mail settings.
+PRODUCTION_MAIL = {
+    "mail_from": "Spendnice <no-reply@spendnice.in>",
+    "smtp_security": "starttls",
+    "smtp_username": "user",
+    "smtp_password": "secret",
+}
 
 type ReadLogs = Callable[[], list[dict[str, object]]]
 
@@ -121,3 +136,45 @@ def migrated_database() -> Iterator[DatabaseUrls]:
         result = run_alembic(urls, "upgrade", "head")
         assert result.returncode == 0, result.stderr
         yield urls
+
+
+class FakeMailer(Mailer):
+    """Keeps emails instead of sending them."""
+
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, EmailContent]] = []
+
+    async def send(self, to: str, content: EmailContent) -> None:
+        self.sent.append((to, content))
+
+
+@dataclass
+class Outbox(TaskQueue):
+    """Stands in for the job queue and the worker.
+
+    Real jobs are committed on another connection, where they could not see a test's data
+    and would outlive it. `deliver` runs the jobs here instead.
+    """
+
+    session_factory: SessionFactory
+    mailer: FakeMailer = field(default_factory=FakeMailer)
+    # `Any`: tasks with different argument models share one list.
+    jobs: list[tuple[TaskDefinition[Any], dict[str, Any]]] = field(default_factory=list)
+
+    async def defer[A: TaskArgs](self, task: TaskDefinition[A], args: A) -> int:
+        self.jobs.append((task, args.model_dump(mode="json")))
+        return len(self.jobs)
+
+    async def deliver(self) -> list[tuple[str, EmailContent]]:
+        """Run the queued jobs and return the emails they sent."""
+        jobs, self.jobs = self.jobs, []
+        self.mailer.sent = []
+        resources = TaskResources(self.session_factory, self.mailer, APP_ORIGIN)
+        for task, args in jobs:
+            await task.run(args, resources, attempts=0)
+        return self.mailer.sent
+
+
+def token_in(content: EmailContent) -> str:
+    """Return the token from an email's link."""
+    return content.button_url.partition("#token=")[2]

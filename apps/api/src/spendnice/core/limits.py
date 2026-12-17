@@ -37,3 +37,7 @@ SESSION_LIFETIME: Final = timedelta(days=30)
 SESSION_LIFETIME_UNREMEMBERED: Final = timedelta(hours=24)
 MAX_FAILED_SIGN_INS: Final = 10
 SIGN_IN_LOCK: Final = timedelta(minutes=15)
+
+# Emailed links (SECURITY.md §2)
+VERIFY_LINK_LIFETIME: Final = timedelta(hours=24)
+RESET_LINK_LIFETIME: Final = timedelta(hours=1)

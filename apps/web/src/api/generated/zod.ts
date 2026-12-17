@@ -65,6 +65,118 @@ export const AuthSignOutResponse = zod.void()
 
 
 /**
+ * Send another verification link.
+ * @summary Resend Verification
+ */
+export const authResendVerificationBodyEmailMax = 254;
+
+
+
+export const AuthResendVerificationBody = zod.object({
+  "email": zod.email().max(authResendVerificationBodyEmailMax)
+})
+
+export const authResendVerificationResponseNextStepDefault = `check_email`;
+
+export const AuthResendVerificationResponse = zod.object({
+  "next_step": zod.literal("check_email").default(authResendVerificationResponseNextStepDefault).meta({ title: 'Next Step' })
+}).describe('The same whether or not the email has an account.')
+
+
+/**
+ * Exchange an expired verification link for a new one, sent to the same email.
+ * @summary Renew Verification
+ */
+export const authRenewVerificationBodyTokenMin = 1;
+export const authRenewVerificationBodyTokenMax = 100;
+
+
+
+export const AuthRenewVerificationBody = zod.object({
+  "token": zod.string().min(authRenewVerificationBodyTokenMin).max(authRenewVerificationBodyTokenMax)
+})
+
+export const AuthRenewVerificationResponse = zod.object({
+  "next_step": zod.enum(['check_email', 'sign_in'])
+}).describe('`sign_in` means the email is already verified, so no link was sent.')
+
+
+/**
+ * Use a verification link. Does not sign in.
+ * @summary Verify Email
+ */
+export const authVerifyEmailBodyTokenMin = 1;
+export const authVerifyEmailBodyTokenMax = 100;
+
+
+
+export const AuthVerifyEmailBody = zod.object({
+  "token": zod.string().min(authVerifyEmailBodyTokenMin).max(authVerifyEmailBodyTokenMax)
+})
+
+export const AuthVerifyEmailResponse = zod.void()
+
+
+/**
+ * Send a password reset link.
+ * @summary Forgot Password
+ */
+export const authForgotPasswordBodyEmailMax = 254;
+
+
+
+export const AuthForgotPasswordBody = zod.object({
+  "email": zod.email().max(authForgotPasswordBodyEmailMax)
+})
+
+export const authForgotPasswordResponseNextStepDefault = `check_email`;
+
+export const AuthForgotPasswordResponse = zod.object({
+  "next_step": zod.literal("check_email").default(authForgotPasswordResponseNextStepDefault).meta({ title: 'Next Step' })
+}).describe('The same whether or not the email has an account.')
+
+
+/**
+ * Use a reset link to set a new password. Signs out everywhere, including here.
+ * @summary Reset Password
+ */
+export const authResetPasswordBodyTokenMin = 1;
+export const authResetPasswordBodyTokenMax = 100;
+
+export const authResetPasswordBodyPasswordMin = 12;
+export const authResetPasswordBodyPasswordMax = 128;
+
+
+
+export const AuthResetPasswordBody = zod.object({
+  "token": zod.string().min(authResetPasswordBodyTokenMin).max(authResetPasswordBodyTokenMax),
+  "password": zod.string().min(authResetPasswordBodyPasswordMin).max(authResetPasswordBodyPasswordMax)
+})
+
+export const AuthResetPasswordResponse = zod.void()
+
+
+/**
+ * Change the password. Signs out other devices and replaces this one's cookie.
+ * @summary Change Password
+ */
+export const authChangePasswordBodyCurrentPasswordMin = 1;
+export const authChangePasswordBodyCurrentPasswordMax = 128;
+
+export const authChangePasswordBodyNewPasswordMin = 12;
+export const authChangePasswordBodyNewPasswordMax = 128;
+
+
+
+export const AuthChangePasswordBody = zod.object({
+  "current_password": zod.string().min(authChangePasswordBodyCurrentPasswordMin).max(authChangePasswordBodyCurrentPasswordMax),
+  "new_password": zod.string().min(authChangePasswordBodyNewPasswordMin).max(authChangePasswordBodyNewPasswordMax)
+})
+
+export const AuthChangePasswordResponse = zod.void()
+
+
+/**
  * Create an account. It does not sign in, because that would reveal a taken email.
  * @summary Sign Up
  */
@@ -88,7 +200,7 @@ export const authSignUpResponseNextStepDefault = `check_email`;
 
 export const AuthSignUpResponse = zod.object({
   "next_step": zod.literal("check_email").default(authSignUpResponseNextStepDefault).meta({ title: 'Next Step' })
-}).describe('The same whether or not the email already had an account.')
+}).describe('The same whether or not the email has an account.')
 
 
 /**

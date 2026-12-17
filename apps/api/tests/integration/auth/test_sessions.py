@@ -16,6 +16,7 @@ from spendnice.core.security import hash_token
 from spendnice.modules.auth import purge_dead_rows
 from spendnice.modules.auth.cookie import SESSION_COOKIE
 from spendnice.modules.auth.models import SignInAttempts, User, UserSession
+from spendnice.modules.auth.service import Purged
 
 EMAIL = "ananya@example.com"
 PASSWORD = "a short sentence"
@@ -250,9 +251,11 @@ async def test_purges_delete_only_what_has_expired(
         client.cookies.clear()
         await sign_in(client)
     day, week = timedelta(days=1), timedelta(days=7)
-    assert await purge_dead_rows(session_factory, now=START + day - timedelta(seconds=1)) == (0, 0)
-    assert await purge_dead_rows(session_factory, now=START + day) == (0, 1)
-    assert await purge_dead_rows(session_factory, now=START + week) == (1, 0)
+    assert await purge_dead_rows(session_factory, now=START + day - timedelta(seconds=1)) == Purged(
+        0, 0, 0
+    )
+    assert await purge_dead_rows(session_factory, now=START + day) == Purged(0, 1, 0)
+    assert await purge_dead_rows(session_factory, now=START + week) == Purged(1, 0, 0)
 
     now = datetime.now(UTC)
     assert await purge_old_audit_events(session_factory, now=now) == 0

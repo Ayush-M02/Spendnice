@@ -1,7 +1,6 @@
 """Request and response shapes for creating an account and reading who is signed in."""
 
 import uuid
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -15,12 +14,6 @@ class SignUpRequest(BaseModel):
     full_name: FullName
     email: Email
     password: NewPassword
-
-
-class SignUpResult(BaseModel):
-    """The same whether or not the email already had an account."""
-
-    next_step: Literal["check_email"] = "check_email"
 
 
 class Me(BaseModel):

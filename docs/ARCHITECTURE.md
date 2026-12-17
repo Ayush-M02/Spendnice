@@ -101,7 +101,7 @@ import-linter contracts enforce: `core` must not import `modules`; `domain` must
 
 | Module | Owns | Main endpoints |
 |---|---|---|
-| `auth` | Users, sessions, password hashing, verification and reset tokens, `CurrentUser` dependency | `POST /auth/sign-in`, `/auth/sign-out`, `/auth/verify-email`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/change-password` |
+| `auth` | Users, sessions, password hashing, verification and reset tokens, `CurrentUser` dependency | `POST /auth/sign-in`, `/auth/sign-out`, `/auth/verify-email`, `/auth/resend-verification`, `/auth/renew-verification`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/change-password` |
 | `profile` | Name, phone, city, household type, photo | `GET/PATCH /profile`, `PUT/DELETE /profile/photo` |
 | `preferences` | Theme, alerts, humour, threshold, email prefs | `GET/PATCH /preferences` |
 | `categories` | The category **registry** (code) and seed | `GET /categories` |
@@ -118,7 +118,7 @@ import-linter contracts enforce: `core` must not import `modules`; `domain` must
 | `system` | Health checks, public limits | `GET /health`, `/health/ready`, `/config` |
 | `account` | Use cases that span `auth`, `profile` and `preferences`: sign-up, who am I, delete account. It sits above them because they need `CurrentUser` from `auth`, so `auth` cannot import them back | `POST /auth/sign-up`, `GET /auth/me`, `DELETE /me` (re-auth) |
 
-All routes are under `/api/v1`. Every route except sign-up, sign-in, verify, forgot/reset password and health requires a session.
+All routes are under `/api/v1`. Every route requires a session except the public list in `SECURITY.md` §1.
 
 ## 6. Key flows
 

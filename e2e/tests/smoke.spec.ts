@@ -48,7 +48,9 @@ test('can change theme with the keyboard alone', async ({ page }) => {
   await expect(page.getByRole('radiogroup', { name: 'Theme' })).toHaveAttribute('tabindex', '0');
   await page.keyboard.press('Tab');
   await expect(page.getByRole('radio', { name: 'System' })).toBeFocused();
-  await page.keyboard.press('ArrowLeft');
+  // Held briefly, as a finger does: Radix moves focus in a timer and selects only if the key
+  // is still down by then.
+  await page.keyboard.press('ArrowLeft', { delay: 50 });
   await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked();
 });
 

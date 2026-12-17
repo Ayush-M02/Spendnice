@@ -65,7 +65,7 @@ describe('SignIn', () => {
         { email: 'a&b@example.com', password: PASSWORD, keep_signed_in: false },
       ],
     ]);
-    expect(router.replace).toHaveBeenCalledWith('/');
+    expect(router.replace).toHaveBeenCalledWith('/wallet');
   });
 
   it('shows a wrong password in a banner, and suggests a reset once paused', async () => {

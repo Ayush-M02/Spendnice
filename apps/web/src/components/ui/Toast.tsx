@@ -16,7 +16,7 @@ const VARIANTS = {
 
 const DURATION_MS = 6000;
 
-/** Draws every toast raised with `showToast`. Rendered once, in the root layout. */
+/** Draws every toast raised with `showToast`, above the tabs on phones. Rendered once, in the root layout. */
 export function Toaster() {
   const toasts = useSyncExternalStore(
     toastStore.subscribe,
@@ -28,7 +28,7 @@ export function Toaster() {
       {toasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} />
       ))}
-      <Toast.Viewport className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-md flex-col gap-2 md:right-6 md:left-auto md:mx-0" />
+      <Toast.Viewport className="fixed inset-x-4 bottom-20 z-50 mx-auto flex max-w-md flex-col gap-2 md:right-6 md:bottom-4 md:left-auto md:mx-0" />
     </Toast.Provider>
   );
 }

@@ -1,7 +1,9 @@
 /* Sage tokens (docs/DESIGN_SYSTEM.md §1). Each has its light value, then its dark one.
-   `color-scheme` decides which applies: the system's choice unless <html data-theme> says. */
+   `color-scheme` decides which applies: the system's choice unless <html data-theme> says. Elements inside the page can carry
+   `data-theme` too, to show a theme other than the page's. */
 
-:root {
+:root,
+[data-theme] {
   color-scheme: light dark;
 
   --sn-bg: light-dark(#e2efe9, #0c1513);
@@ -27,6 +29,9 @@
   --sn-transfer: light-dark(#5d6f80, #9fb0bd);
   --sn-transfer-weak: light-dark(#e9eff2, #1e2a2f);
   --sn-plan: light-dark(#cfe0da, #2c3f3a);
+
+  /* Behind dialogs. */
+  --sn-scrim: light-dark(rgb(10 21 18 / 0.45), rgb(0 0 0 / 0.65));
 
   /* Categories. A category keeps its colour whatever its rank. */
   --sn-cat-rent: light-dark(#8fc2b3, #7fb8a8);

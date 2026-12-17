@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
 import { showToast } from '@/lib/toast';
+import { useLeaveApp } from '@/lib/useLeaveApp';
 
 import type { ApiError } from './errors';
 
@@ -26,6 +27,8 @@ interface ApiMutationOptions<TData> {
   onSuccess?: (data: TData) => void;
   /** Return true if the form showed the error, e.g. `(e) => applyFieldErrors(form, e)`. */
   onError?: (error: ApiError) => boolean;
+  /** Mutations with the same name run one at a time, so the last choice is the one saved. */
+  inOrder?: string;
 }
 
 /**
@@ -34,7 +37,7 @@ interface ApiMutationOptions<TData> {
  */
 export function useApiMutation<THook extends GeneratedMutation>(
   useGeneratedMutation: THook,
-  { successMessage, onSuccess, onError }: ApiMutationOptions<MutationData<THook>> = {},
+  { successMessage, onSuccess, onError, inOrder }: ApiMutationOptions<MutationData<THook>> = {},
 ): UseMutationResult<MutationData<THook>, ApiError, MutationVariables<THook>> {
   // The same hook with its types spelled out. TypeScript cannot infer them from the original,
   // which is generic itself.
@@ -44,9 +47,11 @@ export function useApiMutation<THook extends GeneratedMutation>(
   >;
   const router = useRouter();
   const queryClient = useQueryClient();
+  const leaveApp = useLeaveApp();
 
   return useMutation({
     mutation: {
+      ...(inOrder !== undefined && { scope: { id: inOrder } }),
       onSuccess: async (data) => {
         if (successMessage !== undefined) {
           const title = typeof successMessage === 'string' ? successMessage : successMessage(data);
@@ -58,6 +63,10 @@ export function useApiMutation<THook extends GeneratedMutation>(
         await queryClient.invalidateQueries();
       },
       onError: (error) => {
+        if (error.code === 'UNAUTHENTICATED') {
+          leaveApp();
+          return;
+        }
         if (!onError?.(error)) showToast({ variant: 'error', title: error.message });
       },
     },

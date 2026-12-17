@@ -3,29 +3,31 @@
 import { useState } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 
-import type { ApiError } from '@/lib/api/errors';
-import { applyFieldErrors } from '@/lib/api/errors';
-import type { GeneratedMutation, MutationVariables } from '@/lib/api/mutation';
-import { useApiMutation } from '@/lib/api/mutation';
+import type { ApiError } from './errors';
+import { applyFieldErrors } from './errors';
+import type { GeneratedMutation, MutationData, MutationVariables } from './mutation';
+import { useApiMutation } from './mutation';
 
-interface AuthMutationOptions {
-  onSuccess: () => void;
+interface FormMutationOptions<TData> {
+  successMessage?: string;
+  onSuccess: (data: TData) => void;
   /** Return true if the page dealt with the error itself. */
   onError?: (error: ApiError) => boolean;
 }
 
-/** Send an auth form. An error that belongs to no field comes back as `problem`, for a banner. */
-export function useAuthMutation<
+/** Send a form. An error that belongs to no field comes back as `problem`, for a banner. */
+export function useFormMutation<
   THook extends GeneratedMutation,
   TForm extends FieldValues,
   TOutput,
 >(
   useGeneratedMutation: THook,
   form: UseFormReturn<TForm, unknown, TOutput>,
-  { onSuccess, onError }: AuthMutationOptions,
+  { successMessage, onSuccess, onError }: FormMutationOptions<MutationData<THook>>,
 ) {
   const [problem, setProblem] = useState<ApiError | null>(null);
   const mutation = useApiMutation(useGeneratedMutation, {
+    ...(successMessage && { successMessage }),
     onSuccess,
     onError: (error) => {
       if (!onError?.(error) && !applyFieldErrors(form, error)) setProblem(error);

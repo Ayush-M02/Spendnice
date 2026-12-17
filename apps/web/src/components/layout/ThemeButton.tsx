@@ -1,26 +1,24 @@
 'use client';
 
-import { Moon, Sun } from 'lucide-react';
-import { useSyncExternalStore } from 'react';
-
 import type { Theme } from '@/lib/theme';
-import { setTheme, shownTheme, subscribeToTheme, themeAttribute } from '@/lib/theme';
+import { setTheme } from '@/lib/theme';
 
-/** Switches between light and dark, for pages without Settings. */
-export function ThemeButton({ initialTheme }: { initialTheme: Theme }) {
-  // The server cannot see the system's choice, so it guesses light until the browser knows.
-  const shown = useSyncExternalStore(
-    subscribeToTheme,
-    shownTheme,
-    () => themeAttribute(initialTheme) ?? 'light',
-  );
-  const next = shown === 'dark' ? 'light' : 'dark';
-  const Icon = shown === 'dark' ? Sun : Moon;
+import { useOtherTheme } from './useOtherTheme';
+
+interface ThemeButtonProps {
+  initialTheme: Theme;
+  /** Replaces changing it on this device only, for people who are signed in. */
+  onChoose?: (theme: Theme) => void;
+}
+
+/** Switches between light and dark. */
+export function ThemeButton({ initialTheme, onChoose = setTheme }: ThemeButtonProps) {
+  const { other, icon: Icon } = useOtherTheme(initialTheme);
   return (
     <button
       type="button"
-      aria-label={`Switch to ${next} theme`}
-      onClick={() => setTheme(next)}
+      aria-label={`Switch to ${other} theme`}
+      onClick={() => onChoose(other)}
       className="grid size-11 place-items-center rounded-pill text-ink-2 hover:bg-hover"
     >
       <Icon aria-hidden className="size-5" />

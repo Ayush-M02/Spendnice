@@ -8,12 +8,12 @@ import { Banner } from '@/components/ui/Banner';
 import { ButtonLink } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
 import { formResolver } from '@/lib/api/form';
+import { useFormMutation } from '@/lib/api/formMutation';
 
 import { AuthForm } from './AuthForm';
 import { AuthHeading } from './AuthHeading';
 import { AuthLink } from './AuthLink';
 import { AuthMessage } from './AuthMessage';
-import { useAuthMutation } from './useAuthMutation';
 
 export function ForgotPassword() {
   const [isSent, setIsSent] = useState(false);
@@ -21,7 +21,7 @@ export function ForgotPassword() {
     resolver: formResolver(schemas.AuthForgotPasswordBody),
     defaultValues: { email: '' },
   });
-  const request = useAuthMutation(useAuthForgotPassword, form, {
+  const request = useFormMutation(useAuthForgotPassword, form, {
     onSuccess: () => setIsSent(true),
   });
 

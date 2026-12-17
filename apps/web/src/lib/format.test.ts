@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatDate, formatDateShort, formatFileSize, formatINR, formatRange } from './format';
+import {
+  firstName,
+  formatDate,
+  formatDateShort,
+  formatFileSize,
+  formatINR,
+  formatPhone,
+  formatRange,
+  initials,
+} from './format';
 
 describe('formatINR', () => {
   it.each([
@@ -45,4 +54,18 @@ describe('dates', () => {
 
 it('formats file sizes', () => {
   expect(formatFileSize(10_485_760)).toBe('10 MB');
+});
+
+it('groups a phone number the way it is said', () => {
+  expect(formatPhone('9876543210')).toBe('98765 43210');
+});
+
+it.each([
+  ['Ananya Iyer', 'AI', 'Ananya'],
+  ['  ananya   r. iyer ', 'AR', 'ananya'],
+  ['Madonna', 'M', 'Madonna'],
+  ['अनन्या अय्यर', 'अअ', 'अनन्या'],
+])('shortens the name %j', (name, letters, first) => {
+  expect(initials(name)).toBe(letters);
+  expect(firstName(name)).toBe(first);
 });

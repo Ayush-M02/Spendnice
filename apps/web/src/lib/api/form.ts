@@ -6,17 +6,23 @@ import { FieldMessage } from '@/api';
 
 type Issue = z.core.$ZodRawIssue;
 
+const newPassword = (issue: Issue) =>
+  issue.code === 'too_big' ? FieldMessage.PASSWORD_TOO_LONG : FieldMessage.PASSWORD_TOO_SHORT;
+
 /** Which of the API's messages explains a failed rule, by field. Zod's own text is for developers. */
 const MESSAGES: Record<string, (issue: Issue) => FieldMessage> = {
   email: () => FieldMessage.EMAIL_INVALID,
   full_name: (issue) =>
     issue.code === 'too_big' ? FieldMessage.NAME_TOO_LONG : FieldMessage.NAME_MISSING,
-  password: (issue) => {
-    if (issue.code === 'too_big') return FieldMessage.PASSWORD_TOO_LONG;
-    // Signing in only needs some password. New ones have a longer minimum.
-    const isNew = issue.code === 'too_small' && issue.minimum !== 1;
-    return isNew ? FieldMessage.PASSWORD_TOO_SHORT : FieldMessage.PASSWORD_MISSING;
-  },
+  phone: () => FieldMessage.PHONE_INVALID,
+  city: () => FieldMessage.CITY_TOO_LONG,
+  // Signing in only needs some password. New ones have a longer minimum.
+  password: (issue) =>
+    issue.code === 'too_small' && issue.minimum === 1
+      ? FieldMessage.PASSWORD_MISSING
+      : newPassword(issue),
+  current_password: () => FieldMessage.PASSWORD_MISSING,
+  new_password: newPassword,
 };
 
 /** Validate a form with a generated schema: `useForm({ resolver: formResolver(schemas.X) })`. */

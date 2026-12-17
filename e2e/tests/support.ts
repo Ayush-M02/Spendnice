@@ -13,6 +13,17 @@ export function watchForProblems(page: Page): string[] {
   return problems;
 }
 
+/** The session that `account.setup.ts` saves for tests that need to be signed in. */
+export const SIGNED_IN = 'test-results/signed-in.json';
+export const FULL_NAME = 'Ananya Iyer';
+
+export const DARK = 'rgb(12, 21, 19)';
+export const backgroundOf = (page: Page) =>
+  page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+
+// Exact, because a toast also has a longer copy for screen readers.
+export const toast = (page: Page, title: string) => page.getByText(title, { exact: true });
+
 export async function expectNoSidewaysScroll(page: Page): Promise<void> {
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -26,7 +37,9 @@ export async function emailedLink(page: Page, to: string, subject: string): Prom
   await expect(async () => {
     const query = encodeURIComponent(`to:"${to}" subject:"${subject}"`);
     const search = await page.request.get(`${MAILPIT_URL}/api/v1/search?query=${query}`);
-    const { messages } = (await search.json()) as { messages: { ID: string }[] };
+    const { messages } = (await search.json()) as {
+      messages: { ID: string }[];
+    };
     const id = messages[0]?.ID;
     expect(id).toBeDefined();
     const message = await page.request.get(`${MAILPIT_URL}/api/v1/message/${id}`);

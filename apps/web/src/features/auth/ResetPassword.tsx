@@ -9,12 +9,12 @@ import { Banner } from '@/components/ui/Banner';
 import { ButtonLink } from '@/components/ui/Button';
 import { PasswordField } from '@/components/ui/PasswordField';
 import { formResolver } from '@/lib/api/form';
+import { useFormMutation } from '@/lib/api/formMutation';
 
 import { AuthForm } from './AuthForm';
 import { AuthHeading } from './AuthHeading';
 import { AuthMessage } from './AuthMessage';
 import { NewPasswordField } from './NewPasswordField';
-import { useAuthMutation } from './useAuthMutation';
 import { useLinkToken } from './useLinkToken';
 
 const resetForm = schemas.AuthResetPasswordBody.pick({ password: true })
@@ -31,7 +31,7 @@ export function ResetPassword() {
     resolver: formResolver(resetForm),
     defaultValues: { password: '', confirmation: '' },
   });
-  const reset = useAuthMutation(useAuthResetPassword, form, {
+  const reset = useFormMutation(useAuthResetPassword, form, {
     onSuccess: () => setResult('updated'),
     onError: (error) => {
       if (error.code !== 'LINK_EXPIRED') return false;

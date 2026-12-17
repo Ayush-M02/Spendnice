@@ -142,36 +142,40 @@ spendnice/
         │   ├── (legal)/             # terms, privacy
         │   └── (app)/
         │       ├── layout.tsx       # loads /auth/me; Sidebar, TopBar, BottomTabs
+        │       ├── error.tsx        # for every page here, inside the shell
         │       ├── page.tsx         # redirect('/wallet')
-        │       ├── wallet/          # page.tsx, loading.tsx, error.tsx
-        │       ├── budget/          # page.tsx, loading.tsx, error.tsx
-        │       ├── settings/page.tsx
-        │       └── profile/page.tsx
+        │       ├── wallet/          # page.tsx, loading.tsx
+        │       ├── budget/          # page.tsx, loading.tsx
+        │       ├── settings/        # page.tsx, loading.tsx
+        │       └── profile/         # page.tsx, loading.tsx
         ├── features/                # one folder per feature; import others only via index.ts
-        │   ├── auth/                # SignIn, SignUp, CheckEmail, VerifyEmail, ForgotPassword, ResetPassword, SidePanel
+        │   ├── auth/                # SignIn, SignUp, CheckEmail, VerifyEmail, ForgotPassword, ResetPassword, SidePanel, VerifyEmailBanner
         │   ├── transactions/        # AddTransactionMenu, ManualEntryForm, TransactionsCard, EditTransactionDialog
         │   ├── imports/             # UploadDropzone, PasswordPrompt, ImportProgress, ReviewTable
         │   ├── wallet/              # PeriodFilter, KpiRow, SpendDonut, CategoryDetail
         │   ├── emergency-fund/      # EmergencyFundCard
         │   ├── budgets/             # OverallBudgetForm, CategoryBudgetsTable, BudgetVsActual
         │   ├── alerts/              # AlertCard, AlertBell, BreachToast
-        │   ├── settings/
-        │   └── profile/
+        │   ├── settings/            # Settings and its sections; each choice saves itself
+        │   └── profile/             # Profile: details that turn into a form
         ├── components/
         │   ├── ui/                  # design-system primitives (see DESIGN_SYSTEM.md)
         │   ├── charts/              # Donut, BarChart
-        │   ├── layout/              # Sidebar, TopBar, BottomTabs, PageHeader, ThemeToggle, ThemeButton, ErrorCard, Providers
+        │   ├── layout/              # Sidebar, TopBar, BottomTabs, PageHeader, PageSkeleton, ThemeButton, ThemeSync, ErrorCard, Providers
         │   └── category/            # CategoryIcon, CategoryTag (from the /categories response)
         ├── lib/
         │   ├── env.ts               # Zod-validated env
         │   ├── format.ts            # formatINR, formatDate, formatRange, formatFileSize (display only)
         │   ├── csp.ts               # the Content-Security-Policy
-        │   ├── theme.ts             # theme cookie and <html data-theme>
+        │   ├── theme.ts             # theme cookie and <html data-theme>; useThemeChoice.ts also saves it to the account
+        │   ├── session.ts           # the session cookie's name; useLeaveApp.ts clears everything when it ends
+        │   ├── cookies.ts           # rememberChoice(): display choices the server can see (theme, sidebar)
         │   ├── toast.ts             # showToast(); drawn by components/ui/Toast
         │   ├── api/
         │   │   ├── fetcher.ts       # Orval mutator: base URL, credentials, request id, error envelope
-        │   │   ├── server.ts        # serverApi(): server-side calls forwarding cookie
+        │   │   ├── server.ts        # serverApi(), currentUser(): server-side calls forwarding cookie
         │   │   ├── mutation.ts      # useApiMutation(): toasts, field errors, refresh
+        │   │   ├── formMutation.ts  # useFormMutation(): the same for a form, with its banner
         │   │   ├── form.ts          # formResolver(): generated schemas with the API's messages
         │   │   └── errors.ts        # ApiError type, applyFieldErrors()
         │   ├── live-sync.ts         # useLiveSync(): one WebSocket, refetch on signal and reconnect (M2b)

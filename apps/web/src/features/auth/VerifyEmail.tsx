@@ -70,7 +70,7 @@ export function VerifyEmail() {
           title="You’re all set"
           body="Your email is verified. Let’s add your first transaction."
         >
-          <ButtonLink href="/">Go to Wallet View</ButtonLink>
+          <ButtonLink href="/wallet">Go to Wallet View</ButtonLink>
         </AuthMessage>
       );
     case 'already-verified':

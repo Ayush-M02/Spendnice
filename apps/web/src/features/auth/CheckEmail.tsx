@@ -1,14 +1,10 @@
 'use client';
 
-import { useAuthResendVerification } from '@/api';
 import { Button } from '@/components/ui/Button';
-import { useApiMutation } from '@/lib/api/mutation';
 
 import { AuthLink } from './AuthLink';
 import { AuthMessage } from './AuthMessage';
-import { useCooldown } from './useCooldown';
-
-const RESEND_WAIT_SECONDS = 60;
+import { ResendButton } from './ResendButton';
 
 interface CheckEmailProps {
   email: string;
@@ -17,11 +13,6 @@ interface CheckEmailProps {
 
 /** Shown after signing up, whether or not the email already had an account. */
 export function CheckEmail({ email, onUseDifferentEmail }: CheckEmailProps) {
-  const [secondsLeft, startCooldown] = useCooldown(RESEND_WAIT_SECONDS);
-  const resend = useApiMutation(useAuthResendVerification, {
-    successMessage: 'Email sent',
-    onSuccess: startCooldown,
-  });
   return (
     <AuthMessage
       kind="mail"
@@ -37,13 +28,7 @@ export function CheckEmail({ email, onUseDifferentEmail }: CheckEmailProps) {
         Can’t find it? Look in Spam or Promotions. You can use Spendnice right away, but you need to
         verify before uploading statements.
       </p>
-      <Button
-        loading={resend.isPending}
-        disabled={secondsLeft > 0}
-        onClick={() => resend.mutate({ data: { email } })}
-      >
-        {secondsLeft > 0 ? `Resend in ${secondsLeft}s` : 'Resend email'}
-      </Button>
+      <ResendButton email={email} />
       <Button variant="secondary" onClick={onUseDifferentEmail}>
         Use a different email
       </Button>

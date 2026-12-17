@@ -33,7 +33,7 @@ Spendnice holds bank statements and spending history: treat every byte as sensit
 
 `CurrentUser` (`modules/auth/deps.py`) is the only way to get the user in a route. It reads the cookie, looks up the hashed token, checks expiry and `password_changed_at`, refreshes `last_seen_at` at most once a minute, binds `user_id` into the log context, and raises `UnauthorizedError` otherwise.
 
-The web's `proxy.ts` only checks that the cookie exists to redirect to `/sign-in` early; the API is the real check.
+The web's `proxy.ts` only checks that the cookie exists to redirect to `/sign-in` early; the API is the real check. Every page outside its short public list needs the cookie. `/sign-in` sends someone on to the app only after the API accepts their session, so an ended one cannot cause a redirect loop.
 
 ## 3. Authorisation (the most important rule)
 

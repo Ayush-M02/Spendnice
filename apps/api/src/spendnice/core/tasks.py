@@ -8,15 +8,17 @@ two cannot share a transaction (ERROR_HANDLING_AND_LOGGING.md §4).
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Annotated, Any
 
 import procrastinate
+from fastapi import Depends, Request
 from procrastinate.connector import BaseAsyncConnector
 from pydantic import BaseModel, ConfigDict
 
-from spendnice.core.db import Database
+from spendnice.core.db import SessionFactory
 from spendnice.core.errors import AppError, ErrorCode, ExternalServiceError
 from spendnice.core.logging import get_logger
+from spendnice.core.mailer import Mailer
 from spendnice.core.request_context import current_request_id, current_user_id, log_context
 
 log = get_logger(__name__)
@@ -35,7 +37,9 @@ class TaskArgs(BaseModel):
 class TaskResources:
     """What the worker hands to every task."""
 
-    database: Database
+    session_factory: SessionFactory
+    mailer: Mailer
+    app_origin: str
 
 
 type TaskHandler[A: TaskArgs] = Callable[[A, TaskResources], Awaitable[None]]
@@ -128,6 +132,15 @@ class TaskQueue:
         )
         log.info("task.deferred", task=task.name, job_id=job_id)
         return job_id
+
+
+def get_task_queue(request: Request) -> TaskQueue:
+    """Return the process-wide queue."""
+    queue: TaskQueue = request.app.state.task_queue
+    return queue
+
+
+Queue = Annotated[TaskQueue, Depends(get_task_queue)]
 
 
 def create_task_app(

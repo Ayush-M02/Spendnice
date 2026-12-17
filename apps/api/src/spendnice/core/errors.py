@@ -9,6 +9,7 @@ class ErrorCode(StrEnum):
     VALIDATION_FAILED = "VALIDATION_FAILED"
     UNAUTHENTICATED = "UNAUTHENTICATED"
     INVALID_CREDENTIALS = "INVALID_CREDENTIALS"
+    LINK_EXPIRED = "LINK_EXPIRED"
     FORBIDDEN = "FORBIDDEN"
     NOT_FOUND = "NOT_FOUND"
     CONFLICT = "CONFLICT"
@@ -34,6 +35,7 @@ class FieldMessage(StrEnum):
     PASSWORD_MISSING = "Enter your password."  # noqa: S105 - copy, not passwords
     PASSWORD_TOO_SHORT = "Use at least 12 characters."  # noqa: S105
     PASSWORD_TOO_LONG = "Use 128 characters or fewer."  # noqa: S105
+    PASSWORD_WRONG = "That isn't your current password."  # noqa: S105
     PASSWORD_BREACHED = "This password has appeared in a data breach. Choose a different one."  # noqa: S105
 
 
@@ -42,6 +44,7 @@ USER_MESSAGES: Final[Mapping[ErrorCode, str]] = {
     ErrorCode.VALIDATION_FAILED: "Check the highlighted fields.",
     ErrorCode.UNAUTHENTICATED: "Please sign in to continue.",
     ErrorCode.INVALID_CREDENTIALS: "Email or password is incorrect.",
+    ErrorCode.LINK_EXPIRED: "This link has expired or was already used.",
     ErrorCode.FORBIDDEN: "You can't do that.",
     ErrorCode.NOT_FOUND: "We couldn't find that.",
     ErrorCode.CONFLICT: "That conflicts with something already saved. Refresh and try again.",
@@ -110,6 +113,14 @@ class NotFoundError(AppError):
 class ConflictError(AppError):
     status_code = 409
     code = ErrorCode.CONFLICT
+    expose = True
+
+
+class LinkExpiredError(AppError):
+    """An emailed link that is unknown, used or too old. Never says which."""
+
+    status_code = 410
+    code = ErrorCode.LINK_EXPIRED
     expose = True
 
 

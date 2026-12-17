@@ -3,7 +3,7 @@ import uuid
 
 from httpx import AsyncClient, Response
 from sqlalchemy import delete, func, select
-from tests.support import BREACHED_PASSWORD, ReadLogs
+from tests.support import BREACHED_PASSWORD, Outbox, ReadLogs
 
 from spendnice.core.audit import AuditEvent, ClientInfo
 from spendnice.core.db import Database, SessionFactory
@@ -45,11 +45,17 @@ async def test_creates_a_user_with_a_profile_and_default_preferences(
 
 
 async def test_a_taken_email_gets_the_same_answer_and_changes_nothing(
-    client: AsyncClient, session_factory: SessionFactory
+    client: AsyncClient, session_factory: SessionFactory, outbox: Outbox
 ) -> None:
     first = await sign_up(client)
     second = await sign_up(client, email="ANANYA@example.com", full_name="Someone Else")
     assert (first.status_code, first.content) == (second.status_code, second.content)
+    (to, welcome), (other_to, warning) = await outbox.deliver()
+    assert to == other_to == "ananya@example.com"
+    assert welcome.subject == "Verify your email for Spendnice"
+    assert warning.subject == "You already have a Spendnice account"
+    # Someone else typed that name, so it must not reach the account's owner.
+    assert "Someone Else" not in str(warning)
     async with session_factory() as session:
         assert (await session.scalars(select(Profile.full_name))).all() == ["Ananya Iyer"]
         events = (await session.scalars(select(AuditEvent.event))).all()
@@ -61,12 +67,13 @@ async def test_racing_sign_ups_create_one_account(database: Database) -> None:
     email = f"{uuid.uuid4()}@example.com"
     client = ClientInfo(ip_hash=email, user_agent="test")
 
-    async def attempt() -> uuid.UUID | None:
+    async def attempt() -> bool:
         async with database.session_factory() as session, session.begin():
-            return await create_user(session, email=email, password_hash="x", client=client)
+            outcome = await create_user(session, email=email, password_hash="x", client=client)
+            return outcome.is_new
 
     created = await asyncio.gather(*(attempt() for _ in range(5)))
-    assert len([user_id for user_id in created if user_id]) == 1
+    assert sorted(created) == [False] * 4 + [True]
     async with database.session_factory() as session, session.begin():
         assert await session.scalar(select(func.count()).where(User.email == email)) == 1
         # These commits are real, and audit events outlive the user, so clean up both.

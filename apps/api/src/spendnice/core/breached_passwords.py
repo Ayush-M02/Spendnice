@@ -9,7 +9,9 @@ from typing import Annotated
 
 import httpx
 from fastapi import Depends, Request
+from pydantic import SecretStr
 
+from spendnice.core.errors import FieldMessage, ValidationError
 from spendnice.core.logging import get_logger
 
 log = get_logger(__name__)
@@ -47,6 +49,16 @@ class BreachedPasswords:
             if candidate == suffix:
                 return count.strip() != "0"
         return False
+
+
+async def refuse_breached_password(
+    checker: BreachedPasswords, password: SecretStr, *, field: str
+) -> None:
+    """Raise `ValidationError` beside `field` if attackers already know the password."""
+    if await checker.contains(password.get_secret_value()):
+        raise ValidationError(
+            "breached password", field_errors={field: FieldMessage.PASSWORD_BREACHED}
+        )
 
 
 def get_breached_passwords(request: Request) -> BreachedPasswords:

@@ -46,10 +46,20 @@ class RateLimiter:
         self._session_factory = session_factory
         self._hash_key = hash_key
 
+    async def clear(self, limit: Limit, subject: str) -> None:
+        """Forget earlier attempts."""
+        async with self._session_factory() as session, session.begin():
+            await session.execute(
+                delete(RateLimitWindow).where(RateLimitWindow.key == self._key(limit, subject))
+            )
+
+    def _key(self, limit: Limit, subject: str) -> str:
+        # Hashed so the table never holds an email or IP address.
+        return keyed_hash(self._hash_key, f"{limit.action}:{subject}")
+
     async def hit(self, limit: Limit, subject: str, *, now: datetime | None = None) -> None:
         """Count one attempt, or raise `RateLimitError` without counting it."""
-        # Hashed so the table never holds an email or IP address.
-        key = keyed_hash(self._hash_key, f"{limit.action}:{subject}")
+        key = self._key(limit, subject)
         timestamp = int((now or utc_now()).timestamp())
         elapsed = timestamp % limit.window_seconds
         window_start = datetime.fromtimestamp(timestamp - elapsed, UTC)

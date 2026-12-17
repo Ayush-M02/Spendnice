@@ -57,7 +57,8 @@ spendnice/
 │   │   │   ├── crypto.py            # AES-256-GCM encrypt/decrypt with key ids
 │   │   │   ├── file_types.py        # magic-byte sniffing and allowlists
 │   │   │   ├── csv_safe.py          # CSV writer with formula-injection escaping
-│   │   │   ├── mailer.py
+│   │   │   ├── mailer.py            # SMTP sender; worker only
+│   │   │   ├── email_template.py    # the one email layout, HTML and text
 │   │   │   ├── audit.py             # audit_events table, record_audit_event(), Client dependency
 │   │   │   ├── breached_passwords.py  # Have I Been Pwned lookup
 │   │   │   ├── live_sync.py         # notify_user_changed(): Postgres NOTIFY inside the write's transaction (M2b)
@@ -67,7 +68,12 @@ spendnice/
 │   │   │   ├── base.py              # DeclarativeBase, naming convention, common columns
 │   │   │   └── models.py            # imports every module's models (for Alembic)
 │   │   ├── modules/
-│   │   │   ├── auth/                # router, schemas, service, repository, models, deps.py (CurrentUser)
+│   │   │   ├── auth/                # router, schemas, repository, models, deps.py (CurrentUser)
+│   │   │   │   ├── service.py       # accounts and sessions
+│   │   │   │   ├── link_service.py  # verify, resend, forgot, reset
+│   │   │   │   ├── password_service.py  # change password
+│   │   │   │   ├── tasks.py         # auth.send_email
+│   │   │   │   └── domain/          # session_rules.py, emails.py (what each email says)
 │   │   │   ├── profile/
 │   │   │   ├── preferences/
 │   │   │   ├── categories/
@@ -104,7 +110,7 @@ spendnice/
 │   │   ├── worker/
 │   │   │   ├── app.py               # entry point: the worker's Procrastinate App
 │   │   │   ├── factory.py           # build_task_app(): imports module tasks; also used by the API to queue jobs
-│   │   │   └── periodic.py          # purge jobs: rate limits, sessions, audit events (1 year), import_rows (7 d), soft-deleted transactions (30 d)
+│   │   │   └── periodic.py          # purge jobs: rate limits, sessions, email links, audit events (1 year), import_rows (7 d), soft-deleted transactions (30 d)
 │   │   └── scripts/
 │   │       ├── create_env_files.py  # make setup: missing .env files with fresh keys
 │   │       ├── export_openapi.py

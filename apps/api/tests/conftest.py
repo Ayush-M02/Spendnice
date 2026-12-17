@@ -17,6 +17,7 @@ from tests.support import (
     BREACHED_PASSWORD,
     MINIO_IMAGE,
     DatabaseUrls,
+    Outbox,
     ReadLogs,
     make_settings,
     migrated_database,
@@ -101,8 +102,14 @@ class FakeBreachedPasswords:
 
 
 @pytest.fixture
+def outbox(session_factory: SessionFactory) -> Outbox:
+    """The jobs and emails caused by `client`."""
+    return Outbox(session_factory)
+
+
+@pytest.fixture
 async def client(
-    running_app: FastAPI, session_factory: SessionFactory
+    running_app: FastAPI, session_factory: SessionFactory, outbox: Outbox
 ) -> AsyncIterator[AsyncClient]:
     """A client that behaves like our own pages and whose writes are rolled back."""
     limiter = RateLimiter(session_factory, b"test")
@@ -110,6 +117,7 @@ async def client(
         swapped_state(running_app, "session_factory", session_factory),
         swapped_state(running_app, "rate_limiter", limiter),
         swapped_state(running_app, "breached_passwords", FakeBreachedPasswords()),
+        swapped_state(running_app, "task_queue", outbox),
     ):
         # https, because the client refuses to send a Secure cookie over http.
         async with AsyncClient(

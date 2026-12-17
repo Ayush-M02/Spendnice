@@ -1,6 +1,7 @@
 """Use cases for accounts and sessions."""
 
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,7 +13,9 @@ from spendnice.core.db import SessionFactory
 from spendnice.core.errors import ErrorCode, RateLimitError, UnauthorizedError
 from spendnice.core.rate_limit import Limit, RateLimiter
 from spendnice.core.security import check_password, hash_token, new_token
+from spendnice.core.tasks import TaskQueue
 from spendnice.modules.auth import repository
+from spendnice.modules.auth.domain.emails import EmailKind
 from spendnice.modules.auth.domain.session_rules import (
     SessionTimes,
     is_session_valid,
@@ -21,20 +24,53 @@ from spendnice.modules.auth.domain.session_rules import (
 )
 from spendnice.modules.auth.models import UserSession
 from spendnice.modules.auth.schemas import SignedInUser, SignInRequest
+from spendnice.modules.auth.tasks import SendEmailArgs, send_email
 
 SIGN_IN_PER_EMAIL = Limit("sign_in.email", max_hits=5, window_seconds=15 * 60)
 
 
+@dataclass(frozen=True, slots=True)
+class SignUpOutcome:
+    user_id: uuid.UUID | None
+    # False if the email already had an account, which `user_id` then names.
+    is_new: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Purged:
+    sessions: int
+    attempts: int
+    links: int
+
+
+def sign_in_attempts_key(hash_key: bytes, email: str) -> str:
+    """Return the key under which failed sign-ins for an email are counted."""
+    return keyed_hash(hash_key, f"sign_in:{email}")
+
+
 async def create_user(
     session: AsyncSession, *, email: str, password_hash: str, client: ClientInfo
-) -> uuid.UUID | None:
-    """Add an account in the caller's transaction, or return None if the email has one."""
+) -> SignUpOutcome:
+    """Add an account in the caller's transaction, unless the email has one.
+
+    After committing, pass the result to `send_sign_up_email`.
+    """
     user_id = await repository.insert_user(
         session, email=email, password_hash=password_hash, now=utc_now()
     )
-    event = "auth.sign_up" if user_id else "auth.sign_up_email_taken"
+    is_new = user_id is not None
+    if not is_new:
+        owner = await repository.find_user_by_email(session, email)
+        user_id = owner.id if owner else None
+    event = "auth.sign_up" if is_new else "auth.sign_up_email_taken"
     record_audit_event(session, event, client=client, user_id=user_id)
-    return user_id
+    return SignUpOutcome(user_id, is_new)
+
+
+async def send_sign_up_email(queue: TaskQueue, outcome: SignUpOutcome) -> None:
+    """Send a new user their verification link, or tell an existing one about the attempt."""
+    kind = EmailKind.VERIFY_EMAIL if outcome.is_new else EmailKind.SIGN_UP_ATTEMPT
+    await queue.defer(send_email, SendEmailArgs(kind=kind, user_id=outcome.user_id))
 
 
 async def sign_in(
@@ -52,7 +88,7 @@ async def sign_in(
     though the request is refused.
     """
     await limiter.hit(SIGN_IN_PER_EMAIL, request.email)
-    email_hash = keyed_hash(hash_key, f"sign_in:{request.email}")
+    email_hash = sign_in_attempts_key(hash_key, request.email)
     async with session.begin():
         locked_until = await repository.find_lock(session, email_hash, now=utc_now())
         user = await repository.find_user_by_email(session, request.email)
@@ -138,10 +174,11 @@ async def sign_out(session: AsyncSession, token: str | None, *, client: ClientIn
             record_audit_event(session, "auth.sign_out", client=client, user_id=user_id)
 
 
-async def purge_dead_rows(session_factory: SessionFactory, *, now: datetime) -> tuple[int, int]:
-    """Delete finished sessions and forgotten sign-in failures. Returns how many of each."""
+async def purge_dead_rows(session_factory: SessionFactory, *, now: datetime) -> Purged:
+    """Delete finished sessions, forgotten sign-in failures and old links."""
     async with session_factory() as session, session.begin():
-        return (
-            await repository.delete_dead_sessions(session, now=now),
-            await repository.delete_old_attempts(session, now=now),
+        return Purged(
+            sessions=await repository.delete_dead_sessions(session, now=now),
+            attempts=await repository.delete_old_attempts(session, now=now),
+            links=await repository.delete_old_tokens(session, now=now),
         )

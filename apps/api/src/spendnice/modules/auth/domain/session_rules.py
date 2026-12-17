@@ -36,3 +36,8 @@ def is_session_valid(times: SessionTimes, *, password_changed_at: datetime, now:
 def needs_touch(last_seen_at: datetime, *, now: datetime) -> bool:
     """Say whether to record activity. At most once a minute, to save writes."""
     return now - last_seen_at >= _TOUCH_INTERVAL
+
+
+def is_remembered(created_at: datetime, expires_at: datetime) -> bool:
+    """Say whether "Keep me signed in" was ticked, which only the lifetime records."""
+    return expires_at - created_at > SESSION_LIFETIME_UNREMEMBERED

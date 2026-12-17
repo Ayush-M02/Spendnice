@@ -5,6 +5,7 @@ Finding who someone is has to start from an email or a token, so those lookups t
 """
 
 import uuid
+from collections.abc import Collection
 from datetime import datetime, timedelta
 
 from sqlalchemy import case, delete, or_, select, update
@@ -12,10 +13,12 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from spendnice.core.limits import MAX_FAILED_SIGN_INS, SESSION_IDLE, SIGN_IN_LOCK
-from spendnice.modules.auth.models import SignInAttempts, User, UserSession
+from spendnice.modules.auth.models import AuthToken, SignInAttempts, TokenPurpose, User, UserSession
 
 # Failures further apart than this do not add up to a lock.
 FAILURE_MEMORY = timedelta(days=1)
+# An expired verification link can still ask for a new one for this long.
+EXPIRED_LINK_MEMORY = timedelta(days=7)
 
 
 async def insert_user(
@@ -34,6 +37,10 @@ async def insert_user(
         .on_conflict_do_nothing(index_elements=["email"])
         .returning(User.id)
     )
+
+
+async def find_user(session: AsyncSession, user_id: uuid.UUID) -> User | None:
+    return await session.scalar(select(User).where(User.id == user_id))
 
 
 async def find_user_by_email(session: AsyncSession, email: str) -> User | None:
@@ -77,6 +84,96 @@ async def delete_session(session: AsyncSession, token_hash: str) -> uuid.UUID | 
         delete(UserSession)
         .where(UserSession.token_hash == token_hash)
         .returning(UserSession.user_id)
+    )
+
+
+async def delete_sessions(
+    session: AsyncSession, user_id: uuid.UUID, *, keep: uuid.UUID | None = None
+) -> None:
+    """End every session of a user, except `keep`."""
+    await session.execute(
+        delete(UserSession).where(
+            UserSession.user_id == user_id, UserSession.id.is_distinct_from(keep)
+        )
+    )
+
+
+async def rotate_session(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    session_id: uuid.UUID,
+    *,
+    token_hash: str,
+    now: datetime,
+) -> bool:
+    """Give a session a new token without extending it. Returns False if it has ended."""
+    rotated = await session.scalar(
+        update(UserSession)
+        .where(UserSession.user_id == user_id, UserSession.id == session_id)
+        .values(token_hash=token_hash, created_at=now, last_seen_at=now)
+        .returning(UserSession.id)
+    )
+    return rotated is not None
+
+
+def add_token(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    purpose: TokenPurpose,
+    token_hash: str,
+    expires_at: datetime,
+) -> None:
+    session.add(
+        AuthToken(user_id=user_id, purpose=purpose, token_hash=token_hash, expires_at=expires_at)
+    )
+
+
+async def find_token(
+    session: AsyncSession, token_hash: str, *, purpose: TokenPurpose
+) -> AuthToken | None:
+    """Return a link's token, even if it is used or expired."""
+    return await session.scalar(
+        select(AuthToken).where(AuthToken.token_hash == token_hash, AuthToken.purpose == purpose)
+    )
+
+
+async def use_token(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    token_hash: str,
+    *,
+    purpose: TokenPurpose,
+    now: datetime,
+) -> bool:
+    """Use up a token. Returns False if it was already used or has expired."""
+    used = await session.scalar(
+        update(AuthToken)
+        .where(
+            AuthToken.user_id == user_id,
+            AuthToken.token_hash == token_hash,
+            AuthToken.purpose == purpose,
+            AuthToken.used_at.is_(None),
+            AuthToken.expires_at > now,
+        )
+        .values(used_at=now)
+        .returning(AuthToken.id)
+    )
+    return used is not None
+
+
+async def void_tokens(
+    session: AsyncSession, user_id: uuid.UUID, purposes: Collection[TokenPurpose], *, now: datetime
+) -> None:
+    """Stop a user's unused links from working."""
+    await session.execute(
+        update(AuthToken)
+        .where(
+            AuthToken.user_id == user_id,
+            AuthToken.purpose.in_(purposes),
+            AuthToken.used_at.is_(None),
+        )
+        .values(used_at=now)
     )
 
 
@@ -134,5 +231,14 @@ async def delete_old_attempts(session: AsyncSession, *, now: datetime) -> int:
         delete(SignInAttempts)
         .where(SignInAttempts.last_failed_at <= now - FAILURE_MEMORY)
         .returning(SignInAttempts.email_hash)
+    )
+    return len(deleted.all())
+
+
+async def delete_old_tokens(session: AsyncSession, *, now: datetime) -> int:
+    deleted = await session.scalars(
+        delete(AuthToken)
+        .where(AuthToken.expires_at <= now - EXPIRED_LINK_MEMORY)
+        .returning(AuthToken.id)
     )
     return len(deleted.all())

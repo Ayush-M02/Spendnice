@@ -41,7 +41,7 @@ Primary keys are UUIDs (`uuid4`, generated in Python). Every user-owned table ha
 `email_hash` text PK (HMAC of the email), `failures`, `last_failed_at`, `locked_until`. Failed sign-ins for any email, with or without an account: counting on the user's row would reveal which emails have one. Failures more than a day apart do not add up, and a sign-in clears them. Purged after a day.
 
 ### auth_tokens
-`id`, `user_id`, `purpose` (verify_email, reset_password, change_email), `token_hash`, `created_at`, `expires_at`, `used_at`. Single use.
+`id`, `user_id`, `purpose` (verify_email, reset_password, change_email), `token_hash`, `created_at`, `expires_at`, `used_at`. Single use. Purged 7 days after expiring.
 
 ### profiles
 | Column | Type | Notes |

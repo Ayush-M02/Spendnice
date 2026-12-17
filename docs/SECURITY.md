@@ -4,7 +4,7 @@ Spendnice holds bank statements and spending history: treat every byte as sensit
 
 ## 1. Principles
 
-1. **Deny by default.** Every API route needs a session unless it is on the short public list (sign-up, sign-in, verify email, forgot/reset password, health, config). Routers get `CurrentUser` as a router-level dependency.
+1. **Deny by default.** Every API route needs a session unless it is on the short public list (sign-up, sign-in, sign-out, verify email and its resend and renew routes, forgot/reset password, health, config). Routers get `CurrentUser` as a router-level dependency.
 2. **Never trust the client.** Re-validate everything in the API: ids, types, sizes, file contents, ownership. The web's validation is only for a better experience.
 3. **Least data.** Collect only what a feature needs; delete statements after extraction; never store full account or card numbers.
 4. **Least privilege.** The API's DB role cannot change the schema; Alembic runs with a separate migration role. Storage credentials can only touch the Spendnice bucket.
@@ -22,9 +22,11 @@ Spendnice holds bank statements and spending history: treat every byte as sensit
 | Session token | 32 random bytes (`secrets.token_urlsafe(32)`) in the cookie; only its SHA-256 hash is stored in `sessions` |
 | Cookie | `__Host-sn_session`, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`. With "Keep me signed in": idle expiry 7 days (sliding), absolute 30 days. Without it: a cookie with no `Max-Age`, so it ends with the browser, and an absolute expiry of 24 hours |
 | Session fixation | New session on every sign-in; old one deleted |
-| Sign out | Deletes the session row and clears the cookie. Password change deletes all other sessions |
+| Sign out | Deletes the session row and clears the cookie. Password change deletes all other sessions and gives this one a new token |
 | Brute force | Rate limit by IP and by email (§7) plus backoff per email: after 10 failures, lock for 15 minutes (`sign_in_attempts`). Same message for unknown email and wrong password: "Email or password is incorrect." Constant-time comparison; hash a dummy password when the user does not exist so timing is equal. "Too many attempts" must behave the same for unknown emails, so it does not reveal who has an account |
 | Tokens (verify, reset, change email) | Random, stored hashed, single use, expire in 24 h (verify) and 1 h (reset). Sent only by email. The worker creates the token as it sends, so a raw token is never in a job or a log. Links carry it after `#`, which browsers do not send to servers, and opening a link changes nothing until the page posts it. Forgot-password always answers "If that email exists, we've sent a link." |
+| Using a link | Posting it uses it up, and cancels the user's other links of that kind. A reset cancels links of every kind, ends every session, verifies the email and lifts a sign-in lock. An expired verification link can be swapped for a new one, sent to the same address, for 7 days |
+| Email content | Never includes text a user typed, such as a name: anyone can enter a stranger's address, so it would let them send their own words from our domain. A password change or reset is always followed by an email saying so |
 | Re-authentication | Changing email or password, exporting all data and deleting the account require the current password |
 | Mobile app (after launch) | Same opaque session token, kept in the device's secure storage (Keychain/Keystore) and sent in an `Authorization` header. Design this, including how it passes the CSRF check, before the app is built |
 | 2FA | Plan TOTP (pyotp) later; not in v1 |
@@ -83,6 +85,8 @@ Two kinds: **statements** (PDF, CSV, XLS, XLSX ≤ 10 MB) and **attachments** (J
 |---|---|
 | Sign in | 5 per 15 min per email, 20 per 15 min per IP |
 | Sign up, forgot password, resend verification | 3 per hour per email, 10 per hour per IP |
+| Using an emailed link | 20 per 15 min per IP |
+| Change password | 5 per 15 min per user |
 | Statement upload | 10 per hour per user, 1 in progress at a time |
 | Attachment upload | 60 per hour per user |
 | Export | 10 per hour per user |

@@ -26,6 +26,8 @@ make dev      # the whole stack, with live reload
 Open <http://localhost:8080>. Always use that address, not port 3000: Caddy puts the web app and
 the API on one origin, as in production. API docs are at <http://localhost:8080/api/v1/docs>.
 
+Emails never leave your machine: read them in Mailpit at <http://localhost:8025>.
+
 `make setup` never overwrites an existing `.env` file.
 
 ## Everyday commands
@@ -53,6 +55,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod-check.yml up --build
 | 3000, 8000 | Web and API directly |
 | 5432 | Postgres |
 | 9000 | MinIO (file storage) |
+| 8025, 1025 | Mailpit: its web page, and SMTP |
 
 If one is taken, `make dev` fails with "port is already allocated". On Windows, an installed
 Postgres service often holds 5432: run `Stop-Service postgresql-x64-18` as administrator (use your

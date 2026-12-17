@@ -1,6 +1,6 @@
 import pytest
 from pydantic import ValidationError
-from tests.support import make_settings, random_key
+from tests.support import PRODUCTION_MAIL, make_settings, random_key
 
 
 @pytest.mark.parametrize(
@@ -14,6 +14,9 @@ from tests.support import make_settings, random_key
         ("app_origin", "not a url"),
         ("timezone_default", "Mars/Base"),
         ("env", "prod"),
+        ("mail_from", "not an address"),
+        ("smtp_username", "user-without-a-password"),
+        ("env", "production"),  # still on the local mail settings
     ],
 )
 def test_refuses_to_start_with_bad_settings(field: str, value: object) -> None:
@@ -21,6 +24,16 @@ def test_refuses_to_start_with_bad_settings(field: str, value: object) -> None:
         make_settings(**{field: value})
     # Startup errors reach the logs, so they must not quote the value.
     assert "input_value" not in str(caught.value)
+
+
+def test_production_needs_encrypted_email_from_a_real_address() -> None:
+    assert (
+        make_settings(env="production", **PRODUCTION_MAIL).mail_from.email
+        == "no-reply@spendnice.in"
+    )
+    for change in ({"smtp_security": "none"}, {"mail_from": "a@example.com"}):
+        with pytest.raises(ValidationError):
+            make_settings(env="production", **PRODUCTION_MAIL | change)
 
 
 def test_origin_loses_its_trailing_slash() -> None:

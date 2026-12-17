@@ -6,9 +6,10 @@ from spendnice.core.audit import Client
 from spendnice.core.breached_passwords import BreachCheck
 from spendnice.core.db import DbSession
 from spendnice.core.rate_limit import Limit, Limiter, RateLimit, by_ip
+from spendnice.core.tasks import Queue
 from spendnice.modules.account import service
-from spendnice.modules.account.schemas import Me, SignUpRequest, SignUpResult
-from spendnice.modules.auth import CurrentUser
+from spendnice.modules.account.schemas import Me, SignUpRequest
+from spendnice.modules.auth import CheckEmail, CurrentUser
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -26,13 +27,19 @@ async def sign_up(
     session: DbSession,
     limiter: Limiter,
     breached_passwords: BreachCheck,
+    queue: Queue,
     client: Client,
-) -> SignUpResult:
+) -> CheckEmail:
     """Create an account. It does not sign in, because that would reveal a taken email."""
     await service.sign_up(
-        session, body, limiter=limiter, breached_passwords=breached_passwords, client=client
+        session,
+        body,
+        limiter=limiter,
+        breached_passwords=breached_passwords,
+        queue=queue,
+        client=client,
     )
-    return SignUpResult()
+    return CheckEmail()
 
 
 @router.get("/me", operation_id="auth_me")

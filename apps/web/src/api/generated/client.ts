@@ -51,6 +51,11 @@ export const CheckEmailValue = {
 export type CheckEmail = globalThis.Partial<typeof CheckEmailValue>;
 
 /**
+ * @maxLength 60
+ */
+export type City = string;
+
+/**
  * @maxLength 254
  */
 export type Email = string;
@@ -109,6 +114,17 @@ export const HealthStatusValue = {
 } as const;
 export type HealthStatus = typeof HealthStatusValue;
 
+export type HouseholdType = typeof HouseholdType[keyof typeof HouseholdType];
+
+
+export const HouseholdType = {
+  college_student: 'college_student',
+  young_professional: 'young_professional',
+  married_couple: 'married_couple',
+  family: 'family',
+  freelancer: 'freelancer',
+} as const;
+
 export type NextStep = typeof NextStep[keyof typeof NextStep];
 
 
@@ -151,7 +167,67 @@ export interface Me {
   full_name: string;
   email: string;
   is_email_verified: boolean;
+  password_changed_on: string | null;
   theme: Theme;
+}
+
+/**
+ * @pattern ^(\+?91|0)?[ -]*[6-9]([ -]*[0-9]){9}$|^$
+ */
+export type Phone = string;
+
+export interface PreferencesDetails {
+  theme: Theme;
+  alerts_enabled: boolean;
+  humour_enabled: boolean;
+  warn_threshold_pct: number;
+  large_expense_alert: boolean;
+  large_expense_paise: number;
+  email_monthly: boolean;
+  email_weekly: boolean;
+  email_product: boolean;
+}
+
+export type WarnThreshold = typeof WarnThreshold[keyof typeof WarnThreshold];
+
+
+export const WarnThreshold = {
+  NUMBER_70: 70,
+  NUMBER_80: 80,
+  NUMBER_90: 90,
+} as const;
+
+/**
+ * Only the fields that are sent change.
+ */
+export interface PreferencesUpdate {
+  theme?: Theme;
+  alerts_enabled?: boolean;
+  humour_enabled?: boolean;
+  warn_threshold_pct?: WarnThreshold;
+  large_expense_alert?: boolean;
+  email_monthly?: boolean;
+  email_weekly?: boolean;
+  email_product?: boolean;
+}
+
+export interface ProfileDetails {
+  full_name: string;
+  phone: string | null;
+  city: string | null;
+  household_type: HouseholdType | null;
+  timezone: string;
+  member_since: string;
+}
+
+/**
+ * Only the fields that are sent change. Null clears an optional one.
+ */
+export interface ProfileUpdate {
+  full_name?: FullName;
+  phone?: Phone | null;
+  city?: City | null;
+  household_type?: HouseholdType | null;
 }
 
 /**
@@ -1358,3 +1434,391 @@ export function useAuthMe<TData = Awaited<ReturnType<typeof authMe>>, TError = E
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+
+
+export const getProfileGetUrl = () => {
+
+
+
+
+  return `/api/v1/profile`
+}
+
+/**
+ * Return the user's details.
+ * @summary Get Profile
+ */
+export const profileGet = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ProfileDetails> => {
+
+  return apiFetch<ProfileDetails>(getProfileGetUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getProfileGetQueryKey = () => {
+    const queryKey = [
+    `/api/v1/profile`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof profileGet>>, ErrorType<ErrorEnvelope>>;
+    }
+
+
+export const getProfileGetQueryOptions = <TData = Awaited<ReturnType<typeof profileGet>>, TError = ErrorType<ErrorEnvelope>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof profileGet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getProfileGetQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof profileGet>>> = ({ signal }) => profileGet({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof profileGet>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof profileGet>>, TError> }
+}
+
+export type ProfileGetQueryResult = NonNullable<Awaited<ReturnType<typeof profileGet>>>
+export type ProfileGetQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * Return the user's details.
+ * @summary Get Profile
+ */
+export function useProfileGet<TData = Awaited<ReturnType<typeof profileGet>>, TError = ErrorType<ErrorEnvelope>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof profileGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof profileGet>>,
+          TError,
+          Awaited<ReturnType<typeof profileGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof profileGet>>, TError> }
+/**
+ * Return the user's details.
+ * @summary Get Profile
+ */
+export function useProfileGet<TData = Awaited<ReturnType<typeof profileGet>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof profileGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof profileGet>>,
+          TError,
+          Awaited<ReturnType<typeof profileGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof profileGet>>, TError> }
+/**
+ * Return the user's details.
+ * @summary Get Profile
+ */
+export function useProfileGet<TData = Awaited<ReturnType<typeof profileGet>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof profileGet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof profileGet>>, TError> }
+/**
+ * Return the user's details.
+ * @summary Get Profile
+ */
+export function useProfileGet<TData = Awaited<ReturnType<typeof profileGet>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof profileGet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof profileGet>>, TError> } {
+
+  const queryOptions = getProfileGetQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof profileGet>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getProfileUpdateUrl = () => {
+
+
+
+
+  return `/api/v1/profile`
+}
+
+/**
+ * Change the fields that are sent.
+ * @summary Update Profile
+ */
+export const profileUpdate = async (profileUpdateBody: ProfileUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<ProfileDetails> => {
+
+  return apiFetch<ProfileDetails>(getProfileUpdateUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(profileUpdateBody)
+  }
+);}
+
+
+
+
+
+export const getProfileUpdateMutationKey = () => ['profileUpdate'] as const;
+
+export const getProfileUpdateMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof profileUpdate>>, TError,ProfileUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof profileUpdate>>, TError,ProfileUpdateMutationVariables, TContext> => {
+
+const mutationKey = getProfileUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof profileUpdate>>, ProfileUpdateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  profileUpdate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProfileUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof profileUpdate>>>
+    export type ProfileUpdateMutationBody = ProfileUpdate
+    export type ProfileUpdateMutationError = ErrorType<ErrorEnvelope>
+    export type ProfileUpdateMutationVariables = {data: ProfileUpdate}
+
+    /**
+ * Change the fields that are sent.
+ * @summary Update Profile
+ */
+export const useProfileUpdate = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof profileUpdate>>, TError,ProfileUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof profileUpdate>>,
+        TError,
+        ProfileUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getProfileUpdateMutationOptions(options), queryClient);
+    }
+
+export const getPreferencesGetUrl = () => {
+
+
+
+
+  return `/api/v1/preferences`
+}
+
+/**
+ * Return the user's preferences.
+ * @summary Get Preferences
+ */
+export const preferencesGet = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PreferencesDetails> => {
+
+  return apiFetch<PreferencesDetails>(getPreferencesGetUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getPreferencesGetQueryKey = () => {
+    const queryKey = [
+    `/api/v1/preferences`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof preferencesGet>>, ErrorType<ErrorEnvelope>>;
+    }
+
+
+export const getPreferencesGetQueryOptions = <TData = Awaited<ReturnType<typeof preferencesGet>>, TError = ErrorType<ErrorEnvelope>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof preferencesGet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPreferencesGetQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof preferencesGet>>> = ({ signal }) => preferencesGet({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof preferencesGet>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof preferencesGet>>, TError> }
+}
+
+export type PreferencesGetQueryResult = NonNullable<Awaited<ReturnType<typeof preferencesGet>>>
+export type PreferencesGetQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * Return the user's preferences.
+ * @summary Get Preferences
+ */
+export function usePreferencesGet<TData = Awaited<ReturnType<typeof preferencesGet>>, TError = ErrorType<ErrorEnvelope>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof preferencesGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof preferencesGet>>,
+          TError,
+          Awaited<ReturnType<typeof preferencesGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof preferencesGet>>, TError> }
+/**
+ * Return the user's preferences.
+ * @summary Get Preferences
+ */
+export function usePreferencesGet<TData = Awaited<ReturnType<typeof preferencesGet>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof preferencesGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof preferencesGet>>,
+          TError,
+          Awaited<ReturnType<typeof preferencesGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof preferencesGet>>, TError> }
+/**
+ * Return the user's preferences.
+ * @summary Get Preferences
+ */
+export function usePreferencesGet<TData = Awaited<ReturnType<typeof preferencesGet>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof preferencesGet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof preferencesGet>>, TError> }
+/**
+ * Return the user's preferences.
+ * @summary Get Preferences
+ */
+export function usePreferencesGet<TData = Awaited<ReturnType<typeof preferencesGet>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof preferencesGet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof preferencesGet>>, TError> } {
+
+  const queryOptions = getPreferencesGetQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof preferencesGet>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPreferencesUpdateUrl = () => {
+
+
+
+
+  return `/api/v1/preferences`
+}
+
+/**
+ * Change the fields that are sent.
+ * @summary Update Preferences
+ */
+export const preferencesUpdate = async (preferencesUpdateBody: PreferencesUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<PreferencesDetails> => {
+
+  return apiFetch<PreferencesDetails>(getPreferencesUpdateUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(preferencesUpdateBody)
+  }
+);}
+
+
+
+
+
+export const getPreferencesUpdateMutationKey = () => ['preferencesUpdate'] as const;
+
+export const getPreferencesUpdateMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof preferencesUpdate>>, TError,PreferencesUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof preferencesUpdate>>, TError,PreferencesUpdateMutationVariables, TContext> => {
+
+const mutationKey = getPreferencesUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof preferencesUpdate>>, PreferencesUpdateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  preferencesUpdate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreferencesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof preferencesUpdate>>>
+    export type PreferencesUpdateMutationBody = PreferencesUpdate
+    export type PreferencesUpdateMutationError = ErrorType<ErrorEnvelope>
+    export type PreferencesUpdateMutationVariables = {data: PreferencesUpdate}
+
+    /**
+ * Change the fields that are sent.
+ * @summary Update Preferences
+ */
+export const usePreferencesUpdate = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof preferencesUpdate>>, TError,PreferencesUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof preferencesUpdate>>,
+        TError,
+        PreferencesUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPreferencesUpdateMutationOptions(options), queryClient);
+    }

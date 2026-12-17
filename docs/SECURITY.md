@@ -90,7 +90,7 @@ Two kinds: **statements** (PDF, CSV, XLS, XLSX ≤ 10 MB) and **attachments** (J
 | Statement upload | 10 per hour per user, 1 in progress at a time |
 | Attachment upload | 60 per hour per user |
 | Export | 10 per hour per user |
-| Other writes | 120 per minute per user |
+| Other writes | 120 per minute per user (`WriteLimit` from `modules/auth`) |
 
 Exceeding a limit raises `RateLimitError` (429 with `Retry-After`) and logs `warn`. The client IP comes from Caddy's `X-Forwarded-For`, trusted only from Caddy's address (uvicorn `--forwarded-allow-ips`).
 

@@ -6,7 +6,7 @@ from enum import StrEnum
 from sqlalchemy import CheckConstraint, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from spendnice.core.limits import MAX_FULL_NAME_CHARS
+from spendnice.core.limits import MAX_CITY_CHARS, MAX_FULL_NAME_CHARS
 from spendnice.db.base import Base, Timestamps, pg_enum
 
 
@@ -27,7 +27,7 @@ class Profile(Timestamps, Base):
     )
     full_name: Mapped[str] = mapped_column(String(MAX_FULL_NAME_CHARS))
     phone: Mapped[str | None] = mapped_column(String(10))
-    city: Mapped[str | None] = mapped_column(String(60))
+    city: Mapped[str | None] = mapped_column(String(MAX_CITY_CHARS))
     # Null until the person picks one: sign-up does not ask.
     household_type: Mapped[HouseholdType | None] = mapped_column(
         pg_enum(HouseholdType, "household_type")

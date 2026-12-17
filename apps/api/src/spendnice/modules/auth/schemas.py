@@ -2,6 +2,7 @@
 
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
@@ -63,3 +64,5 @@ class SignedInUser:
     id: uuid.UUID
     email: str
     is_email_verified: bool
+    # Null for people who only use Google.
+    password_changed_at: datetime | None

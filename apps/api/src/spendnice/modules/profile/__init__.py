@@ -1,5 +1,15 @@
 """Personal details."""
 
-from spendnice.modules.profile.service import create_profile, get_full_name
+from spendnice.modules.profile.models import HouseholdType
+from spendnice.modules.profile.router import router
+from spendnice.modules.profile.schemas import ProfileUpdate
+from spendnice.modules.profile.service import create_profile, get_profile, update_profile
 
-__all__ = ["create_profile", "get_full_name"]
+__all__ = [
+    "HouseholdType",
+    "ProfileUpdate",
+    "create_profile",
+    "get_profile",
+    "router",
+    "update_profile",
+]

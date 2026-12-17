@@ -38,6 +38,7 @@ Emails never leave your machine: read them in Mailpit at <http://localhost:8025>
 | `make e2e` | Playwright tests. The stack must be running |
 | `make api-client` | Regenerate the web's API client after changing the API |
 | `make migration m="add budgets"` | Create a migration from model changes. Read it before committing |
+| `make seed` | Create a demo user, and print how to sign in as them |
 | `make migrate` | Apply migrations (`make dev` also does this) |
 | `make down` | Stop the stack and keep its data. `docker compose down -v` also deletes the data |
 

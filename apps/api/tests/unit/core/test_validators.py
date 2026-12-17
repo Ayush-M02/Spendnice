@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -34,6 +36,13 @@ def test_normalises_emails() -> None:
 @pytest.mark.parametrize("email", ["", "ananya", "a@example", "a@b@example.com", "a\n@example.com"])
 def test_rejects_bad_emails(email: str) -> None:
     assert error(email=email) == "Enter an email like name@example.com."
+
+
+@pytest.mark.parametrize("email", ["a&b@example.com", "a+b@example.co.in", "अ@example.com"])
+def test_the_form_hint_is_never_stricter_than_the_rule(email: str) -> None:
+    assert Form(email=email).email == email
+    pattern = Form.model_json_schema()["$defs"]["Email"]["pattern"]
+    assert re.search(pattern, email)
 
 
 def test_accepts_names_in_any_script() -> None:

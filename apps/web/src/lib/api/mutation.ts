@@ -8,7 +8,15 @@ import { showToast } from '@/lib/toast';
 
 import type { ApiError } from './errors';
 
-type GeneratedHook<TData, TVariables> = (options: {
+/** Any mutation hook that Orval generates, such as `useAuthSignIn`. */
+export type GeneratedMutation = (options: never) => {
+  mutateAsync: (variables: never) => Promise<unknown>;
+};
+type MutateOf<THook extends GeneratedMutation> = ReturnType<THook>['mutateAsync'];
+export type MutationData<THook extends GeneratedMutation> = Awaited<ReturnType<MutateOf<THook>>>;
+export type MutationVariables<THook extends GeneratedMutation> = Parameters<MutateOf<THook>>[0];
+
+type MutationHook<TData, TVariables> = (options: {
   mutation: UseMutationOptions<TData, ApiError, TVariables>;
 }) => UseMutationResult<TData, ApiError, TVariables>;
 
@@ -24,14 +32,20 @@ interface ApiMutationOptions<TData> {
  * Wrap a generated mutation hook: toasts, field errors, and fresh data afterwards.
  * `const save = useApiMutation(useTransactionsCreate, { successMessage: 'Transaction saved' })`
  */
-export function useApiMutation<TData, TVariables>(
-  useGeneratedMutation: GeneratedHook<TData, TVariables>,
-  { successMessage, onSuccess, onError }: ApiMutationOptions<TData> = {},
-): UseMutationResult<TData, ApiError, TVariables> {
+export function useApiMutation<THook extends GeneratedMutation>(
+  useGeneratedMutation: THook,
+  { successMessage, onSuccess, onError }: ApiMutationOptions<MutationData<THook>> = {},
+): UseMutationResult<MutationData<THook>, ApiError, MutationVariables<THook>> {
+  // The same hook with its types spelled out. TypeScript cannot infer them from the original,
+  // which is generic itself.
+  const useMutation = useGeneratedMutation as unknown as MutationHook<
+    MutationData<THook>,
+    MutationVariables<THook>
+  >;
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  return useGeneratedMutation({
+  return useMutation({
     mutation: {
       onSuccess: async (data) => {
         if (successMessage !== undefined) {

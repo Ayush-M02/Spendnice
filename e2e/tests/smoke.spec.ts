@@ -1,15 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 
-/** Collect anything the browser blocked or that crashed while a test runs. */
-function watchForProblems(page: Page): string[] {
-  const problems: string[] = [];
-  page.on('pageerror', (error) => problems.push(error.message));
-  page.on('console', (message) => {
-    if (/content security policy|hydrat/i.test(message.text())) problems.push(message.text());
-  });
-  return problems;
-}
+import { expectNoSidewaysScroll, watchForProblems } from './support';
 
 const background = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -56,10 +48,7 @@ test('can change theme with the keyboard alone', async ({ page }) => {
 
 test('never scrolls sideways', async ({ page }) => {
   await page.goto('/');
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBe(0);
+  await expectNoSidewaysScroll(page);
 });
 
 test('sends security headers and a new CSP nonce each time', async ({ request }) => {

@@ -64,9 +64,9 @@ Category icons are white line icons inside a filled `cat-*` circle (dark icons o
 | Token | Value | Use |
 |---|---|---|
 | `radius-sm` | 10px | Small badges, table inputs |
-| `radius-md` | 14px | Inputs, menus, inset panels, table wrappers |
+| `radius-md` | 14px | Menus, inset panels, table wrappers |
 | `radius-lg` | 20px | Cards, dialogs |
-| `radius-pill` | 999px | Buttons, tabs, chips, segmented controls, progress bars |
+| `radius-pill` | 999px | Buttons, text fields, tabs, chips, segmented controls, progress bars |
 | `space-1…8` | 4, 8, 12, 16, 20, 24, 32px | 4-point scale. Card padding `space-5`; desktop grid gap `space-6`; phone gap `space-4`; between sections `space-8` |
 | `shadow-card` | light `0 8px 24px -14px rgba(30,80,66,.28)`; dark: hairline `line` border instead | Resting cards |
 | `shadow-pop` | light `0 18px 40px -12px rgba(30,80,66,.30)`; dark `0 18px 40px -12px rgba(0,0,0,.6)` | Menus, dialogs, toasts |
@@ -99,7 +99,7 @@ Build each once; features compose them.
 
 | Component | Notes |
 |---|---|
-| `Button` | Variants `primary` (brand), `secondary`, `ghost`, `danger`; sizes `sm`, `md`; pill; `loading` state disables and shows spinner; icon slot |
+| `Button` | Variants `primary` (brand), `secondary`, `ghost`, `danger`; sizes `sm`, `md`; pill; `loading` state disables and shows spinner; icon slot. `ButtonLink` is a link that looks the same |
 | `Card` | `surface`, `radius-lg`, `shadow-card`, header with title + actions |
 | `KpiCard` | Label, value (`figure`), optional delta (signed, coloured, with arrow), info tooltip |
 | `Amount` | Takes paise (from the API) + type; renders sign, colour and `formatINR`. The only way to show money |
@@ -110,7 +110,9 @@ Build each once; features compose them.
 | `Tabs` | Radix Tabs; selected tab has a 3px `brand` underline |
 | `Dialog` | Radix Dialog; wide variant for Add transaction; focus trapped; Escape closes (asks to confirm if an upload is running) |
 | `Menu` | Radix Dropdown (Add transaction menu) |
-| `Input`, `MoneyInput` (₹ prefix, numeric keyboard), `Select`, `DateInput`, `Toggle` | Label above, helper text, error text in `expense` with `aria-invalid` |
+| `Logo` | App icon and smiling wordmark (§8) |
+| `PasswordField` | `TextField` with a show or hide button |
+| `TextField`, `MoneyInput` (₹ prefix, numeric keyboard), `Select`, `DateInput`, `Toggle` | Label above, helper text, error text in `expense` with `aria-invalid` |
 | `Table` | Sortable headers, stacked rows on phones (`data-label`), empty and loading rows |
 | `Toast` | `success`, `error`, `warning`, `info`; optional action (Undo); bottom-centre on phones |
 | `Banner` | Inline message for errors (upload), info ("Nothing has been saved yet.") |

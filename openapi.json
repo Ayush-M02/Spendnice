@@ -820,7 +820,7 @@
       "Email": {
         "type": "string",
         "maxLength": 254,
-        "format": "email"
+        "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
       },
       "EmailRequest": {
         "properties": {
@@ -846,7 +846,14 @@
           },
           "field_errors": {
             "additionalProperties": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FieldMessage"
+                },
+                {
+                  "type": "string"
+                }
+              ]
             },
             "type": "object",
             "title": "Field Errors"
@@ -913,6 +920,39 @@
         "maxLength": 128,
         "minLength": 1,
         "format": "password"
+      },
+      "FieldMessage": {
+        "type": "string",
+        "enum": [
+          "Enter an email like name@example.com.",
+          "Enter your name.",
+          "Use 80 characters or fewer.",
+          "Use a 10-digit Indian mobile number.",
+          "Use 60 characters or fewer.",
+          "Remove any special control characters.",
+          "Enter your password.",
+          "Use at least 12 characters.",
+          "Use 128 characters or fewer.",
+          "That isn't your current password.",
+          "This password has appeared in a data breach. Choose a different one.",
+          "Passwords don't match."
+        ],
+        "title": "FieldMessage",
+        "description": "Text shown beside a form field. The web forms get it through the generated client.",
+        "x-enum-varnames": [
+          "EMAIL_INVALID",
+          "NAME_MISSING",
+          "NAME_TOO_LONG",
+          "PHONE_INVALID",
+          "CITY_TOO_LONG",
+          "CONTROL_CHARACTERS",
+          "PASSWORD_MISSING",
+          "PASSWORD_TOO_SHORT",
+          "PASSWORD_TOO_LONG",
+          "PASSWORD_WRONG",
+          "PASSWORD_BREACHED",
+          "PASSWORDS_DIFFER"
+        ]
       },
       "FullName": {
         "type": "string",

@@ -20,6 +20,10 @@ from spendnice.core.limits import (
 _PHONE_PATTERN = r"^(\+?91|0)?[ -]*[6-9]([ -]*[0-9]){9}$"
 _PHONE_DIGITS = 10
 
+# A hint for forms, looser than `_email` on purpose. `"format": "email"` would make the
+# generated web check refuse addresses that we accept, such as a&b@example.com.
+_EMAIL_PATTERN = r"^[^\s@]+@[^\s@]+\.[^\s@]+$"
+
 
 def _without_default(schema: dict[str, Any]) -> None:
     schema.pop("default", None)
@@ -100,7 +104,7 @@ def _new_password(value: SecretStr) -> SecretStr:
 type Email = Annotated[
     str,
     AfterValidator(_email),
-    WithJsonSchema({"type": "string", "format": "email", "maxLength": MAX_EMAIL_CHARS}),
+    WithJsonSchema({"type": "string", "pattern": _EMAIL_PATTERN, "maxLength": MAX_EMAIL_CHARS}),
 ]
 type FullName = Annotated[
     str,

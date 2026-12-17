@@ -43,13 +43,15 @@ export const SystemConfigResponse = zod.object({
  */
 export const authSignInBodyEmailMax = 254;
 
+
+export const authSignInBodyEmailRegExp = new RegExp('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
 export const authSignInBodyPasswordMin = 1;
 export const authSignInBodyPasswordMax = 128;
 
 export const authSignInBodyKeepSignedInDefault = true;
 
 export const AuthSignInBody = zod.object({
-  "email": zod.email().max(authSignInBodyEmailMax),
+  "email": zod.string().max(authSignInBodyEmailMax).regex(authSignInBodyEmailRegExp),
   "password": zod.string().min(authSignInBodyPasswordMin).max(authSignInBodyPasswordMax),
   "keep_signed_in": zod.boolean().default(authSignInBodyKeepSignedInDefault)
 })
@@ -71,9 +73,11 @@ export const AuthSignOutResponse = zod.void()
 export const authResendVerificationBodyEmailMax = 254;
 
 
+export const authResendVerificationBodyEmailRegExp = new RegExp('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+
 
 export const AuthResendVerificationBody = zod.object({
-  "email": zod.email().max(authResendVerificationBodyEmailMax)
+  "email": zod.string().max(authResendVerificationBodyEmailMax).regex(authResendVerificationBodyEmailRegExp)
 })
 
 export const authResendVerificationResponseNextStepDefault = `check_email`;
@@ -124,9 +128,11 @@ export const AuthVerifyEmailResponse = zod.void()
 export const authForgotPasswordBodyEmailMax = 254;
 
 
+export const authForgotPasswordBodyEmailRegExp = new RegExp('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+
 
 export const AuthForgotPasswordBody = zod.object({
-  "email": zod.email().max(authForgotPasswordBodyEmailMax)
+  "email": zod.string().max(authForgotPasswordBodyEmailMax).regex(authForgotPasswordBodyEmailRegExp)
 })
 
 export const authForgotPasswordResponseNextStepDefault = `check_email`;
@@ -185,6 +191,8 @@ export const authSignUpBodyFullNameMax = 80;
 
 export const authSignUpBodyEmailMax = 254;
 
+
+export const authSignUpBodyEmailRegExp = new RegExp('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
 export const authSignUpBodyPasswordMin = 12;
 export const authSignUpBodyPasswordMax = 128;
 
@@ -192,7 +200,7 @@ export const authSignUpBodyPasswordMax = 128;
 
 export const AuthSignUpBody = zod.object({
   "full_name": zod.string().min(authSignUpBodyFullNameMin).max(authSignUpBodyFullNameMax),
-  "email": zod.email().max(authSignUpBodyEmailMax),
+  "email": zod.string().max(authSignUpBodyEmailMax).regex(authSignUpBodyEmailRegExp),
   "password": zod.string().min(authSignUpBodyPasswordMin).max(authSignUpBodyPasswordMax)
 })
 

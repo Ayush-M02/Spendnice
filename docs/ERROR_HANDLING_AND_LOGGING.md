@@ -85,6 +85,7 @@ A `@task_with_context` decorator in `core/tasks.py`: validates arguments with Py
 
 ### Web (`apps/web`)
 - `src/lib/api/fetcher.ts` (Orval mutator) parses the error envelope into an `ApiError { status, code, message, fieldErrors, requestId }`. A 401 redirects to `/sign-in`.
+- Forms check input with the generated schemas through `formResolver()` (`src/lib/api/form.ts`), which shows the API's own `FieldMessage` text from the generated client. A new kind of field needs a line there.
 - `useApiMutation()` shows `message` in an error toast unless the form handles `fieldErrors` (via `applyFieldErrors(form, error)`, which focuses the first invalid field).
 - Every route segment has `error.tsx` ("Something went wrong" card with **Try again** and the request id for support), plus `global-error.tsx` and `not-found.tsx`.
 - Upload errors show as a red banner in the dialog using the API's message.

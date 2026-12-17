@@ -17,6 +17,7 @@ from spendnice.core.errors import (
     USER_MESSAGES,
     AppError,
     ErrorCode,
+    FieldMessage,
     RateLimitError,
 )
 from spendnice.core.logging import get_logger
@@ -44,7 +45,8 @@ _MESSAGE_BY_PYDANTIC_TYPE = {
 class ErrorBody(BaseModel):
     code: ErrorCode
     message: str
-    field_errors: dict[str, str]
+    # Plain strings too: Pydantic's own checks have general messages.
+    field_errors: dict[str, FieldMessage | str]
     request_id: str | None
 
 

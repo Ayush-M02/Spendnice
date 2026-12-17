@@ -64,7 +64,7 @@ Primary keys are UUIDs (`uuid4`, generated in Python). Every user-owned table ha
 | humour_enabled | boolean | true |
 | warn_threshold_pct | smallint, check in (70, 80, 90) | 80 |
 | large_expense_alert | boolean | true |
-| large_expense_paise | bigint | 500000 (₹5,000) |
+| large_expense_paise | bigint | 500000 (₹5,000). Read-only in the API for now |
 | email_monthly / email_weekly / email_product | boolean | true / false / false |
 
 ### categories (system data, seeded from the registry)

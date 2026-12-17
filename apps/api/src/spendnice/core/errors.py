@@ -31,6 +31,8 @@ class FieldMessage(StrEnum):
     EMAIL_INVALID = "Enter an email like name@example.com."
     NAME_MISSING = "Enter your name."
     NAME_TOO_LONG = "Use 80 characters or fewer."
+    PHONE_INVALID = "Use a 10-digit Indian mobile number."
+    CITY_TOO_LONG = "Use 60 characters or fewer."
     CONTROL_CHARACTERS = "Remove any special control characters."
     PASSWORD_MISSING = "Enter your password."  # noqa: S105 - copy, not passwords
     PASSWORD_TOO_SHORT = "Use at least 12 characters."  # noqa: S105

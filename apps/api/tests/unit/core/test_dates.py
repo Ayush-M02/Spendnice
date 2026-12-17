@@ -9,6 +9,7 @@ from hypothesis import strategies as st
 from spendnice.core.dates import (
     days_in_month,
     format_day_month,
+    local_date,
     month_range,
     today_for,
     week_range,
@@ -25,6 +26,12 @@ def test_today_depends_on_where_the_user_lives() -> None:
     with time_machine.travel(datetime(2026, 12, 10, 20, 0, tzinfo=UTC), tick=False):
         assert today_for(Person("Asia/Kolkata")) == date(2026, 12, 11)
         assert today_for(Person("America/New_York")) == date(2026, 12, 10)
+
+
+def test_an_instant_falls_on_the_date_where_the_user_lives() -> None:
+    instant = datetime(2026, 12, 10, 20, 0, tzinfo=UTC)
+    assert local_date(instant, Person("Asia/Kolkata")) == date(2026, 12, 11)
+    assert local_date(instant, Person("America/New_York")) == date(2026, 12, 10)
 
 
 @pytest.mark.parametrize(

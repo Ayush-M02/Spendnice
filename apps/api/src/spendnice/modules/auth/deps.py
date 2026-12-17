@@ -6,6 +6,7 @@ import structlog
 from fastapi import Depends, Request
 
 from spendnice.core.db import DbSession
+from spendnice.core.rate_limit import Limit, Limiter
 from spendnice.modules.auth import service
 from spendnice.modules.auth.cookie import read_session_cookie
 from spendnice.modules.auth.schemas import SignedInUser
@@ -20,3 +21,17 @@ async def get_current_user(request: Request, session: DbSession) -> SignedInUser
 
 
 CurrentUser = Annotated[SignedInUser, Depends(get_current_user)]
+# For a router whose routes are all private, so that none can be left open by mistake:
+# `APIRouter(dependencies=[SignedIn])`. The session is still read once per request.
+SignedIn = Depends(get_current_user)
+
+WRITES_PER_USER = Limit("writes.user", max_hits=120, window_seconds=60)
+
+
+async def limit_writes(user: CurrentUser, limiter: Limiter) -> None:
+    """Count a write against the signed-in user."""
+    await limiter.hit(WRITES_PER_USER, str(user.id))
+
+
+# For every route that changes data and has no stricter limit: `dependencies=[WriteLimit]`.
+WriteLimit = Depends(limit_writes)

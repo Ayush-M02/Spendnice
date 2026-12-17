@@ -212,5 +212,94 @@ export const AuthMeResponse = zod.object({
   "full_name": zod.string(),
   "email": zod.string(),
   "is_email_verified": zod.boolean(),
+  "password_changed_on": zod.union([zod.iso.date(),zod.null()]),
   "theme": zod.enum(['light', 'dark', 'system'])
 }).describe('The signed-in user, for the app shell.')
+
+
+/**
+ * Return the user's details.
+ * @summary Get Profile
+ */
+export const ProfileGetResponse = zod.object({
+  "full_name": zod.string(),
+  "phone": zod.union([zod.string(),zod.null()]),
+  "city": zod.union([zod.string(),zod.null()]),
+  "household_type": zod.union([zod.enum(['college_student', 'young_professional', 'married_couple', 'family', 'freelancer']),zod.null()]),
+  "timezone": zod.string(),
+  "member_since": zod.iso.date()
+})
+
+
+/**
+ * Change the fields that are sent.
+ * @summary Update Profile
+ */
+export const profileUpdateBodyFullNameMin = 1;
+export const profileUpdateBodyFullNameMax = 80;
+
+export const profileUpdateBodyPhoneOneRegExp = new RegExp('^(\\+?91|0)?[ -]*[6-9]([ -]*[0-9]){9}$|^$');
+export const profileUpdateBodyCityOneMax = 60;
+
+
+
+export const ProfileUpdateBody = zod.object({
+  "full_name": zod.string().min(profileUpdateBodyFullNameMin).max(profileUpdateBodyFullNameMax).optional(),
+  "phone": zod.union([zod.string().regex(profileUpdateBodyPhoneOneRegExp),zod.null()]).optional(),
+  "city": zod.union([zod.string().max(profileUpdateBodyCityOneMax),zod.null()]).optional(),
+  "household_type": zod.union([zod.enum(['college_student', 'young_professional', 'married_couple', 'family', 'freelancer']),zod.null()]).optional()
+}).describe('Only the fields that are sent change. Null clears an optional one.')
+
+export const ProfileUpdateResponse = zod.object({
+  "full_name": zod.string(),
+  "phone": zod.union([zod.string(),zod.null()]),
+  "city": zod.union([zod.string(),zod.null()]),
+  "household_type": zod.union([zod.enum(['college_student', 'young_professional', 'married_couple', 'family', 'freelancer']),zod.null()]),
+  "timezone": zod.string(),
+  "member_since": zod.iso.date()
+})
+
+
+/**
+ * Return the user's preferences.
+ * @summary Get Preferences
+ */
+export const PreferencesGetResponse = zod.object({
+  "theme": zod.enum(['light', 'dark', 'system']),
+  "alerts_enabled": zod.boolean(),
+  "humour_enabled": zod.boolean(),
+  "warn_threshold_pct": zod.int(),
+  "large_expense_alert": zod.boolean(),
+  "large_expense_paise": zod.int(),
+  "email_monthly": zod.boolean(),
+  "email_weekly": zod.boolean(),
+  "email_product": zod.boolean()
+})
+
+
+/**
+ * Change the fields that are sent.
+ * @summary Update Preferences
+ */
+export const PreferencesUpdateBody = zod.object({
+  "theme": zod.enum(['light', 'dark', 'system']).optional(),
+  "alerts_enabled": zod.boolean().optional(),
+  "humour_enabled": zod.boolean().optional(),
+  "warn_threshold_pct": zod.union([zod.literal(70),zod.literal(80),zod.literal(90)]).optional(),
+  "large_expense_alert": zod.boolean().optional(),
+  "email_monthly": zod.boolean().optional(),
+  "email_weekly": zod.boolean().optional(),
+  "email_product": zod.boolean().optional()
+}).describe('Only the fields that are sent change.')
+
+export const PreferencesUpdateResponse = zod.object({
+  "theme": zod.enum(['light', 'dark', 'system']),
+  "alerts_enabled": zod.boolean(),
+  "humour_enabled": zod.boolean(),
+  "warn_threshold_pct": zod.int(),
+  "large_expense_alert": zod.boolean(),
+  "large_expense_paise": zod.int(),
+  "email_monthly": zod.boolean(),
+  "email_weekly": zod.boolean(),
+  "email_product": zod.boolean()
+})

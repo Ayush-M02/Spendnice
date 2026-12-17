@@ -1,6 +1,7 @@
 """Request and response shapes for creating an account and reading who is signed in."""
 
 import uuid
+from datetime import date
 
 from pydantic import BaseModel, ConfigDict
 
@@ -23,4 +24,6 @@ class Me(BaseModel):
     full_name: str
     email: str
     is_email_verified: bool
+    # Null for people who only use Google.
+    password_changed_on: date | None
     theme: Theme

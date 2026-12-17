@@ -5,7 +5,7 @@ import os
 import subprocess
 import sys
 from base64 import b64encode
-from collections.abc import Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -44,6 +44,7 @@ PRODUCTION_MAIL = {
 }
 
 type ReadLogs = Callable[[], list[dict[str, object]]]
+type SignInAs = Callable[[str], Awaitable[None]]
 
 
 def random_key() -> str:

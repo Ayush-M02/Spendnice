@@ -19,6 +19,7 @@ from tests.support import (
     DatabaseUrls,
     Outbox,
     ReadLogs,
+    SignInAs,
     make_settings,
     migrated_database,
     random_key,
@@ -26,10 +27,13 @@ from tests.support import (
 )
 
 from spendnice.app_factory import create_app
+from spendnice.core.audit import ClientInfo
 from spendnice.core.config import Settings
 from spendnice.core.db import Database, SessionFactory
 from spendnice.core.logging import configure_logging
 from spendnice.core.rate_limit import RateLimiter
+from spendnice.core.security import hash_password
+from spendnice.modules.account import create_account
 
 
 def pytest_asyncio_loop_factories(
@@ -126,6 +130,30 @@ async def client(
             headers={"Origin": APP_ORIGIN},
         ) as client:
             yield client
+
+
+@pytest.fixture
+async def sign_in_as(client: AsyncClient, session_factory: SessionFactory) -> SignInAs:
+    """Return a function that signs `client` in as the person named, creating them if new."""
+    password = "a short sentence"
+    # One hash for everyone: hashing is slow, and the accounts are told apart by email.
+    password_hash = await hash_password(password)
+
+    async def sign_in(full_name: str) -> None:
+        email = f"{full_name.split()[0].lower()}@example.com"
+        async with session_factory() as session, session.begin():
+            await create_account(
+                session,
+                full_name=full_name,
+                email=email,
+                password_hash=password_hash,
+                client=ClientInfo(ip_hash="test", user_agent="test"),
+            )
+        body = {"email": email, "password": password}
+        response = await client.post("/api/v1/auth/sign-in", json=body)
+        assert response.status_code == 204
+
+    return sign_in
 
 
 @pytest.fixture

@@ -5,8 +5,11 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from spendnice.core.errors import NotFoundError
+from spendnice.core.logging import get_logger
 from spendnice.modules.preferences import repository
-from spendnice.modules.preferences.models import Theme
+from spendnice.modules.preferences.schemas import PreferencesDetails, PreferencesUpdate
+
+log = get_logger(__name__)
 
 
 def create_default_preferences(session: AsyncSession, user_id: uuid.UUID) -> None:
@@ -14,9 +17,27 @@ def create_default_preferences(session: AsyncSession, user_id: uuid.UUID) -> Non
     repository.add_preferences(session, user_id)
 
 
-async def get_theme(session: AsyncSession, user_id: uuid.UUID) -> Theme:
-    """Return the user's chosen theme."""
-    theme = await repository.find_theme(session, user_id)
-    if theme is None:
+async def get_preferences(session: AsyncSession, user_id: uuid.UUID) -> PreferencesDetails:
+    """Return the user's preferences."""
+    async with session.begin():
+        return await _read(session, user_id)
+
+
+async def update_preferences(
+    session: AsyncSession, user_id: uuid.UUID, request: PreferencesUpdate
+) -> PreferencesDetails:
+    """Save the fields that were sent and return the result."""
+    changes = request.model_dump(exclude_unset=True)
+    async with session.begin():
+        if changes:
+            await repository.update_preferences(session, user_id, changes)
+        details = await _read(session, user_id)
+    log.info("preferences.updated", fields=sorted(changes))
+    return details
+
+
+async def _read(session: AsyncSession, user_id: uuid.UUID) -> PreferencesDetails:
+    preferences = await repository.find_preferences(session, user_id)
+    if preferences is None:
         raise NotFoundError("user has no preferences")
-    return theme
+    return PreferencesDetails.model_validate(preferences)

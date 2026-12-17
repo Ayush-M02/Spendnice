@@ -67,6 +67,13 @@ async def create_user(
     return SignUpOutcome(user_id, is_new)
 
 
+async def mark_email_verified(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """Trust an email without a link, in the caller's transaction."""
+    user = await repository.lock_user(session, user_id)
+    if user is not None:
+        user.email_verified_at = user.email_verified_at or utc_now()
+
+
 async def send_sign_up_email(queue: TaskQueue, outcome: SignUpOutcome) -> None:
     """Send a new user their verification link, or tell an existing one about the attempt."""
     kind = EmailKind.VERIFY_EMAIL if outcome.is_new else EmailKind.SIGN_UP_ATTEMPT
@@ -160,7 +167,10 @@ async def authenticate(session: AsyncSession, token: str | None) -> SignedInUser
         if needs_touch(row.last_seen_at, now=now):
             await repository.touch_session(session, user.id, row.id, now=now)
     return SignedInUser(
-        id=user.id, email=user.email, is_email_verified=user.email_verified_at is not None
+        id=user.id,
+        email=user.email,
+        is_email_verified=user.email_verified_at is not None,
+        password_changed_at=user.password_changed_at if user.password_hash else None,
     )
 
 

@@ -1,0 +1,28 @@
+"""Request and response shapes for the profile."""
+
+from datetime import date
+
+from pydantic import BaseModel, ConfigDict
+
+from spendnice.core.validators import City, FullName, Phone, unset
+from spendnice.modules.profile.models import HouseholdType
+
+
+class ProfileUpdate(BaseModel):
+    """Only the fields that are sent change. Null clears an optional one."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    full_name: FullName = unset()
+    phone: Phone | None = unset()
+    city: City | None = unset()
+    household_type: HouseholdType | None = unset()
+
+
+class ProfileDetails(BaseModel):
+    full_name: str
+    phone: str | None
+    city: str | None
+    household_type: HouseholdType | None
+    timezone: str
+    member_since: date

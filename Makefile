@@ -40,8 +40,9 @@ migration: ## Create a migration: make migration m="add budgets"
 	@test -n "$(m)" || { echo 'Usage: make migration m="describe change"'; exit 1; }
 	$(API) uv run alembic revision --autogenerate -m "$(m)"
 
-seed: ## Load system categories (nothing to seed until M1/M2)
-	@echo "Nothing to seed yet: categories arrive in M2, the demo user in M1."
+# In Docker, so that it always reaches the stack's own database.
+seed: ## Create the demo user (local only; categories arrive in M2)
+	docker compose run --rm --build api python -m spendnice.scripts.seed_demo
 
 api-client: ## Export OpenAPI and regenerate the web client
 	$(API) uv run python -m spendnice.scripts.export_openapi ../../openapi.json

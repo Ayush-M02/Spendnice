@@ -22,7 +22,12 @@ def utc_now() -> datetime:
 
 def today_for(user: HasTimezone) -> date:
     """Return today's calendar date where the user lives."""
-    return utc_now().astimezone(ZoneInfo(user.timezone)).date()
+    return local_date(utc_now(), user)
+
+
+def local_date(instant: datetime, user: HasTimezone) -> date:
+    """Return the calendar date of an instant where the user lives."""
+    return instant.astimezone(ZoneInfo(user.timezone)).date()
 
 
 def days_in_month(day: date) -> int:

@@ -1,7 +1,15 @@
 import pytest
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from spendnice.core.validators import Email, ExistingPassword, FullName, NewPassword
+from spendnice.core.validators import (
+    City,
+    Email,
+    ExistingPassword,
+    FullName,
+    NewPassword,
+    Phone,
+    unset,
+)
 
 
 class Form(BaseModel):
@@ -61,3 +69,47 @@ def test_spaces_in_passwords_are_kept_and_values_stay_hidden() -> None:
     assert form.new is not None
     assert form.new.get_secret_value() == "  spaces matter  "
     assert "spaces" not in repr(form)
+
+
+class Contact(BaseModel):
+    phone: Phone | None = unset()
+    city: City | None = unset()
+    name: FullName = unset()
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "9876543210",
+        "98765 43210",
+        "+91 98765 43210",
+        "+919876543210",
+        "098765-43210",
+        " 9876543210 ",
+    ],
+)
+def test_phones_are_stored_as_ten_digits(typed: str) -> None:
+    assert Contact(phone=typed).phone == "9876543210"
+
+
+def test_a_number_that_starts_with_91_is_not_mistaken_for_a_country_code() -> None:
+    assert Contact(phone="9198765432").phone == "9198765432"
+    assert Contact(phone="919198765432").phone == "9198765432"
+
+
+@pytest.mark.parametrize(
+    "typed", ["1234567890", "987654321", "98765432101", "98765abcde", "९८७६५४३२१०"]
+)
+def test_rejects_anything_but_an_indian_mobile(typed: str) -> None:
+    with pytest.raises(ValidationError, match="Use a 10-digit Indian mobile number"):
+        Contact(phone=typed)
+
+
+def test_a_patch_body_knows_what_was_left_out() -> None:
+    assert Contact().model_dump(exclude_unset=True) == {}
+    assert Contact(city="").model_dump(exclude_unset=True) == {"city": None}
+    with pytest.raises(ValidationError):
+        Contact.model_validate({"name": None})
+    schema = Contact.model_json_schema()
+    assert "required" not in schema
+    assert "default" not in schema["properties"]["name"]

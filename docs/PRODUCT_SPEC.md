@@ -169,14 +169,14 @@ When saving a transaction or import pushes a budget into `near` or `over` (it wa
 
 ## 7. Settings (`/settings`)
 - **Appearance:** Light, Dark, System default.
-- **Account:** Change password (current, new, confirm; min 12 chars). Email preferences: Monthly money report (on), Weekly spending digest (off), Product updates (off).
+- **Account:** Change password (current, new, confirm; min 12 chars), with the date it last changed. Email preferences: Monthly money report (on), Weekly spending digest (off), Product updates (off).
 - **Notifications:** Budget alerts on/off; Alert tone Humorous | Serious; Warn me at 70 / 80 / 90% used; Large expense alert for any single expense above ₹5,000.
 - **Region:** Currency ₹ INR; Date and number format DD MMM YYYY, 1,50,000 (read-only in v1).
 - **Support:** Contact us, Help and support (FAQ), Report an issue. Hidden until there is a real support address.
 - **Account actions:** Log out (confirm). Also **Export my data** and **Delete my account** (needed for DPDP compliance; delete requires password and typed confirmation).
 
 ## 8. Profile (`/profile`)
-Photo (upload/remove, image ≤ 2 MB), full name, email (verified chip; changing email requires re-verification), phone (+91, optional), city, "Which best describes you?" (College student, Young working professional, Married couple, Family, Freelancer or self-employed), account created date, stats (transactions recorded, months tracked). Edit and save; Reset discards changes.
+Photo (upload/remove, image ≤ 2 MB), full name, email (verified chip; changing email requires re-verification), phone (+91, optional), city, "Which best describes you?" (College student, Young working professional, Married couple, Family, Freelancer or self-employed), account created date, stats (transactions recorded, months tracked; from M2, when there are transactions to count). Edit and save; Reset discards changes.
 
 ## 9. Auth pages
 Screens, as in the final design: sign in, sign up, check your email, email verified, verification link expired, forgot password, reset email sent, set a new password, reset link expired, password updated. Two columns on desktop; below 900px only the card, with the logo on top.

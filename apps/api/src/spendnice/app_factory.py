@@ -3,11 +3,13 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI
 from starlette.middleware import Middleware
 
 from spendnice.api import API_PREFIX, API_TITLE, API_VERSION, api_router
 from spendnice.core import limits
+from spendnice.core.breached_passwords import BreachedPasswords
 from spendnice.core.config import Settings
 from spendnice.core.csrf import CsrfMiddleware
 from spendnice.core.db import Database
@@ -41,10 +43,16 @@ def create_app(settings: Settings) -> FastAPI:
         database = Database(str(settings.database_url))
         task_app = build_task_app(settings)
         try:
-            async with Storage.connect(settings) as storage, task_app.open_async():
+            async with (
+                Storage.connect(settings) as storage,
+                task_app.open_async(),
+                httpx.AsyncClient() as http_client,
+            ):
                 app.state.database = database
                 app.state.session_factory = database.session_factory
                 app.state.rate_limiter = RateLimiter(database.session_factory, settings.hash_key)
+                app.state.hash_key = settings.hash_key
+                app.state.breached_passwords = BreachedPasswords(http_client)
                 app.state.storage = storage
                 app.state.task_queue = TaskQueue(task_app)
                 yield

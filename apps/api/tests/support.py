@@ -26,6 +26,7 @@ MINIO_IMAGE = (
     "8f5871e8b468f4495c6c25abd7823e8b41dd8e74eb3c6befc0447a22bcb24ad5"
 )
 APP_ORIGIN = "http://localhost:8080"
+BREACHED_PASSWORD = "known to attackers"
 
 type ReadLogs = Callable[[], list[dict[str, object]]]
 

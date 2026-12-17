@@ -13,7 +13,9 @@ def test_contract_is_complete_and_stable() -> None:
         assert path.startswith("/api/v1/")
         for operation in operations.values():
             assert "operationId" in operation
-            assert {"200", "4XX", "5XX"} <= operation["responses"].keys()
+            statuses = operation["responses"].keys()
+            assert {"4XX", "5XX"} <= statuses
+            assert any(status in statuses for status in ("200", "202", "204"))
 
 
 def test_writes_to_a_file_or_stdout(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

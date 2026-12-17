@@ -58,9 +58,10 @@ spendnice/
 │   │   │   ├── file_types.py        # magic-byte sniffing and allowlists
 │   │   │   ├── csv_safe.py          # CSV writer with formula-injection escaping
 │   │   │   ├── mailer.py
-│   │   │   ├── audit.py             # record_audit_event()
+│   │   │   ├── audit.py             # audit_events table, record_audit_event(), Client dependency
+│   │   │   ├── breached_passwords.py  # Have I Been Pwned lookup
 │   │   │   ├── live_sync.py         # notify_user_changed(): Postgres NOTIFY inside the write's transaction (M2b)
-│   │   │   ├── validators.py        # shared Pydantic validators (no control chars, INR amounts, date range)
+│   │   │   ├── validators.py        # shared input types: Email, FullName, passwords; later INR amounts, date range
 │   │   │   └── tasks.py             # task_with_context: args validation, log context, retries
 │   │   ├── db/
 │   │   │   ├── base.py              # DeclarativeBase, naming convention, common columns
@@ -98,13 +99,12 @@ spendnice/
 │   │   │   ├── attachments/
 │   │   │   ├── exports/
 │   │   │   ├── live/                # WS /live: open sockets and the Postgres listener (M2b, no tables)
-│   │   │   ├── audit/
 │   │   │   ├── account/             # sign-up, /auth/me, delete my account, export my data
 │   │   │   └── system/              # /health, /health/ready, /config (public, no tables)
 │   │   ├── worker/
 │   │   │   ├── app.py               # entry point: the worker's Procrastinate App
 │   │   │   ├── factory.py           # build_task_app(): imports module tasks; also used by the API to queue jobs
-│   │   │   └── periodic.py          # purge jobs: rate limits, import_rows (7 d), soft-deleted transactions (30 d)
+│   │   │   └── periodic.py          # purge jobs: rate limits, sessions, audit events (1 year), import_rows (7 d), soft-deleted transactions (30 d)
 │   │   └── scripts/
 │   │       ├── create_env_files.py  # make setup: missing .env files with fresh keys
 │   │       ├── export_openapi.py

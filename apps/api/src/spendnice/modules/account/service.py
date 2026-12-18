@@ -63,6 +63,8 @@ async def describe_me(session: AsyncSession, user: SignedInUser) -> Me:
         full_name=profile.full_name,
         email=user.email,
         is_email_verified=user.is_email_verified,
+        pending_email=user.pending_email,
         password_changed_on=local_date(changed_at, profile) if changed_at else None,
         theme=preferences.theme,
+        photo_url=profile.photo_url,
     )

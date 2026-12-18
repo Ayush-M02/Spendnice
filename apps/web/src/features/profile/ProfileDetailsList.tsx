@@ -27,6 +27,11 @@ export function ProfileDetailsList({ user, profile }: ProfileDetailsListProps) {
             Not verified
           </Chip>
         )}
+        {user.pending_email && (
+          <span className="mt-1 block text-small font-normal text-ink-2">
+            Waiting for you to confirm {user.pending_email}. Check that inbox for the link.
+          </span>
+        )}
       </Detail>
       <Detail label="Phone number">
         {profile.phone ? `+91 ${formatPhone(profile.phone)}` : <NotAdded />}

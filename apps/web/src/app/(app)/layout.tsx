@@ -23,9 +23,13 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <ThemeSync savedTheme={user.theme} />
-      <Sidebar fullName={user.full_name} initiallyCollapsed={isSidebarCollapsed(sidebar)} />
+      <Sidebar
+        fullName={user.full_name}
+        photoUrl={user.photo_url}
+        initiallyCollapsed={isSidebarCollapsed(sidebar)}
+      />
       <div className="flex min-w-0 grow flex-col">
-        <TopBar fullName={user.full_name} theme={user.theme}>
+        <TopBar fullName={user.full_name} photoUrl={user.photo_url} theme={user.theme}>
           <AddTransactionMenu />
           <AlertBell />
         </TopBar>

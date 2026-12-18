@@ -17,6 +17,8 @@ const user: Me = {
   is_email_verified: true,
   password_changed_on: '2026-12-11',
   theme: 'system',
+  pending_email: null,
+  photo_url: null,
 };
 const preferences: PreferencesDetails = {
   theme: 'system',

@@ -21,7 +21,7 @@ beforeEach(() => {
 });
 
 it('marks the open page, and remembers a collapsed sidebar', async () => {
-  render(<Sidebar fullName="Ananya Iyer" initiallyCollapsed={false} />);
+  render(<Sidebar fullName="Ananya Iyer" photoUrl={null} initiallyCollapsed={false} />);
   expect(screen.getByRole('link', { name: 'Wallet View' })).toHaveAttribute('aria-current', 'page');
   expect(screen.getByRole('link', { name: 'Budget' })).not.toHaveAttribute('aria-current');
 

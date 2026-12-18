@@ -3,7 +3,7 @@
 import codecs
 import zipfile
 from enum import StrEnum
-from typing import BinaryIO, Final
+from typing import IO, Final
 
 import filetype
 
@@ -36,7 +36,7 @@ _IMAGE_MIME_TYPES: Final = {
 }
 
 
-def require_file_type(file: BinaryIO, allowed: frozenset[FileType]) -> FileType:
+def require_file_type(file: IO[bytes], allowed: frozenset[FileType]) -> FileType:
     """Return the file's real type, or raise if it is unknown or not allowed here."""
     found = sniff_file_type(file)
     if found is None or found not in allowed:
@@ -48,7 +48,7 @@ def require_file_type(file: BinaryIO, allowed: frozenset[FileType]) -> FileType:
     return found
 
 
-def sniff_file_type(file: BinaryIO) -> FileType | None:
+def sniff_file_type(file: IO[bytes]) -> FileType | None:
     """Identify a seekable file by content, leaving it rewound to the start."""
     file.seek(0)
     header = file.read(_HEADER_BYTES)
@@ -59,7 +59,7 @@ def sniff_file_type(file: BinaryIO) -> FileType | None:
         file.seek(0)
 
 
-def _sniff(header: bytes, file: BinaryIO) -> FileType | None:
+def _sniff(header: bytes, file: IO[bytes]) -> FileType | None:
     if header.startswith(b"%PDF-"):
         return FileType.PDF
     if header.startswith(_OLE2_MAGIC):
@@ -72,7 +72,7 @@ def _sniff(header: bytes, file: BinaryIO) -> FileType | None:
     return FileType.CSV if _is_delimited_text(file) else None
 
 
-def _is_xlsx(file: BinaryIO) -> bool:
+def _is_xlsx(file: IO[bytes]) -> bool:
     try:
         with zipfile.ZipFile(file) as archive:
             names = set(archive.namelist())
@@ -83,7 +83,7 @@ def _is_xlsx(file: BinaryIO) -> bool:
     return has_workbook and "xl/vbaProject.bin" not in names
 
 
-def _is_delimited_text(file: BinaryIO) -> bool:
+def _is_delimited_text(file: IO[bytes]) -> bool:
     data = file.read()
     is_utf16 = data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE))
     try:

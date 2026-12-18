@@ -1,16 +1,27 @@
 """Use cases for profiles."""
 
+import asyncio
+import io
 import uuid
+from collections.abc import AsyncIterator
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from spendnice.core.dates import local_date
-from spendnice.core.errors import NotFoundError
+from spendnice.core.errors import ExternalServiceError, NotFoundError
+from spendnice.core.limits import MAX_PROFILE_PHOTO_BYTES
 from spendnice.core.logging import get_logger
+from spendnice.core.storage import Storage
+from spendnice.core.uploads import received_file
+from spendnice.core.urls import API_PREFIX
 from spendnice.modules.profile import repository
+from spendnice.modules.profile.models import Profile
+from spendnice.modules.profile.photo import PHOTO_CONTENT_TYPE, prepare_photo
 from spendnice.modules.profile.schemas import ProfileDetails, ProfileUpdate
 
 log = get_logger(__name__)
+
+PHOTO_PATH = f"{API_PREFIX}/profile/photo"
 
 
 def create_profile(session: AsyncSession, user_id: uuid.UUID, *, full_name: str) -> None:
@@ -37,6 +48,53 @@ async def update_profile(
     return details
 
 
+async def replace_photo(
+    session: AsyncSession, storage: Storage, user_id: uuid.UUID, body: AsyncIterator[bytes]
+) -> ProfileDetails:
+    """Save a new photo from an upload, and delete the one it replaces."""
+    async with received_file(body, max_bytes=MAX_PROFILE_PHOTO_BYTES) as file:
+        photo = await asyncio.to_thread(prepare_photo, file)
+    # A new key every time, so a cached old photo can never stand in for this one.
+    key = f"profile-photos/{user_id}/{uuid.uuid4()}"
+    await storage.put_private(key, io.BytesIO(photo), content_type=PHOTO_CONTENT_TYPE)
+    async with session.begin():
+        old_key = await repository.swap_photo(session, user_id, key)
+        details = await _read(session, user_id)
+    log.info("profile.photo_changed")
+    await _delete_photo(storage, old_key)
+    return details
+
+
+async def remove_photo(session: AsyncSession, storage: Storage, user_id: uuid.UUID) -> None:
+    """Delete the photo, if there is one. Safe to repeat."""
+    async with session.begin():
+        old_key = await repository.swap_photo(session, user_id, None)
+    if old_key is not None:
+        log.info("profile.photo_removed")
+    await _delete_photo(storage, old_key)
+
+
+async def open_photo(
+    session: AsyncSession, storage: Storage, user_id: uuid.UUID
+) -> AsyncIterator[bytes]:
+    """Return the photo's bytes as they stream from storage."""
+    async with session.begin():
+        key = await repository.find_photo_key(session, user_id)
+    if key is None:
+        raise NotFoundError("no profile photo")
+    return storage.open_stream(key)
+
+
+async def _delete_photo(storage: Storage, key: str | None) -> None:
+    if key is None:
+        return
+    # After the commit, so it cannot undo the change. A failure only leaves an unused file.
+    try:
+        await storage.delete(key)
+    except ExternalServiceError:
+        log.error("profile.old_photo_not_deleted")
+
+
 async def _read(session: AsyncSession, user_id: uuid.UUID) -> ProfileDetails:
     profile = await repository.find_profile(session, user_id)
     if profile is None:
@@ -47,5 +105,12 @@ async def _read(session: AsyncSession, user_id: uuid.UUID) -> ProfileDetails:
         city=profile.city,
         household_type=profile.household_type,
         timezone=profile.timezone,
+        photo_url=_photo_url(profile),
         member_since=local_date(profile.created_at, profile),
     )
+
+
+def _photo_url(profile: Profile) -> str | None:
+    if profile.photo_key is None:
+        return None
+    return f"{PHOTO_PATH}?v={profile.photo_key.rsplit('/', 1)[-1]}"

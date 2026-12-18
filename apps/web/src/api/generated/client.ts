@@ -26,10 +26,21 @@ import type {
 import { apiFetch } from '../../lib/api/fetcher';
 import type { ErrorType } from '../../lib/api/fetcher';
 /**
+ * @maxLength 254
+ * @pattern ^[^\s@]+@[^\s@]+\.[^\s@]+$
+ */
+export type Email = string;
+
+/**
  * @minLength 1
  * @maxLength 128
  */
 export type ExistingPassword = string;
+
+export interface ChangeEmailRequest {
+  new_email: Email;
+  current_password: ExistingPassword;
+}
 
 /**
  * @minLength 12
@@ -55,12 +66,6 @@ export type CheckEmail = globalThis.Partial<typeof CheckEmailValue>;
  */
 export type City = string;
 
-/**
- * @maxLength 254
- * @pattern ^[^\s@]+@[^\s@]+\.[^\s@]+$
- */
-export type Email = string;
-
 export interface EmailRequest {
   email: Email;
 }
@@ -73,6 +78,7 @@ export type FieldMessage = typeof FieldMessage[keyof typeof FieldMessage];
 
 export const FieldMessage = {
   EMAIL_INVALID: 'Enter an email like name@example.com.',
+  EMAIL_UNCHANGED: 'That\'s already your email.',
   NAME_MISSING: 'Enter your name.',
   NAME_TOO_LONG: 'Use 80 characters or fewer.',
   PHONE_INVALID: 'Use a 10-digit Indian mobile number.',
@@ -99,6 +105,7 @@ export const ErrorCode = {
   FORBIDDEN: 'FORBIDDEN',
   NOT_FOUND: 'NOT_FOUND',
   CONFLICT: 'CONFLICT',
+  EMAIL_TAKEN: 'EMAIL_TAKEN',
   RATE_LIMITED: 'RATE_LIMITED',
   PAYLOAD_TOO_LARGE: 'PAYLOAD_TOO_LARGE',
   UNSUPPORTED_FILE: 'UNSUPPORTED_FILE',
@@ -189,8 +196,10 @@ export interface Me {
   full_name: string;
   email: string;
   is_email_verified: boolean;
+  pending_email: string | null;
   password_changed_on: string | null;
   theme: Theme;
+  photo_url: string | null;
 }
 
 /**
@@ -239,6 +248,7 @@ export interface ProfileDetails {
   city: string | null;
   household_type: HouseholdType | null;
   timezone: string;
+  photo_url: string | null;
   member_since: string;
 }
 
@@ -1272,6 +1282,158 @@ export const useAuthChangePassword = <TError = ErrorType<ErrorEnvelope>,
       return useMutation(getAuthChangePasswordMutationOptions(options), queryClient);
     }
 
+export const getAuthChangeEmailUrl = () => {
+
+
+
+
+  return `/api/v1/auth/change-email`
+}
+
+/**
+ * Send a link to a new address. The email changes when it is used.
+ * @summary Change Email
+ */
+export const authChangeEmail = async (changeEmailRequest: ChangeEmailRequest, options?: Parameters<typeof apiFetch>[1]): Promise<CheckEmail> => {
+
+  return apiFetch<CheckEmail>(getAuthChangeEmailUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(changeEmailRequest)
+  }
+);}
+
+
+
+
+
+export const getAuthChangeEmailMutationKey = () => ['authChangeEmail'] as const;
+
+export const getAuthChangeEmailMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authChangeEmail>>, TError,AuthChangeEmailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof authChangeEmail>>, TError,AuthChangeEmailMutationVariables, TContext> => {
+
+const mutationKey = getAuthChangeEmailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authChangeEmail>>, AuthChangeEmailMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authChangeEmail(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthChangeEmailMutationResult = NonNullable<Awaited<ReturnType<typeof authChangeEmail>>>
+    export type AuthChangeEmailMutationBody = ChangeEmailRequest
+    export type AuthChangeEmailMutationError = ErrorType<ErrorEnvelope>
+    export type AuthChangeEmailMutationVariables = {data: ChangeEmailRequest}
+
+    /**
+ * Send a link to a new address. The email changes when it is used.
+ * @summary Change Email
+ */
+export const useAuthChangeEmail = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authChangeEmail>>, TError,AuthChangeEmailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authChangeEmail>>,
+        TError,
+        AuthChangeEmailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthChangeEmailMutationOptions(options), queryClient);
+    }
+
+export const getAuthConfirmEmailUrl = () => {
+
+
+
+
+  return `/api/v1/auth/confirm-email`
+}
+
+/**
+ * Use a link to move the account to a new address. Works without a session.
+ * @summary Confirm Email
+ */
+export const authConfirmEmail = async (linkRequest: LinkRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getAuthConfirmEmailUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(linkRequest)
+  }
+);}
+
+
+
+
+
+export const getAuthConfirmEmailMutationKey = () => ['authConfirmEmail'] as const;
+
+export const getAuthConfirmEmailMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authConfirmEmail>>, TError,AuthConfirmEmailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof authConfirmEmail>>, TError,AuthConfirmEmailMutationVariables, TContext> => {
+
+const mutationKey = getAuthConfirmEmailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authConfirmEmail>>, AuthConfirmEmailMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authConfirmEmail(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthConfirmEmailMutationResult = NonNullable<Awaited<ReturnType<typeof authConfirmEmail>>>
+    export type AuthConfirmEmailMutationBody = LinkRequest
+    export type AuthConfirmEmailMutationError = ErrorType<ErrorEnvelope>
+    export type AuthConfirmEmailMutationVariables = {data: LinkRequest}
+
+    /**
+ * Use a link to move the account to a new address. Works without a session.
+ * @summary Confirm Email
+ */
+export const useAuthConfirmEmail = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authConfirmEmail>>, TError,AuthConfirmEmailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authConfirmEmail>>,
+        TError,
+        AuthConfirmEmailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthConfirmEmailMutationOptions(options), queryClient);
+    }
+
 export const getAuthSignUpUrl = () => {
 
 
@@ -1652,6 +1814,273 @@ export const useProfileUpdate = <TError = ErrorType<ErrorEnvelope>,
         TContext
       > => {
       return useMutation(getProfileUpdateMutationOptions(options), queryClient);
+    }
+
+export const getProfilePhotoGetUrl = () => {
+
+
+
+
+  return `/api/v1/profile/photo`
+}
+
+/**
+ * Return the photo. Same origin, so pages can show it without a signed URL.
+ * @summary Get Photo
+ */
+export const profilePhotoGet = async ( options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getProfilePhotoGetUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getProfilePhotoGetQueryKey = () => {
+    const queryKey = [
+    `/api/v1/profile/photo`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof profilePhotoGet>>, ErrorType<ErrorEnvelope>>;
+    }
+
+
+export const getProfilePhotoGetQueryOptions = <TData = Awaited<ReturnType<typeof profilePhotoGet>>, TError = ErrorType<ErrorEnvelope>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof profilePhotoGet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getProfilePhotoGetQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof profilePhotoGet>>> = ({ signal }) => profilePhotoGet({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof profilePhotoGet>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof profilePhotoGet>>, TError> }
+}
+
+export type ProfilePhotoGetQueryResult = NonNullable<Awaited<ReturnType<typeof profilePhotoGet>>>
+export type ProfilePhotoGetQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * Return the photo. Same origin, so pages can show it without a signed URL.
+ * @summary Get Photo
+ */
+export function useProfilePhotoGet<TData = Awaited<ReturnType<typeof profilePhotoGet>>, TError = ErrorType<ErrorEnvelope>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof profilePhotoGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof profilePhotoGet>>,
+          TError,
+          Awaited<ReturnType<typeof profilePhotoGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof profilePhotoGet>>, TError> }
+/**
+ * Return the photo. Same origin, so pages can show it without a signed URL.
+ * @summary Get Photo
+ */
+export function useProfilePhotoGet<TData = Awaited<ReturnType<typeof profilePhotoGet>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof profilePhotoGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof profilePhotoGet>>,
+          TError,
+          Awaited<ReturnType<typeof profilePhotoGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof profilePhotoGet>>, TError> }
+/**
+ * Return the photo. Same origin, so pages can show it without a signed URL.
+ * @summary Get Photo
+ */
+export function useProfilePhotoGet<TData = Awaited<ReturnType<typeof profilePhotoGet>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof profilePhotoGet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof profilePhotoGet>>, TError> }
+/**
+ * Return the photo. Same origin, so pages can show it without a signed URL.
+ * @summary Get Photo
+ */
+export function useProfilePhotoGet<TData = Awaited<ReturnType<typeof profilePhotoGet>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof profilePhotoGet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof profilePhotoGet>>, TError> } {
+
+  const queryOptions = getProfilePhotoGetQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof profilePhotoGet>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getProfilePhotoUploadUrl = () => {
+
+
+
+
+  return `/api/v1/profile/photo`
+}
+
+/**
+ * Replace the photo with a JPEG, PNG or WebP of up to 2 MB, sent as the whole body.
+ * @summary Upload Photo
+ */
+export const profilePhotoUpload = async (profilePhotoUploadBody: Blob, options?: Parameters<typeof apiFetch>[1]): Promise<ProfileDetails> => {
+
+  return apiFetch<ProfileDetails>(getProfilePhotoUploadUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'image/jpeg' }, options?.headers),
+    body: profilePhotoUploadBody
+  }
+);}
+
+
+
+
+
+export const getProfilePhotoUploadMutationKey = () => ['profilePhotoUpload'] as const;
+
+export const getProfilePhotoUploadMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof profilePhotoUpload>>, TError,ProfilePhotoUploadMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof profilePhotoUpload>>, TError,ProfilePhotoUploadMutationVariables, TContext> => {
+
+const mutationKey = getProfilePhotoUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof profilePhotoUpload>>, ProfilePhotoUploadMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  profilePhotoUpload(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProfilePhotoUploadMutationResult = NonNullable<Awaited<ReturnType<typeof profilePhotoUpload>>>
+    export type ProfilePhotoUploadMutationBody = Blob
+    export type ProfilePhotoUploadMutationError = ErrorType<ErrorEnvelope>
+    export type ProfilePhotoUploadMutationVariables = {data: Blob}
+
+    /**
+ * Replace the photo with a JPEG, PNG or WebP of up to 2 MB, sent as the whole body.
+ * @summary Upload Photo
+ */
+export const useProfilePhotoUpload = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof profilePhotoUpload>>, TError,ProfilePhotoUploadMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof profilePhotoUpload>>,
+        TError,
+        ProfilePhotoUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getProfilePhotoUploadMutationOptions(options), queryClient);
+    }
+
+export const getProfilePhotoRemoveUrl = () => {
+
+
+
+
+  return `/api/v1/profile/photo`
+}
+
+/**
+ * Delete the photo. Safe to repeat.
+ * @summary Remove Photo
+ */
+export const profilePhotoRemove = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getProfilePhotoRemoveUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getProfilePhotoRemoveMutationKey = () => ['profilePhotoRemove'] as const;
+
+export const getProfilePhotoRemoveMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof profilePhotoRemove>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof profilePhotoRemove>>, TError,void, TContext> => {
+
+const mutationKey = getProfilePhotoRemoveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof profilePhotoRemove>>, void> = () => {
+
+
+          return  profilePhotoRemove(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProfilePhotoRemoveMutationResult = NonNullable<Awaited<ReturnType<typeof profilePhotoRemove>>>
+
+    export type ProfilePhotoRemoveMutationError = ErrorType<ErrorEnvelope>
+
+
+    /**
+ * Delete the photo. Safe to repeat.
+ * @summary Remove Photo
+ */
+export const useProfilePhotoRemove = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof profilePhotoRemove>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof profilePhotoRemove>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getProfilePhotoRemoveMutationOptions(options), queryClient);
     }
 
 export const getPreferencesGetUrl = () => {

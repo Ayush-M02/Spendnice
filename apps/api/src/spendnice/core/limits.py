@@ -31,6 +31,9 @@ MAX_PASSWORD_CHARS: Final = 128
 SIGNED_URL_TTL_SECONDS: Final = 60
 SLOW_QUERY_MS: Final = 500
 MAX_PROFILE_PHOTO_BODY_BYTES: Final = MAX_PROFILE_PHOTO_BYTES + MIB
+# Larger images are refused before they are decoded (SECURITY.md §5.13).
+MAX_PROFILE_PHOTO_PIXELS: Final = 50_000_000
+PROFILE_PHOTO_SIDE_PX: Final = 512
 
 # Sessions and lockout (SECURITY.md §2)
 SESSION_IDLE: Final = timedelta(days=7)
@@ -42,3 +45,4 @@ SIGN_IN_LOCK: Final = timedelta(minutes=15)
 # Emailed links (SECURITY.md §2)
 VERIFY_LINK_LIFETIME: Final = timedelta(hours=24)
 RESET_LINK_LIFETIME: Final = timedelta(hours=1)
+CHANGE_EMAIL_LINK_LIFETIME: Final = timedelta(hours=24)

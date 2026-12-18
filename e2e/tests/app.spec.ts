@@ -11,6 +11,9 @@ import {
   watchForProblems,
 } from './support';
 
+const ONE_PIXEL_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
 const PAGES = [
   ['/wallet', 'Welcome back, Ananya'],
   ['/budget', 'Budget'],
@@ -115,9 +118,10 @@ test.describe('signed in', () => {
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(defaults),
         });
-        return response.status;
+        const photo = await fetch('/api/v1/profile/photo', { method: 'DELETE' });
+        return [response.status, photo.status];
       });
-      expect(status).toBe(200);
+      expect(status).toEqual([200, 204]);
     });
 
     test('the sidebar stays collapsed after a reload', async ({ page }) => {
@@ -160,6 +164,26 @@ test.describe('signed in', () => {
       await page.reload();
       await expect(digest).toBeChecked();
       await expect(page.getByLabel('Warn me at')).toHaveValue('90');
+    });
+
+    test('a photo can be added and removed', async ({ page }) => {
+      const problems = watchForProblems(page);
+      const navPhoto = mainNav(page).locator('img');
+      await page.goto('/profile');
+      await button(page, 'Edit profile').click();
+      await page.locator('input[type=file]').setInputFiles({
+        name: 'me.png',
+        mimeType: 'image/png',
+        buffer: Buffer.from(ONE_PIXEL_PNG, 'base64'),
+      });
+      await expect(toast(page, 'Photo updated')).toBeVisible();
+      await expect(navPhoto).toBeVisible();
+      expect(await navPhoto.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1);
+
+      await button(page, 'Remove').click();
+      await expect(toast(page, 'Photo removed')).toBeVisible();
+      await expect(navPhoto).toHaveCount(0);
+      expect(problems).toEqual([]);
     });
 
     test('a changed profile shows everywhere at once', async ({ page }) => {

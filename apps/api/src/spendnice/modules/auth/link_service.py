@@ -53,7 +53,7 @@ async def renew_verification(
 async def verify_email(session: AsyncSession, token: str, *, client: ClientInfo) -> None:
     """Mark the email as verified."""
     async with session.begin():
-        user = await _use_link(session, token, TokenPurpose.VERIFY_EMAIL)
+        user = await use_link(session, token, TokenPurpose.VERIFY_EMAIL)
         now = utc_now()
         user.email_verified_at = user.email_verified_at or now
         await repository.void_tokens(session, user.id, [TokenPurpose.VERIFY_EMAIL], now=now)
@@ -101,7 +101,7 @@ async def reset_password(
     password_hash = await hash_password(request.password.get_secret_value())
 
     async with session.begin():
-        user = await _use_link(session, token, TokenPurpose.RESET_PASSWORD)
+        user = await use_link(session, token, TokenPurpose.RESET_PASSWORD)
         now = utc_now()
         user.password_hash = password_hash
         user.password_changed_at = now
@@ -115,7 +115,7 @@ async def reset_password(
     await queue.defer(send_email, SendEmailArgs(kind=EmailKind.PASSWORD_CHANGED, user_id=user.id))
 
 
-async def _use_link(session: AsyncSession, token: str, purpose: TokenPurpose) -> User:
+async def use_link(session: AsyncSession, token: str, purpose: TokenPurpose) -> User:
     """Use up a link and return its user, locked, or raise `LinkExpiredError`.
 
     Every change to a user's links first locks the user, so two requests cannot deadlock.

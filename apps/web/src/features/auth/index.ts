@@ -6,4 +6,5 @@ export { SidePanel } from './SidePanel';
 export { SignIn } from './SignIn';
 export { SignUp } from './SignUp';
 export { VerifyEmail } from './VerifyEmail';
+export { ConfirmEmail } from './ConfirmEmail';
 export { VerifyEmailBanner } from './VerifyEmailBanner';

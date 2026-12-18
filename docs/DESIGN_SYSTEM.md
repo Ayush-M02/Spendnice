@@ -110,7 +110,7 @@ Build each once; features compose them.
 | `Tabs` | Radix Tabs; selected tab has a 3px `brand` underline |
 | `Dialog` | Radix Dialog; wide variant for Add transaction; focus trapped; Escape closes (asks to confirm if an upload is running). `position="bottom"` is the phone's More sheet. `ConfirmDialog` asks before something hard to undo and starts on Cancel |
 | `Menu` | Radix Dropdown (Add transaction menu) |
-| `Avatar` | The person's initials, `sm` or `lg`; decorative, so their name always stands beside it or labels it |
+| `Avatar` | The person's photo, or their initials without one, `sm` or `lg`; decorative, so their name always stands beside it or labels it |
 | `Field` | Label, help and error around one control. `TextField` and `SelectField` use it |
 | `Logo` | App icon and smiling wordmark (§8) |
 | `PasswordField` | `TextField` with a show or hide button |

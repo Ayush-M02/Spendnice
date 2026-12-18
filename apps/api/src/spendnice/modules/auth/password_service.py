@@ -1,7 +1,9 @@
 """Changing a password while signed in."""
 
+import uuid
 from datetime import timedelta
 
+from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from spendnice.core.audit import ClientInfo, record_audit_event
@@ -21,6 +23,21 @@ from spendnice.modules.auth.tasks import SendEmailArgs, send_email
 CHANGE_PER_USER = Limit("change_password.user", max_hits=5, window_seconds=15 * 60)
 
 
+async def require_current_password(
+    session: AsyncSession, user_id: uuid.UUID, password: SecretStr
+) -> str | None:
+    """Raise a field error unless this is the user's password. Returns the stored hash."""
+    async with session.begin():
+        user = await repository.find_user(session, user_id)
+    stored_hash = user.password_hash if user else None
+    check = await check_password(password.get_secret_value(), stored_hash)
+    if not check.is_correct:
+        raise ValidationError(
+            "wrong current password", field_errors={"current_password": FieldMessage.PASSWORD_WRONG}
+        )
+    return stored_hash
+
+
 async def change_password(
     session: AsyncSession,
     current_user: SignedInUser,
@@ -38,14 +55,7 @@ async def change_password(
     token, and how long the cookie lasts or None if it ends with the browser.
     """
     await limiter.hit(CHANGE_PER_USER, str(current_user.id))
-    async with session.begin():
-        user = await repository.find_user(session, current_user.id)
-    stored_hash = user.password_hash if user else None
-    check = await check_password(request.current_password.get_secret_value(), stored_hash)
-    if not check.is_correct:
-        raise ValidationError(
-            "wrong current password", field_errors={"current_password": FieldMessage.PASSWORD_WRONG}
-        )
+    stored_hash = await require_current_password(session, current_user.id, request.current_password)
     await refuse_breached_password(breached_passwords, request.new_password, field="new_password")
     password_hash = await hash_password(request.new_password.get_secret_value())
 

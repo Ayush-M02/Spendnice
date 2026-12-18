@@ -45,6 +45,13 @@ class ChangePasswordRequest(BaseModel):
     new_password: NewPassword
 
 
+class ChangeEmailRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    new_email: Email
+    current_password: ExistingPassword
+
+
 class CheckEmail(BaseModel):
     """The same whether or not the email has an account."""
 
@@ -66,3 +73,5 @@ class SignedInUser:
     is_email_verified: bool
     # Null for people who only use Google.
     password_changed_at: datetime | None
+    # A new email waiting to be confirmed.
+    pending_email: str | None

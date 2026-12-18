@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Providers } from '@/components/layout/Providers';
 
-import { ForgotPassword, ResetPassword, SignIn, SignUp, VerifyEmail } from '.';
+import { ConfirmEmail, ForgotPassword, ResetPassword, SignIn, SignUp, VerifyEmail } from '.';
 import { passwordHint } from './passwordStrength';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn() }));
@@ -184,6 +184,36 @@ describe('VerifyEmail', () => {
     open('');
     expect(await screen.findByRole('heading', { name: 'This link is incomplete' })).toBeVisible();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('ConfirmEmail', () => {
+  const open = (hash: string) => {
+    window.history.replaceState(null, '', `/confirm-email${hash}`);
+    show(<ConfirmEmail />);
+  };
+
+  it('uses the link once and takes it out of the address bar', async () => {
+    fetchMock.mockResolvedValue(done());
+    open('#token=abc');
+    expect(await screen.findByRole('heading', { name: 'Your email has changed' })).toBeVisible();
+    expect(sent()).toEqual([['/api/v1/auth/confirm-email', { token: 'abc' }]]);
+    expect(window.location.hash).toBe('');
+  });
+
+  it('says when the link has expired', async () => {
+    fetchMock.mockResolvedValue(failure(410, 'LINK_EXPIRED', 'Expired.'));
+    open('#token=old');
+    expect(await screen.findByRole('heading', { name: 'This link has expired' })).toBeVisible();
+  });
+
+  it('explains a taken address without offering to try again', async () => {
+    fetchMock.mockResolvedValue(
+      failure(409, 'EMAIL_TAKEN', 'Another account now uses this email.'),
+    );
+    open('#token=abc');
+    expect(await screen.findByText('Another account now uses this email.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 });
 

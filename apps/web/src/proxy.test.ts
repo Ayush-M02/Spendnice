@@ -22,12 +22,17 @@ it.each(['/', '/wallet', '/settings', '/not-a-page', '/sign-in/more'])(
   },
 );
 
-it.each(['/sign-in', '/sign-up', '/forgot-password', '/reset-password', '/verify-email', '/terms'])(
-  'lets anyone open %s',
-  (path) => {
-    expect(visit(path).headers.get('location')).toBeNull();
-  },
-);
+it.each([
+  '/sign-in',
+  '/sign-up',
+  '/forgot-password',
+  '/reset-password',
+  '/verify-email',
+  '/confirm-email',
+  '/terms',
+])('lets anyone open %s', (path) => {
+  expect(visit(path).headers.get('location')).toBeNull();
+});
 
 it('lets a session cookie through, for the API to check', () => {
   const response = visit('/wallet', { cookie: '__Host-sn_session=anything' });

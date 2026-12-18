@@ -50,8 +50,9 @@ async def request_email_change(
         # Only the newest request may finish, so no older link can move the account.
         await repository.void_tokens(session, user.id, [TokenPurpose.CHANGE_EMAIL], now=utc_now())
         record_audit_event(session, "auth.email_change_requested", client=client, user_id=user.id)
+    # The notice first, so it reaches the old address even if the link is used at once.
     # The worker decides between a link and a note that the address is taken.
-    for kind in (EmailKind.CHANGE_EMAIL, EmailKind.EMAIL_CHANGE_REQUESTED):
+    for kind in (EmailKind.EMAIL_CHANGE_REQUESTED, EmailKind.CHANGE_EMAIL):
         await queue.defer(send_email, SendEmailArgs(kind=kind, user_id=user.id))
 
 

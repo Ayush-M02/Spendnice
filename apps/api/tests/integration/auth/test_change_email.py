@@ -49,7 +49,7 @@ async def ask(client: AsyncClient, new_email: str = NEW, password: str = PASSWOR
 
 async def ask_and_get_link(client: AsyncClient, outbox: Outbox, new_email: str = NEW) -> str:
     assert (await ask(client, new_email)).status_code == 202
-    (to_new, link), (to_old, notice) = await outbox.deliver()
+    (to_old, notice), (to_new, link) = await outbox.deliver()
     assert (to_new, to_old) == (new_email.lower(), EMAIL)
     assert link.button_url.startswith(f"{APP_ORIGIN}/confirm-email#token=")
     assert notice.subject == "Your Spendnice email is about to change"
@@ -104,6 +104,35 @@ async def test_older_links_stop_working_once_the_email_changes(
 
 
 @pytest.mark.usefixtures("ananya")
+async def test_resetting_the_password_cancels_the_change(
+    client: AsyncClient, outbox: Outbox
+) -> None:
+    token = await ask_and_get_link(client, outbox)
+    await post(client, "forgot-password", email=EMAIL)
+    ((_, reset),) = await outbox.deliver()
+    new_password = "quite another sentence"
+    response = await post(client, "reset-password", token=token_in(reset), password=new_password)
+    assert response.status_code == 204
+    assert (await post(client, "confirm-email", token=token)).status_code == 410
+    await post(client, "sign-in", email=EMAIL, password=new_password)
+    body = await me(client)
+    assert (body["email"], body["pending_email"]) == (EMAIL, None)
+
+
+@pytest.mark.usefixtures("ananya")
+async def test_changing_the_password_cancels_the_change(
+    client: AsyncClient, outbox: Outbox
+) -> None:
+    token = await ask_and_get_link(client, outbox)
+    response = await post(
+        client, "change-password", current_password=PASSWORD, new_password="quite another one"
+    )
+    assert response.status_code == 204
+    assert (await me(client))["pending_email"] is None
+    assert (await post(client, "confirm-email", token=token)).status_code == 410
+
+
+@pytest.mark.usefixtures("ananya")
 async def test_links_expire_after_a_day(client: AsyncClient, outbox: Outbox) -> None:
     with time_machine.travel(datetime.now(UTC), tick=False) as clock:
         token = await ask_and_get_link(client, outbox)
@@ -120,7 +149,7 @@ async def test_a_taken_address_gets_the_same_answer_and_no_link(
     await make_account(client, outbox, EMAIL, "Ananya Iyer")
     response = await ask(client, "Ravi@example.com")
     assert (response.status_code, response.json()) == (202, {"next_step": "check_email"})
-    (to_taken, content), (to_old, _) = await outbox.deliver()
+    (to_old, _), (to_taken, content) = await outbox.deliver()
     assert (to_taken, to_old) == (OTHER, EMAIL)
     assert content.subject == "This email already has a Spendnice account"
     assert "#token=" not in content.button_url

@@ -108,6 +108,8 @@ async def reset_password(
         # The link proves that they can read this email.
         user.email_verified_at = user.email_verified_at or now
         await repository.void_tokens(session, user.id, list(TokenPurpose), now=now)
+        # Whoever asked for a new email may not have been them.
+        user.pending_email = None
         await repository.delete_sessions(session, user.id)
         await repository.clear_failures(session, sign_in_attempts_key(hash_key, user.email))
         record_audit_event(session, "auth.password_reset", client=client, user_id=user.id)

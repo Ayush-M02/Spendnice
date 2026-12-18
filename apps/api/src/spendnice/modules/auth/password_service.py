@@ -79,6 +79,8 @@ async def change_password(
         await repository.void_tokens(
             session, user.id, [TokenPurpose.RESET_PASSWORD, TokenPurpose.CHANGE_EMAIL], now=now
         )
+        # Its link is void, so the change it was waiting for cannot happen.
+        user.pending_email = None
         record_audit_event(session, "auth.password_changed", client=client, user_id=user.id)
     await queue.defer(send_email, SendEmailArgs(kind=EmailKind.PASSWORD_CHANGED, user_id=user.id))
     return token, expires_at - now if keep_signed_in else None

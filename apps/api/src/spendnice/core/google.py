@@ -17,18 +17,23 @@ from joserfc import jwt
 from joserfc.errors import InvalidKeyIdError, JoseError
 from joserfc.jwk import KeySet
 from joserfc.jwt import JWTClaimsRegistry
-from pydantic import SecretStr
+from pydantic import SecretStr, TypeAdapter
+from pydantic import ValidationError as PydanticValidationError
 
 from spendnice.core.errors import AppError, ErrorCode, NotFoundError
 from spendnice.core.logging import get_logger
+from spendnice.core.urls import API_PREFIX
+from spendnice.core.validators import Email
 
 log = get_logger(__name__)
+
+_EMAIL: TypeAdapter[str] = TypeAdapter(Email)
 
 AUTHORIZE_URL: Final = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL: Final = "https://oauth2.googleapis.com/token"  # noqa: S105 (a URL, not a secret)
 CERTS_URL: Final = "https://www.googleapis.com/oauth2/v3/certs"
 ISSUERS: Final = ["https://accounts.google.com", "accounts.google.com"]
-CALLBACK_PATH: Final = "/api/v1/auth/google/callback"
+CALLBACK_PATH: Final = f"{API_PREFIX}/auth/google/callback"
 TIMEOUT_SECONDS: Final = 5
 # Google rotates its keys every few weeks and publishes new ones well before use.
 _CERTS_LIFETIME_SECONDS: Final = 60 * 60
@@ -111,10 +116,15 @@ class GoogleOidc:
         sub, email = claims.get("sub"), claims.get("email")
         if not isinstance(sub, str) or not isinstance(email, str):
             raise GoogleSignInError("id token without sub or email")
+        try:
+            # The same rules as an email typed into our own forms.
+            checked_email = _EMAIL.validate_python(email)
+        except PydanticValidationError as exc:
+            raise GoogleSignInError("google email refused") from exc
         name = claims.get("name")
         return GoogleIdentity(
             sub=sub,
-            email=email.strip().lower(),
+            email=checked_email,
             email_verified=claims.get("email_verified") is True,
             name=name if isinstance(name, str) else None,
         )

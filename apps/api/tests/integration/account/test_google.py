@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient, Response
 from sqlalchemy import select
 from tests.google import CLIENT_ID, FakeGoogle, new_key
-from tests.support import APP_ORIGIN, ReadLogs, SignInAs, swapped_state
+from tests.support import APP_ORIGIN, Outbox, ReadLogs, SignInAs, swapped_state, token_in
 
 from spendnice.core.audit import AuditEvent
 from spendnice.core.db import SessionFactory
@@ -162,16 +162,18 @@ async def test_a_verified_account_with_the_email_is_linked_and_keeps_its_passwor
 async def test_an_unverified_account_with_the_email_loses_its_password_and_sessions(
     client: AsyncClient, google: FakeGoogle, sign_in_as: SignInAs, session_factory: SessionFactory
 ) -> None:
-    # Someone signed up with Ananya's address and never verified it.
+    # Someone signed up with Ananya's address, never verified it, and asked to move it.
     await sign_in_as("Ananya Iyer")
     squatter = client.cookies[SESSION_COOKIE]
+    body = {"new_email": "elsewhere@example.com", "current_password": PASSWORD}
+    assert (await client.post("/api/v1/auth/change-email", json=body)).status_code == 202
     client.cookies.clear()
     assert sent_to(await sign_in_with_google(client, google)) == "/wallet"
     (user,) = await users(session_factory)
     assert (user.google_sub, user.password_hash) == ("google-1", None)
     assert user.email_verified_at is not None
     me = await client.get("/api/v1/auth/me")
-    assert me.status_code == 200
+    assert (me.status_code, me.json()["pending_email"]) == (200, None)
     squatters_me = await client.get(
         "/api/v1/auth/me", headers={"Cookie": f"{SESSION_COOKIE}={squatter}"}
     )
@@ -307,3 +309,29 @@ async def test_logs_no_email_or_google_id(
     assert EMAIL not in lines
     assert "google-1" not in lines
     assert CLIENT_ID not in lines
+
+
+async def test_people_without_a_password_can_set_one_by_email(
+    client: AsyncClient, google: FakeGoogle, outbox: Outbox
+) -> None:
+    await sign_in_with_google(client, google)
+    assert (
+        await client.post("/api/v1/auth/forgot-password", json={"email": EMAIL})
+    ).status_code == 202
+    ((to, content),) = await outbox.deliver()
+    assert to == EMAIL
+    body = {"token": token_in(content), "password": PASSWORD}
+    assert (await client.post("/api/v1/auth/reset-password", json=body)).status_code == 204
+    client.cookies.clear()
+    body = {"email": EMAIL, "password": PASSWORD}
+    assert (await client.post("/api/v1/auth/sign-in", json=body)).status_code == 204
+
+
+async def test_refuses_an_email_our_own_forms_would_refuse(
+    client: AsyncClient, google: FakeGoogle, session_factory: SessionFactory
+) -> None:
+    claims = PERSON | {"email": "not-an-email"}
+    assert (
+        sent_to(await sign_in_with_google(client, google, claims)) == "/sign-in?google_error=failed"
+    )
+    assert await users(session_factory) == []

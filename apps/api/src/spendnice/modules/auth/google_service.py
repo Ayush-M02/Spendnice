@@ -97,9 +97,11 @@ async def link_google_identity(
         user.password_changed_at = now
         await repository.delete_sessions(session, user.id)
         await repository.void_tokens(session, user.id, list(TokenPurpose), now=now)
+        # Its link was just voided, and whoever asked for it is not the owner.
+        user.pending_email = None
         user.email_verified_at = now
     user.google_sub = identity.sub
-    # A different address waiting for confirmation is unaffected.
+    # For a verified account, a different address waiting for confirmation is unaffected.
     record_audit_event(session, "auth.google_linked", client=client, user_id=user.id)
     log.info("auth.google_linked")
     return user.id

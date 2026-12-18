@@ -8,5 +8,9 @@ interface ErrorPageProps {
 }
 
 export default function ErrorPage({ error, retry }: ErrorPageProps) {
-  return <ErrorCard digest={error.digest} onRetry={retry} />;
+  return (
+    <main className="w-full p-4 md:p-8">
+      <ErrorCard digest={error.digest} onRetry={retry} />
+    </main>
+  );
 }

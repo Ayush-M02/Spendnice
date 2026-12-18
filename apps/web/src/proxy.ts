@@ -2,11 +2,29 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
 import { contentSecurityPolicy } from '@/lib/csp';
+import { SESSION_COOKIE } from '@/lib/session';
 
 const CSP_HEADER = 'Content-Security-Policy';
 
-/** Give every page its own CSP nonce. M1 adds the redirect to /sign-in. */
+/** Every other page needs a session. */
+const PUBLIC_PATHS = new Set([
+  '/sign-in',
+  '/sign-up',
+  '/forgot-password',
+  '/reset-password',
+  '/verify-email',
+  '/terms',
+  '/privacy',
+]);
+
+/**
+ * Give every page its own CSP nonce, and send visitors without a session cookie to sign in.
+ * Only the API can tell whether the cookie still works (docs/SECURITY.md §2).
+ */
 export function proxy(request: NextRequest): NextResponse {
+  if (!PUBLIC_PATHS.has(request.nextUrl.pathname) && !request.cookies.has(SESSION_COOKIE)) {
+    return NextResponse.redirect(new URL('/sign-in', request.nextUrl));
+  }
   const nonce = btoa(crypto.randomUUID());
   const csp = contentSecurityPolicy(nonce, { isDev: process.env.NODE_ENV === 'development' });
 

@@ -108,8 +108,10 @@ Build each once; features compose them.
 | `CategoryTag` / `CategoryIcon` | From the `GET /categories` response (which comes from the API registry) |
 | `Segmented` | Pill radio group (period filter, type, alert tone) |
 | `Tabs` | Radix Tabs; selected tab has a 3px `brand` underline |
-| `Dialog` | Radix Dialog; wide variant for Add transaction; focus trapped; Escape closes (asks to confirm if an upload is running) |
+| `Dialog` | Radix Dialog; wide variant for Add transaction; focus trapped; Escape closes (asks to confirm if an upload is running). `position="bottom"` is the phone's More sheet. `ConfirmDialog` asks before something hard to undo and starts on Cancel |
 | `Menu` | Radix Dropdown (Add transaction menu) |
+| `Avatar` | The person's initials, `sm` or `lg`; decorative, so their name always stands beside it or labels it |
+| `Field` | Label, help and error around one control. `TextField` and `SelectField` use it |
 | `Logo` | App icon and smiling wordmark (§8) |
 | `PasswordField` | `TextField` with a show or hide button |
 | `TextField`, `MoneyInput` (₹ prefix, numeric keyboard), `Select`, `DateInput`, `Toggle` | Label above, helper text, error text in `expense` with `aria-invalid` |
@@ -143,6 +145,7 @@ Build each once; features compose them.
 ## 7. Theme
 
 - Light, Dark, System (default). Stored in preferences and a cookie (`sn_theme`). The server reads the cookie and sets `<html data-theme>`; for System it sets nothing and CSS follows the device. So there is no flash and no inline script to exempt from the CSP (`src/lib/theme.ts`).
+- When signed in, the saved preference decides and the cookie copies it: the top bar and Settings save to the account, and `ThemeSync` brings each other device in line when the app opens there. Auth pages change the cookie only.
 
 ## 8. Logo
 

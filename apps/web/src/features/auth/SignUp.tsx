@@ -7,13 +7,13 @@ import { schemas, useAuthSignUp } from '@/api';
 import { Banner } from '@/components/ui/Banner';
 import { TextField } from '@/components/ui/TextField';
 import { formResolver } from '@/lib/api/form';
+import { useFormMutation } from '@/lib/api/formMutation';
 
 import { AuthForm } from './AuthForm';
 import { AuthHeading } from './AuthHeading';
 import { AuthLink } from './AuthLink';
 import { CheckEmail } from './CheckEmail';
 import { NewPasswordField } from './NewPasswordField';
-import { useAuthMutation } from './useAuthMutation';
 
 type Step = 'form' | 'check-email' | 'form-again';
 
@@ -23,7 +23,7 @@ export function SignUp() {
     resolver: formResolver(schemas.AuthSignUpBody),
     defaultValues: { full_name: '', email: '', password: '' },
   });
-  const signUp = useAuthMutation(useAuthSignUp, form, { onSuccess: () => setStep('check-email') });
+  const signUp = useFormMutation(useAuthSignUp, form, { onSuccess: () => setStep('check-email') });
   const typed = useWatch({ control: form.control, name: 'password' });
   const { errors } = form.formState;
 

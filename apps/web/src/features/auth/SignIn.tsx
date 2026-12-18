@@ -8,11 +8,11 @@ import { Banner } from '@/components/ui/Banner';
 import { PasswordField } from '@/components/ui/PasswordField';
 import { TextField } from '@/components/ui/TextField';
 import { formResolver } from '@/lib/api/form';
+import { useFormMutation } from '@/lib/api/formMutation';
 
 import { AuthForm } from './AuthForm';
 import { AuthHeading } from './AuthHeading';
 import { AuthLink } from './AuthLink';
-import { useAuthMutation } from './useAuthMutation';
 
 export function SignIn() {
   const router = useRouter();
@@ -24,7 +24,9 @@ export function SignIn() {
       keep_signed_in: schemas.authSignInBodyKeepSignedInDefault,
     },
   });
-  const signIn = useAuthMutation(useAuthSignIn, form, { onSuccess: () => router.replace('/') });
+  const signIn = useFormMutation(useAuthSignIn, form, {
+    onSuccess: () => router.replace('/wallet'),
+  });
   const { errors } = form.formState;
   const isLimited = signIn.problem?.code === 'RATE_LIMITED';
 

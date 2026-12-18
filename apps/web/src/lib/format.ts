@@ -49,6 +49,22 @@ export function formatRange(fromIso: string, toIso: string): string {
   return `${from} ${EN_DASH} ${formatDate(toIso)}`;
 }
 
+/** `9876543210` → `98765 43210` */
+export function formatPhone(digits: string): string {
+  return `${digits.slice(0, 5)} ${digits.slice(5)}`;
+}
+
+/** `Ananya Iyer` → `AI`. Works for names in any script. */
+export function initials(fullName: string): string {
+  const words = fullName.split(/\s+/).filter(Boolean).slice(0, 2);
+  return words.map((word) => [...word][0]?.toUpperCase()).join('');
+}
+
+/** `Ananya Iyer` → `Ananya` */
+export function firstName(fullName: string): string {
+  return fullName.trim().split(/\s+/)[0] ?? fullName;
+}
+
 /** `10485760` → `10 MB` */
 export function formatFileSize(bytes: number): string {
   return `${wholeNumber.format(bytes / BYTES_PER_MB)} MB`;

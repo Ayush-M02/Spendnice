@@ -4,7 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { parseTheme } from '@/lib/theme';
 
-import { ThemeToggle } from './layout/ThemeToggle';
+import { ThemeButton } from './layout/ThemeButton';
+import { ThemeSync } from './layout/ThemeSync';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
 
@@ -32,14 +33,21 @@ it('names a card by its title', () => {
 });
 
 it('applies and remembers the chosen theme', async () => {
-  render(<ThemeToggle initialTheme="system" />);
-  expect(screen.getByRole('radio', { name: 'System' })).toBeChecked();
-
-  await userEvent.click(screen.getByRole('radio', { name: 'Dark' }));
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  render(<ThemeButton initialTheme="system" />);
+  await userEvent.click(screen.getByRole('button', { name: 'Switch to dark theme' }));
   expect(document.documentElement.dataset.theme).toBe('dark');
   expect(document.cookie).toContain('sn_theme=dark');
+  expect(screen.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
+});
 
-  await userEvent.click(screen.getByRole('radio', { name: 'System' }));
+it('takes on the theme that was saved from another device', () => {
+  document.documentElement.dataset.theme = 'dark';
+  render(<ThemeSync savedTheme="system" />);
   expect(document.documentElement.dataset.theme).toBeUndefined();
   expect(document.cookie).toContain('sn_theme=system');
 });

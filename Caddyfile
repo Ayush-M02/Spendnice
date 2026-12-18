@@ -4,6 +4,14 @@
 	auto_https off
 }
 
+# Close idle connections before the upstream does (uvicorn and Node.js both wait 5 seconds).
+# Otherwise a request can go down a connection the upstream is closing, and fail.
+(upstream_connections) {
+	transport http {
+		keepalive 4s
+	}
+}
+
 :8080 {
 	# SECURITY.md §8. The CSP is set by Next.js, which knows the nonce.
 	header {
@@ -34,13 +42,17 @@
 		request_body @other {
 			max_size 1MiB
 		}
-		reverse_proxy api:8000
+		reverse_proxy api:8000 {
+			import upstream_connections
+		}
 	}
 
 	handle {
 		request_body {
 			max_size 1MiB
 		}
-		reverse_proxy web:3000
+		reverse_proxy web:3000 {
+			import upstream_connections
+		}
 	}
 }

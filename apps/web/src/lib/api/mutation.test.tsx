@@ -9,9 +9,12 @@ import { Providers } from '@/components/layout/Providers';
 import { ApiError } from './errors';
 import { useApiMutation } from './mutation';
 
-const refresh = vi.hoisted(() => vi.fn());
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
-beforeEach(() => refresh.mockReset());
+const { refresh, replace } = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh, replace }) }));
+beforeEach(() => {
+  refresh.mockReset();
+  replace.mockReset();
+});
 
 const save = vi.fn<(name: string) => Promise<string>>();
 
@@ -56,6 +59,19 @@ it('shows the API message when nothing else handles the error', async () => {
   expect(await screen.findByText('Something went wrong. Please try again.')).toBeVisible();
   expect(refresh).not.toHaveBeenCalled();
   await dismissToast();
+});
+
+it('goes to sign-in when the session has ended, without an error message', async () => {
+  const ended = {
+    code: 'UNAUTHENTICATED',
+    message: 'Sign in',
+    field_errors: {},
+    request_id: 'r',
+  } as const;
+  save.mockRejectedValue(new ApiError(401, ended));
+  await clickSave();
+  await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/sign-in'));
+  expect(screen.queryByText('Sign in')).not.toBeInTheDocument();
 });
 
 it('stays quiet when the form showed the error', async () => {

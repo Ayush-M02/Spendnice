@@ -84,7 +84,7 @@ The error boundary gives refusals from the middleware inside it, and unexpected 
 A `@task_with_context` decorator in `core/tasks.py`: validates arguments with Pydantic, binds `request_id`/`user_id`/`job_id` from the arguments into the log context, logs start, finish and duration, and catches exceptions. For an import: `AppError` with `expose=True` → mark the import `failed` (or `needs_password`) with its `error_code`, do not retry; `ExternalServiceError` → retry up to 3 times with exponential backoff (`RetryStrategy`); anything else → mark failed with `INTERNAL`, log `error`, report to Sentry.
 
 ### Web (`apps/web`)
-- `src/lib/api/fetcher.ts` (Orval mutator) parses the error envelope into an `ApiError { status, code, message, fieldErrors, requestId }`. A 401 redirects to `/sign-in`.
+- `src/lib/api/fetcher.ts` (Orval mutator) parses the error envelope into an `ApiError { status, code, message, fieldErrors, requestId }`. `UNAUTHENTICATED` leads to `/sign-in`, from `serverApi` on the server and `useApiMutation` in the browser. Go by the code, not the status: a wrong password at sign-in is a 401 too.
 - Forms check input with the generated schemas through `formResolver()` (`src/lib/api/form.ts`), which shows the API's own `FieldMessage` text from the generated client. A new kind of field needs a line there.
 - `useApiMutation()` shows `message` in an error toast unless the form handles `fieldErrors` (via `applyFieldErrors(form, error)`, which focuses the first invalid field).
 - Every route segment has `error.tsx` ("Something went wrong" card with **Try again** and the request id for support), plus `global-error.tsx` and `not-found.tsx`.

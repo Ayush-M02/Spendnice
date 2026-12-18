@@ -11,10 +11,10 @@ interface ErrorCardProps {
   onRetry: () => void;
 }
 
-/** What every `error.tsx` shows. */
+/** What every `error.tsx` shows. Pages outside the app shell wrap it in `<main>`. */
 export function ErrorCard({ digest, onRetry }: ErrorCardProps) {
   return (
-    <main className="mx-auto max-w-xl p-4 md:p-8">
+    <div className="mx-auto w-full max-w-xl">
       <Card title="Something went wrong">
         <p className="mb-4 text-ink-2">We couldn’t load this page. Your data is safe.</p>
         <Button icon={<RotateCcw aria-hidden className="size-4" />} onClick={onRetry}>
@@ -24,6 +24,6 @@ export function ErrorCard({ digest, onRetry }: ErrorCardProps) {
           <p className="mt-4 text-small text-ink-3">Error reference: {digest}</p>
         )}
       </Card>
-    </main>
+    </div>
   );
 }

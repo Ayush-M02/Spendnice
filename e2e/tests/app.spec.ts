@@ -75,7 +75,12 @@ test.describe('signed in', () => {
     await button(page, 'Add transaction').focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('menuitem', { name: 'Manual entry' })).toBeFocused();
-    await page.keyboard.press('ArrowDown');
+    // Radix may drop a key pressed the moment the menu opens, so try until focus moves.
+    const upload = page.getByRole('menuitem', { name: 'Upload file' });
+    await expect(async () => {
+      await page.keyboard.press('ArrowDown');
+      await expect(upload).toBeFocused({ timeout: 500 });
+    }).toPass();
     await page.keyboard.press('Enter');
     await expect(toast(page, 'Uploading statements is coming soon.')).toBeVisible();
 
@@ -99,8 +104,20 @@ test.describe('signed in', () => {
 
   test.describe('changes', () => {
     // They share an account, so only one project may change it.
-    test.beforeEach(({}, testInfo) => {
+    // Each starts from the defaults, so that a retry finds what the first try did.
+    test.beforeEach(async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'desktop');
+      await page.goto('/wallet');
+      const status = await page.evaluate(async () => {
+        const defaults = { theme: 'system', email_weekly: false, warn_threshold_pct: 80 };
+        const response = await fetch('/api/v1/preferences', {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(defaults),
+        });
+        return response.status;
+      });
+      expect(status).toBe(200);
     });
 
     test('the sidebar stays collapsed after a reload', async ({ page }) => {

@@ -20,11 +20,12 @@ const labelClass = 'sr-only lg:group-data-[collapsed=false]/sidebar:not-sr-only'
 
 interface SidebarProps {
   fullName: string;
+  photoUrl: string | null;
   initiallyCollapsed: boolean;
 }
 
 /** Navigation from tablets up. Tablets always get icons only; desktops can choose. */
-export function Sidebar({ fullName, initiallyCollapsed }: SidebarProps) {
+export function Sidebar({ fullName, photoUrl, initiallyCollapsed }: SidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(initiallyCollapsed);
   const CollapseIcon = isCollapsed ? PanelLeftOpen : PanelLeftClose;
 
@@ -64,7 +65,11 @@ export function Sidebar({ fullName, initiallyCollapsed }: SidebarProps) {
             href={href}
             title={label}
             icon={
-              href === '/profile' ? <Avatar fullName={fullName} size="sm" /> : <Icon aria-hidden />
+              href === '/profile' ? (
+                <Avatar fullName={fullName} photoUrl={photoUrl} size="sm" />
+              ) : (
+                <Icon aria-hidden />
+              )
             }
           >
             {href === '/profile' ? (

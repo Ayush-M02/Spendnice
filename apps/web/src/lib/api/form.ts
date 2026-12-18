@@ -12,6 +12,7 @@ const newPassword = (issue: Issue) =>
 /** Which of the API's messages explains a failed rule, by field. Zod's own text is for developers. */
 const MESSAGES: Record<string, (issue: Issue) => FieldMessage> = {
   email: () => FieldMessage.EMAIL_INVALID,
+  new_email: () => FieldMessage.EMAIL_INVALID,
   full_name: (issue) =>
     issue.code === 'too_big' ? FieldMessage.NAME_TOO_LONG : FieldMessage.NAME_MISSING,
   phone: () => FieldMessage.PHONE_INVALID,

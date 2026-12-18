@@ -14,6 +14,7 @@ NEW_PROFILE = {
     "city": None,
     "household_type": None,
     "timezone": "Asia/Kolkata",
+    "photo_url": None,
 }
 
 

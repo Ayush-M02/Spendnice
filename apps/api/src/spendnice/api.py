@@ -3,11 +3,13 @@
 from fastapi import APIRouter
 
 from spendnice.core.error_handlers import ErrorEnvelope
+from spendnice.core.urls import API_PREFIX
 from spendnice.modules import account, auth, preferences, profile, system
 
 API_TITLE = "Spendnice API"
 API_VERSION = "1"
-API_PREFIX = "/api/v1"
+
+__all__ = ["API_PREFIX", "API_TITLE", "API_VERSION", "api_router"]
 
 api_router = APIRouter(
     prefix=API_PREFIX,

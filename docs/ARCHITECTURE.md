@@ -101,8 +101,8 @@ import-linter contracts enforce: `core` must not import `modules`; `domain` must
 
 | Module | Owns | Main endpoints |
 |---|---|---|
-| `auth` | Users, sessions, password hashing, verification and reset tokens, `CurrentUser` dependency | `POST /auth/sign-in`, `/auth/sign-out`, `/auth/verify-email`, `/auth/resend-verification`, `/auth/renew-verification`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/change-password` |
-| `profile` | Name, phone, city, household type, photo | `GET/PATCH /profile`, `PUT/DELETE /profile/photo` |
+| `auth` | Users, sessions, password hashing, verification and reset tokens, `CurrentUser` dependency | `POST /auth/sign-in`, `/auth/sign-out`, `/auth/verify-email`, `/auth/resend-verification`, `/auth/renew-verification`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/change-password`, `/auth/change-email`, `/auth/confirm-email` |
+| `profile` | Name, phone, city, household type, photo | `GET/PATCH /profile`, `GET/PUT/DELETE /profile/photo` |
 | `preferences` | Theme, alerts, humour, threshold, email prefs | `GET/PATCH /preferences` |
 | `categories` | The category **registry** (code) and seed | `GET /categories` |
 | `accounts` | Bank accounts, cards, cash (labels only; no opening balances) | `GET/POST/PATCH /accounts` |

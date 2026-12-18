@@ -171,6 +171,7 @@ async def authenticate(session: AsyncSession, token: str | None) -> SignedInUser
         email=user.email,
         is_email_verified=user.email_verified_at is not None,
         password_changed_at=user.password_changed_at if user.password_hash else None,
+        pending_email=user.pending_email,
     )
 
 

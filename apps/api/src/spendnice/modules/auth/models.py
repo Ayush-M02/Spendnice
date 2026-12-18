@@ -22,6 +22,8 @@ class User(UuidPrimaryKey, Timestamps, Base):
     __tablename__ = "users"
 
     email: Mapped[str] = mapped_column(CITEXT, unique=True)
+    # Asked for, and waiting for the person to use the link sent to it.
+    pending_email: Mapped[str | None] = mapped_column(CITEXT)
     email_verified_at: Mapped[datetime | None]
     # Null for people who only use Google.
     password_hash: Mapped[str | None] = mapped_column(Text)

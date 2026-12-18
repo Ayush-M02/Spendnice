@@ -27,6 +27,7 @@ Primary keys are UUIDs (`uuid4`, generated in Python). Every user-owned table ha
 |---|---|---|
 | id | uuid PK | |
 | email | citext unique | lowercased |
+| pending_email | citext null | A new address waiting for its confirmation link to be used. Not unique: two people may ask for one address, and only the first link used wins |
 | email_verified_at | timestamptz null | |
 | password_hash | text null | pwdlib argon2id; null for Google-only users |
 | google_sub | text null unique | |

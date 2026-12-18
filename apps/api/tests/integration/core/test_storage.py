@@ -1,7 +1,6 @@
 import io
 from collections.abc import AsyncIterator
 
-import aioboto3
 import pytest
 from httpx import AsyncClient
 from tests.support import make_settings
@@ -14,13 +13,7 @@ KEY = "attachments/u1/file"
 
 
 @pytest.fixture(scope="module")
-async def storage(settings: Settings) -> AsyncIterator[Storage]:
-    session = aioboto3.Session("minio", "minio-secret", region_name=settings.s3_region)
-    async with session.client("s3", endpoint_url=settings.s3_endpoint_url) as client:
-        await client.create_bucket(
-            Bucket=settings.s3_bucket,
-            CreateBucketConfiguration={"LocationConstraint": "ap-south-1"},
-        )
+async def storage(settings: Settings, bucket: str) -> AsyncIterator[Storage]:
     async with Storage.connect(settings) as storage:
         yield storage
 

@@ -53,7 +53,9 @@ spendnice/
 │   │   │   ├── rate_limit.py        # Postgres sliding-window limiter + RateLimit dependency
 │   │   │   ├── money.py             # parse_inr, mul_ratio, percent_of, round_half_up
 │   │   │   ├── dates.py             # today_for(user), month_range, week_range, days_in_month
-│   │   │   ├── storage.py           # put_private, open_stream, delete, signed_get_url
+│   │   │   ├── storage.py           # put_private, open_stream, delete, signed_get_url; Store dependency
+│   │   │   ├── uploads.py           # received_file: a request body read with a byte cap
+│   │   │   ├── urls.py              # API_PREFIX, for code that writes its own URLs
 │   │   │   ├── crypto.py            # AES-256-GCM encrypt/decrypt with key ids
 │   │   │   ├── file_types.py        # magic-byte sniffing and allowlists
 │   │   │   ├── csv_safe.py          # CSV writer with formula-injection escaping
@@ -72,9 +74,10 @@ spendnice/
 │   │   │   │   ├── service.py       # accounts and sessions
 │   │   │   │   ├── link_service.py  # verify, resend, forgot, reset
 │   │   │   │   ├── password_service.py  # change password
+│   │   │   │   ├── email_service.py # change email, confirm the new one
 │   │   │   │   ├── tasks.py         # auth.send_email
 │   │   │   │   └── domain/          # session_rules.py, emails.py (what each email says)
-│   │   │   ├── profile/
+│   │   │   ├── profile/             # photo.py: re-encode uploaded photos with Pillow
 │   │   │   ├── preferences/
 │   │   │   ├── categories/
 │   │   │   │   ├── registry.py      # THE category list: id, name, type, colour token, icon, essential
@@ -138,7 +141,7 @@ spendnice/
         │   └── generated/           # Orval output. Never edit by hand
         ├── app/
         │   ├── layout.tsx  global-error.tsx  not-found.tsx
-        │   ├── (auth)/              # sign-in, sign-up, forgot-password, reset-password, verify-email
+        │   ├── (auth)/              # sign-in, sign-up, forgot-password, reset-password, verify-email, confirm-email
         │   ├── (legal)/             # terms, privacy
         │   └── (app)/
         │       ├── layout.tsx       # loads /auth/me; Sidebar, TopBar, BottomTabs

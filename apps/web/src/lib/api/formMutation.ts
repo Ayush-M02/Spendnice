@@ -10,7 +10,7 @@ import { useApiMutation } from './mutation';
 
 interface FormMutationOptions<TData> {
   successMessage?: string;
-  onSuccess: (data: TData) => void;
+  onSuccess?: (data: TData) => void;
   /** Return true if the page dealt with the error itself. */
   onError?: (error: ApiError) => boolean;
 }
@@ -23,12 +23,12 @@ export function useFormMutation<
 >(
   useGeneratedMutation: THook,
   form: UseFormReturn<TForm, unknown, TOutput>,
-  { successMessage, onSuccess, onError }: FormMutationOptions<MutationData<THook>>,
+  { successMessage, onSuccess, onError }: FormMutationOptions<MutationData<THook>> = {},
 ) {
   const [problem, setProblem] = useState<ApiError | null>(null);
   const mutation = useApiMutation(useGeneratedMutation, {
     ...(successMessage && { successMessage }),
-    onSuccess,
+    ...(onSuccess && { onSuccess }),
     onError: (error) => {
       if (!onError?.(error) && !applyFieldErrors(form, error)) setProblem(error);
       return true;
@@ -37,9 +37,11 @@ export function useFormMutation<
   return {
     problem,
     isPending: mutation.isPending,
-    send: (variables: MutationVariables<THook>) => {
+    /** `then` runs after this one send succeeds, e.g. to start the next request of a form. */
+    send: (variables: MutationVariables<THook>, then?: (data: MutationData<THook>) => void) => {
       setProblem(null);
-      mutation.mutate(variables);
+      if (then) mutation.mutate(variables, { onSuccess: then });
+      else mutation.mutate(variables);
     },
   };
 }

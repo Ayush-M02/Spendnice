@@ -11,7 +11,7 @@ from spendnice.core.db import DbSession
 from spendnice.core.errors import UnauthorizedError
 from spendnice.core.rate_limit import Limit, Limiter, RateLimit, by_ip
 from spendnice.core.tasks import Queue
-from spendnice.modules.auth import link_service, password_service, service
+from spendnice.modules.auth import email_service, link_service, password_service, service
 from spendnice.modules.auth.cookie import (
     clear_session_cookie,
     read_session_cookie,
@@ -19,6 +19,7 @@ from spendnice.modules.auth.cookie import (
 )
 from spendnice.modules.auth.deps import CurrentUser
 from spendnice.modules.auth.schemas import (
+    ChangeEmailRequest,
     ChangePasswordRequest,
     CheckEmail,
     EmailRequest,
@@ -34,6 +35,7 @@ SIGN_IN_PER_IP = Limit("sign_in.ip", max_hits=20, window_seconds=15 * 60)
 RESEND_PER_IP = Limit("resend_verification.ip", max_hits=10, window_seconds=60 * 60)
 FORGOT_PER_IP = Limit("forgot_password.ip", max_hits=10, window_seconds=60 * 60)
 USE_LINK_PER_IP = Limit("use_link.ip", max_hits=20, window_seconds=15 * 60)
+CHANGE_EMAIL_PER_IP = Limit("change_email.ip", max_hits=10, window_seconds=60 * 60)
 
 
 @router.post(
@@ -188,3 +190,35 @@ async def change_password(
         client=client,
     )
     set_session_cookie(response, token, max_age=max_age)
+
+
+@router.post(
+    "/change-email",
+    operation_id="auth_change_email",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(RateLimit(CHANGE_EMAIL_PER_IP, by=by_ip))],
+)
+async def change_email(
+    body: ChangeEmailRequest,
+    user: CurrentUser,
+    session: DbSession,
+    limiter: Limiter,
+    queue: Queue,
+    client: Client,
+) -> CheckEmail:
+    """Send a link to a new address. The email changes when it is used."""
+    await email_service.request_email_change(
+        session, user, body, limiter=limiter, queue=queue, client=client
+    )
+    return CheckEmail()
+
+
+@router.post(
+    "/confirm-email",
+    operation_id="auth_confirm_email",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(RateLimit(USE_LINK_PER_IP, by=by_ip))],
+)
+async def confirm_email(body: LinkRequest, session: DbSession, client: Client) -> None:
+    """Use a link to move the account to a new address. Works without a session."""
+    await email_service.confirm_email_change(session, body.token.get_secret_value(), client=client)

@@ -502,6 +502,103 @@
         }
       }
     },
+    "/api/v1/auth/change-email": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Change Email",
+        "description": "Send a link to a new address. The email changes when it is used.",
+        "operationId": "auth_change_email",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckEmail"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/confirm-email": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Confirm Email",
+        "description": "Use a link to move the account to a new address. Works without a session.",
+        "operationId": "auth_confirm_email",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/sign-up": {
       "post": {
         "tags": [
@@ -688,6 +785,140 @@
         }
       }
     },
+    "/api/v1/profile/photo": {
+      "get": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Get Photo",
+        "description": "Return the photo. Same origin, so pages can show it without a signed URL.",
+        "operationId": "profile_photo_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/webp": {}
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Upload Photo",
+        "description": "Replace the photo with a JPEG, PNG or WebP of up to 2 MB, sent as the whole body.",
+        "operationId": "profile_photo_upload",
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileDetails"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Remove Photo",
+        "description": "Delete the photo. Safe to repeat.",
+        "operationId": "profile_photo_remove",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/preferences": {
       "get": {
         "tags": [
@@ -783,6 +1014,23 @@
   },
   "components": {
     "schemas": {
+      "ChangeEmailRequest": {
+        "properties": {
+          "new_email": {
+            "$ref": "#/components/schemas/Email"
+          },
+          "current_password": {
+            "$ref": "#/components/schemas/ExistingPassword"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "new_email",
+          "current_password"
+        ],
+        "title": "ChangeEmailRequest"
+      },
       "ChangePasswordRequest": {
         "properties": {
           "current_password": {
@@ -889,6 +1137,7 @@
           "FORBIDDEN",
           "NOT_FOUND",
           "CONFLICT",
+          "EMAIL_TAKEN",
           "RATE_LIMITED",
           "PAYLOAD_TOO_LARGE",
           "UNSUPPORTED_FILE",
@@ -925,6 +1174,7 @@
         "type": "string",
         "enum": [
           "Enter an email like name@example.com.",
+          "That's already your email.",
           "Enter your name.",
           "Use 80 characters or fewer.",
           "Use a 10-digit Indian mobile number.",
@@ -941,6 +1191,7 @@
         "description": "Text shown beside a form field. The web forms get it through the generated client.",
         "x-enum-varnames": [
           "EMAIL_INVALID",
+          "EMAIL_UNCHANGED",
           "NAME_MISSING",
           "NAME_TOO_LONG",
           "PHONE_INVALID",
@@ -1036,6 +1287,17 @@
             "type": "boolean",
             "title": "Is Email Verified"
           },
+          "pending_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Email"
+          },
           "password_changed_on": {
             "anyOf": [
               {
@@ -1050,6 +1312,17 @@
           },
           "theme": {
             "$ref": "#/components/schemas/Theme"
+          },
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Url"
           }
         },
         "type": "object",
@@ -1058,8 +1331,10 @@
           "full_name",
           "email",
           "is_email_verified",
+          "pending_email",
           "password_changed_on",
-          "theme"
+          "theme",
+          "photo_url"
         ],
         "title": "Me",
         "description": "The signed-in user, for the app shell."
@@ -1213,6 +1488,17 @@
             "type": "string",
             "title": "Timezone"
           },
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Url"
+          },
           "member_since": {
             "type": "string",
             "format": "date",
@@ -1226,6 +1512,7 @@
           "city",
           "household_type",
           "timezone",
+          "photo_url",
           "member_since"
         ],
         "title": "ProfileDetails"

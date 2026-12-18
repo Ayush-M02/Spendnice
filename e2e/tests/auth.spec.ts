@@ -27,12 +27,14 @@ for (const [path, title] of PAGES) {
   });
 }
 
-test('an account can be created, verified, used and given a new password', async ({
+test('an account can be created, verified, used, given a new password and a new email', async ({
   page,
   browser,
 }, testInfo) => {
   // Once per run: the API limits how many accounts and emails one address can ask for.
   test.skip(testInfo.project.name !== 'desktop');
+  // A whole account's life, with four emails to wait for.
+  test.slow();
   const problems = watchForProblems(page);
   const id = crypto.randomUUID();
   const email = `e2e-${id}@example.com`;
@@ -117,8 +119,25 @@ test('an account can be created, verified, used and given a new password', async
     await other.close();
   });
 
+  await test.step('change the email, with a link sent to the new address', async () => {
+    const newEmail = `e2e-${id}-new@example.com`;
+    await page.goto('/profile');
+    await button(page, 'Edit profile').click();
+    await page.getByLabel('Email address').fill(newEmail);
+    await page.getByLabel('Current password').fill(lastPassword);
+    await button(page, 'Save changes').click();
+    await expect(toast(page, 'Check your inbox to confirm your new email.')).toBeVisible();
+    await expect(page.getByText(`Waiting for you to confirm ${newEmail}`)).toBeVisible();
+
+    await page.goto(await emailedLink(page, newEmail, 'Confirm your new email for Spendnice'));
+    await expect(heading(page, 'Your email has changed')).toBeVisible();
+    await page.getByRole('link', { name: 'Go to Profile' }).click();
+    await expect(page.getByText(newEmail)).toBeVisible();
+    await expect(page.getByText('Verified')).toBeVisible();
+  });
+
   await test.step('log out', async () => {
-    await page.reload();
+    await page.goto('/settings');
     await button(page, 'Log out').click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Log out' }).click();
     await expect(page).toHaveURL('/sign-in');

@@ -2,12 +2,13 @@
 
 from collections.abc import AsyncIterator, Iterator
 from contextlib import AsyncExitStack, asynccontextmanager, contextmanager
-from typing import TYPE_CHECKING, BinaryIO, Self
+from typing import IO, TYPE_CHECKING, Annotated, Self
 from urllib.parse import quote
 
 import aioboto3
 from aiobotocore.config import AioConfig
 from botocore.exceptions import BotoCoreError, ClientError
+from fastapi import Depends, Request
 
 from spendnice.core.config import Settings
 from spendnice.core.errors import ExternalServiceError
@@ -57,7 +58,7 @@ class Storage:
                 )
             yield cls(settings.s3_bucket, client, signing_client)
 
-    async def put_private(self, key: str, file: BinaryIO, *, content_type: str) -> None:
+    async def put_private(self, key: str, file: IO[bytes], *, content_type: str) -> None:
         """Store a file, encrypted at rest."""
         with _translate_errors("put"):
             await self._client.put_object(
@@ -97,6 +98,14 @@ class Storage:
                 },
                 ExpiresIn=SIGNED_URL_TTL_SECONDS,
             )
+
+
+def get_storage(request: Request) -> Storage:
+    storage: Storage = request.app.state.storage
+    return storage
+
+
+Store = Annotated[Storage, Depends(get_storage)]
 
 
 @contextmanager

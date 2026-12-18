@@ -59,8 +59,10 @@ async def test_signs_in_with_a_protected_cookie(
         "full_name": "Ananya Iyer",
         "email": EMAIL,
         "is_email_verified": False,
+        "pending_email": None,
         "password_changed_on": "2026-11-30",
         "theme": "system",
+        "photo_url": None,
     }
     async with session_factory() as session:
         stored = (await session.scalars(select(UserSession.token_hash))).one()

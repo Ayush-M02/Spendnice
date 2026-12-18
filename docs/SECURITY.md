@@ -24,10 +24,11 @@ Spendnice holds bank statements and spending history: treat every byte as sensit
 | Session fixation | New session on every sign-in; old one deleted |
 | Sign out | Deletes the session row and clears the cookie. Password change deletes all other sessions and gives this one a new token |
 | Brute force | Rate limit by IP and by email (§7) plus backoff per email: after 10 failures, lock for 15 minutes (`sign_in_attempts`). Same message for unknown email and wrong password: "Email or password is incorrect." Constant-time comparison; hash a dummy password when the user does not exist so timing is equal. "Too many attempts" must behave the same for unknown emails, so it does not reveal who has an account |
-| Tokens (verify, reset, change email) | Random, stored hashed, single use, expire in 24 h (verify) and 1 h (reset). Sent only by email. The worker creates the token as it sends, so a raw token is never in a job or a log. Links carry it after `#`, which browsers do not send to servers, and opening a link changes nothing until the page posts it. Forgot-password always answers "If that email exists, we've sent a link." |
+| Tokens (verify, reset, change email) | Random, stored hashed, single use, expire in 24 h (verify, change email) and 1 h (reset). Sent only by email. The worker creates the token as it sends, so a raw token is never in a job or a log. Links carry it after `#`, which browsers do not send to servers, and opening a link changes nothing until the page posts it. Forgot-password always answers "If that email exists, we've sent a link." |
 | Using a link | Posting it uses it up, and cancels the user's other links of that kind. A reset cancels links of every kind, ends every session, verifies the email and lifts a sign-in lock. An expired verification link can be swapped for a new one, sent to the same address, for 7 days |
 | Email content | Never includes text a user typed, such as a name: anyone can enter a stranger's address, so it would let them send their own words from our domain. A password change or reset is always followed by an email saying so |
 | Re-authentication | Changing email or password, exporting all data and deleting the account require the current password |
+| Changing email | `POST /auth/change-email` takes the new address and the current password, saves the address as `users.pending_email` and voids earlier change-email links, so only the newest can finish. It always answers 202. The worker emails the new address a link, or, if that address already has an account, a note saying so with no link; the old address gets a notice with a way to reset the password. `POST /auth/confirm-email` uses the link (signed in or not), checks the address is still free (409 `EMAIL_TAKEN` otherwise), marks it verified, and voids every other link, which went to the old address. Sessions stay signed in. Resetting or changing the password cancels a waiting change. Addresses are never logged |
 | Mobile app (after launch) | Same opaque session token, kept in the device's secure storage (Keychain/Keystore) and sent in an `Authorization` header. Design this, including how it passes the CSRF check, before the app is built |
 | 2FA | Plan TOTP (pyotp) later; not in v1 |
 
@@ -69,7 +70,7 @@ Two kinds: **statements** (PDF, CSV, XLS, XLSX ≤ 10 MB) and **attachments** (J
 10. **PDF:** `pdfplumber` text and table extraction only. Never render or execute embedded content. Cap pages and characters per page.
 11. **PDF password:** sent once over HTTPS to `POST /imports/{id}/password`, encrypted with AES-256-GCM (`core/crypto.py`, key from env, key id prefix for rotation) into the job's arguments, decrypted only in worker memory, never written to a table, never logged (redacted by name), and the finished job is deleted.
 12. **Delete the statement** in a `finally` block once extraction finishes or fails for good (`needs_password` keeps it until the password arrives); the bucket lifecycle deletes `statements/` objects older than 24 h as a backstop.
-13. **Images:** re-encode profile photos with Pillow (strip EXIF and GPS), cap pixel dimensions (`Image.MAX_IMAGE_PIXELS`).
+13. **Images:** profile photos are sent as the raw request body (`PUT /profile/photo`), not a form, so the session and limits are checked before any of it is read. Pillow refuses images over 50 million pixels from the header alone, before decoding, turns them upright from EXIF, crops them square, shrinks them to at most 512 px and saves a new WebP, which leaves EXIF, GPS and everything else behind. Each photo gets a new key (`profile-photos/{user_id}/{uuid}`); the old object is deleted after the commit. `GET /profile/photo` streams it to its owner only, same origin, `Cache-Control: private, no-store`.
 14. **Optional:** ClamAV scan of attachments in the worker.
 
 ## 6. Output safety
@@ -87,6 +88,8 @@ Two kinds: **statements** (PDF, CSV, XLS, XLSX ≤ 10 MB) and **attachments** (J
 | Sign up, forgot password, resend verification | 3 per hour per email, 10 per hour per IP |
 | Using an emailed link | 20 per 15 min per IP |
 | Change password | 5 per 15 min per user |
+| Change email | 5 per hour per user, 10 per hour per IP |
+| Profile photo upload | 10 per hour per user |
 | Statement upload | 10 per hour per user, 1 in progress at a time |
 | Attachment upload | 60 per hour per user |
 | Export | 10 per hour per user |

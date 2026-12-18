@@ -17,6 +17,7 @@ class ErrorCode(StrEnum):
     FORBIDDEN = "FORBIDDEN"
     NOT_FOUND = "NOT_FOUND"
     CONFLICT = "CONFLICT"
+    EMAIL_TAKEN = "EMAIL_TAKEN"
     RATE_LIMITED = "RATE_LIMITED"
     PAYLOAD_TOO_LARGE = "PAYLOAD_TOO_LARGE"
     UNSUPPORTED_FILE = "UNSUPPORTED_FILE"
@@ -33,6 +34,7 @@ class FieldMessage(StrEnum):
     """Text shown beside a form field. The web forms get it through the generated client."""
 
     EMAIL_INVALID = "Enter an email like name@example.com."
+    EMAIL_UNCHANGED = "That's already your email."
     NAME_MISSING = "Enter your name."
     NAME_TOO_LONG = "Use 80 characters or fewer."
     PHONE_INVALID = "Use a 10-digit Indian mobile number."
@@ -66,6 +68,7 @@ USER_MESSAGES: Final[Mapping[ErrorCode, str]] = {
     ErrorCode.FORBIDDEN: "You can't do that.",
     ErrorCode.NOT_FOUND: "We couldn't find that.",
     ErrorCode.CONFLICT: "That conflicts with something already saved. Refresh and try again.",
+    ErrorCode.EMAIL_TAKEN: "Another account now uses this email, so we can't move yours to it.",
     ErrorCode.RATE_LIMITED: "Too many attempts. Wait a little while and try again.",
     ErrorCode.PAYLOAD_TOO_LARGE: "That file is too large.",
     ErrorCode.UNSUPPORTED_FILE: "We can't read this type of file.",

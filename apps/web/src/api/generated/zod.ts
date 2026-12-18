@@ -183,6 +183,47 @@ export const AuthChangePasswordResponse = zod.void()
 
 
 /**
+ * Send a link to a new address. The email changes when it is used.
+ * @summary Change Email
+ */
+export const authChangeEmailBodyNewEmailMax = 254;
+
+
+export const authChangeEmailBodyNewEmailRegExp = new RegExp('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+export const authChangeEmailBodyCurrentPasswordMin = 1;
+export const authChangeEmailBodyCurrentPasswordMax = 128;
+
+
+
+export const AuthChangeEmailBody = zod.object({
+  "new_email": zod.string().max(authChangeEmailBodyNewEmailMax).regex(authChangeEmailBodyNewEmailRegExp),
+  "current_password": zod.string().min(authChangeEmailBodyCurrentPasswordMin).max(authChangeEmailBodyCurrentPasswordMax)
+})
+
+export const authChangeEmailResponseNextStepDefault = `check_email`;
+
+export const AuthChangeEmailResponse = zod.object({
+  "next_step": zod.literal("check_email").default(authChangeEmailResponseNextStepDefault).meta({ title: 'Next Step' })
+}).describe('The same whether or not the email has an account.')
+
+
+/**
+ * Use a link to move the account to a new address. Works without a session.
+ * @summary Confirm Email
+ */
+export const authConfirmEmailBodyTokenMin = 1;
+export const authConfirmEmailBodyTokenMax = 100;
+
+
+
+export const AuthConfirmEmailBody = zod.object({
+  "token": zod.string().min(authConfirmEmailBodyTokenMin).max(authConfirmEmailBodyTokenMax)
+})
+
+export const AuthConfirmEmailResponse = zod.void()
+
+
+/**
  * Create an account. It does not sign in, because that would reveal a taken email.
  * @summary Sign Up
  */
@@ -220,8 +261,10 @@ export const AuthMeResponse = zod.object({
   "full_name": zod.string(),
   "email": zod.string(),
   "is_email_verified": zod.boolean(),
+  "pending_email": zod.union([zod.string(),zod.null()]),
   "password_changed_on": zod.union([zod.iso.date(),zod.null()]),
-  "theme": zod.enum(['light', 'dark', 'system'])
+  "theme": zod.enum(['light', 'dark', 'system']),
+  "photo_url": zod.union([zod.string(),zod.null()])
 }).describe('The signed-in user, for the app shell.')
 
 
@@ -235,6 +278,7 @@ export const ProfileGetResponse = zod.object({
   "city": zod.union([zod.string(),zod.null()]),
   "household_type": zod.union([zod.enum(['college_student', 'young_professional', 'married_couple', 'family', 'freelancer']),zod.null()]),
   "timezone": zod.string(),
+  "photo_url": zod.union([zod.string(),zod.null()]),
   "member_since": zod.iso.date()
 })
 
@@ -264,8 +308,38 @@ export const ProfileUpdateResponse = zod.object({
   "city": zod.union([zod.string(),zod.null()]),
   "household_type": zod.union([zod.enum(['college_student', 'young_professional', 'married_couple', 'family', 'freelancer']),zod.null()]),
   "timezone": zod.string(),
+  "photo_url": zod.union([zod.string(),zod.null()]),
   "member_since": zod.iso.date()
 })
+
+
+/**
+ * Return the photo. Same origin, so pages can show it without a signed URL.
+ * @summary Get Photo
+ */
+export const ProfilePhotoGetResponse = zod.unknown()
+
+
+/**
+ * Replace the photo with a JPEG, PNG or WebP of up to 2 MB, sent as the whole body.
+ * @summary Upload Photo
+ */
+export const ProfilePhotoUploadResponse = zod.object({
+  "full_name": zod.string(),
+  "phone": zod.union([zod.string(),zod.null()]),
+  "city": zod.union([zod.string(),zod.null()]),
+  "household_type": zod.union([zod.enum(['college_student', 'young_professional', 'married_couple', 'family', 'freelancer']),zod.null()]),
+  "timezone": zod.string(),
+  "photo_url": zod.union([zod.string(),zod.null()]),
+  "member_since": zod.iso.date()
+})
+
+
+/**
+ * Delete the photo. Safe to repeat.
+ * @summary Remove Photo
+ */
+export const ProfilePhotoRemoveResponse = zod.void()
 
 
 /**

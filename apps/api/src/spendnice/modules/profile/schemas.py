@@ -25,4 +25,6 @@ class ProfileDetails(BaseModel):
     city: str | None
     household_type: HouseholdType | None
     timezone: str
+    # Changes whenever the photo does, so browsers never show an old one.
+    photo_url: str | None
     member_since: date

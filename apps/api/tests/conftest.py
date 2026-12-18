@@ -6,6 +6,7 @@ import json
 import logging
 from collections.abc import AsyncIterator, Callable, Iterator, Mapping
 
+import aioboto3
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -92,7 +93,19 @@ async def session_factory(database: Database) -> AsyncIterator[SessionFactory]:
 
 
 @pytest.fixture(scope="session")
-async def running_app(settings: Settings) -> AsyncIterator[FastAPI]:
+async def bucket(settings: Settings) -> str:
+    """Create the bucket, as the stack's `create-bucket` service does."""
+    session = aioboto3.Session("minio", "minio-secret", region_name=settings.s3_region)
+    async with session.client("s3", endpoint_url=settings.s3_endpoint_url) as client:
+        await client.create_bucket(
+            Bucket=settings.s3_bucket,
+            CreateBucketConfiguration={"LocationConstraint": "ap-south-1"},
+        )
+    return settings.s3_bucket
+
+
+@pytest.fixture(scope="session")
+async def running_app(settings: Settings, bucket: str) -> AsyncIterator[FastAPI]:
     app = create_app(settings)
     async with app.router.lifespan_context(app):
         yield app

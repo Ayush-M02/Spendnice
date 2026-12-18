@@ -14,7 +14,7 @@ const user: Me = {
   full_name: 'Ananya Iyer',
   email: 'a@example.com',
   is_email_verified: true,
-  password_changed_on: null,
+  password_changed_on: '2026-12-01',
   theme: 'system',
   pending_email: null,
   photo_url: null,
@@ -169,4 +169,11 @@ it('shows the photo, which can be removed', async () => {
   await press('Remove');
   expect(await screen.findByText('Photo removed')).toBeVisible();
   expect(sentTo()).toEqual(['DELETE /api/v1/profile/photo']);
+});
+
+it('keeps the email as it is for people with no password yet', async () => {
+  show(filled, { ...user, password_changed_on: null });
+  await press('Edit profile');
+  expect(screen.getByLabelText('Email address')).toHaveAttribute('readonly');
+  expect(screen.getByText('To change it, first add a password in Settings.')).toBeVisible();
 });

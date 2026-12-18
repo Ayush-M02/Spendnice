@@ -184,7 +184,7 @@ Screens, as in the final design: sign in, sign up, check your email, email verif
 - **Sign up:** name, email, password (12 characters or more, with a strength hint). Links to the Terms and Privacy Policy. Always leads to "Check your email", which has **Resend email** (once a minute), **Use a different email** and **Sign in**. People can sign in before verifying, but must verify before uploading statements.
 - **Sign in:** "Keep me signed in" is ticked by default. Bad credentials: "Email or password is incorrect." Too many attempts: sign-in pauses for 15 minutes and suggests a password reset.
 - **Links:** verification works for 24 hours and reset for 1 hour, once each. An expired or used link offers a new one.
-- **Google:** "Continue with Google" shows only when Google sign-in is set up.
+- **Google:** "Continue with Google" shows only when Google sign-in is set up. It appears under the sign-in and sign-up forms, follows "Keep me signed in", and creates an account on first use (no password; Settings offers to email a link to add one). If Google sends the person back, sign-in explains why: cancelled, an email Google has not verified, or anything else.
 
 ## 10. States every screen must have
 Loading (skeletons), empty, error (with retry), validation errors inline, success toasts, confirmation dialogs for destructive actions (delete, cancel upload, log out, delete account).

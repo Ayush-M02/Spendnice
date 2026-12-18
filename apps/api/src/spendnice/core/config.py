@@ -96,6 +96,10 @@ class Settings(_EnvSettings):
     smtp_username: str | None = None
     smtp_password: SecretStr | None = None
 
+    # Google sign-in stays hidden until both are set.
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
+
     @field_validator("timezone_default")
     @classmethod
     def _known_timezone(cls, value: str) -> str:
@@ -126,6 +130,12 @@ class Settings(_EnvSettings):
             raise ValueError("SMTP_SECURITY must be starttls or tls")
         if self.is_production and self.mail_from.email.endswith("@example.com"):
             raise ValueError("MAIL_FROM must be a real address")
+        return self
+
+    @model_validator(mode="after")
+    def _google_pair(self) -> Self:
+        if (self.google_client_id is None) != (self.google_client_secret is None):
+            raise ValueError("set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither")
         return self
 
     @property

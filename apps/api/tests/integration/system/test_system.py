@@ -34,6 +34,7 @@ async def test_config_publishes_the_limits(client: AsyncClient) -> None:
         "max_profile_photo_bytes": limits.MAX_PROFILE_PHOTO_BYTES,
         "max_transaction_paise": 1_000_000_000,
         "earliest_transaction_date": "2026-09-01",
+        "google_sign_in": False,
     }
 
 

@@ -25,7 +25,7 @@ export const SystemReadyResponse = zod.object({
 
 
 /**
- * Return limits the web shows as hints.
+ * Return limits the web shows as hints, and which ways to sign in are on.
  * @summary Config
  */
 export const SystemConfigResponse = zod.object({
@@ -33,7 +33,8 @@ export const SystemConfigResponse = zod.object({
   "max_attachment_bytes": zod.int(),
   "max_profile_photo_bytes": zod.int(),
   "max_transaction_paise": zod.int(),
-  "earliest_transaction_date": zod.iso.date()
+  "earliest_transaction_date": zod.iso.date(),
+  "google_sign_in": zod.boolean()
 }).describe('Limits the web shows as hints. The API enforces them.')
 
 
@@ -221,6 +222,19 @@ export const AuthConfirmEmailBody = zod.object({
 })
 
 export const AuthConfirmEmailResponse = zod.void()
+
+
+/**
+ * Send the browser to Google. A link to follow, not a call: 404 until Google is set up.
+ * @summary Google Start
+ */
+export const authGoogleStartQueryKeepSignedInDefault = true;
+
+export const AuthGoogleStartQueryParams = zod.object({
+  "keep_signed_in": zod.boolean().default(authGoogleStartQueryKeepSignedInDefault)
+})
+
+export const AuthGoogleStartResponse = zod.void()
 
 
 /**

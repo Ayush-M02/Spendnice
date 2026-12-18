@@ -22,15 +22,25 @@ EXPIRED_LINK_MEMORY = timedelta(days=7)
 
 
 async def insert_user(
-    session: AsyncSession, *, email: str, password_hash: str, now: datetime
+    session: AsyncSession,
+    *,
+    email: str,
+    password_hash: str | None,
+    now: datetime,
+    google_sub: str | None = None,
 ) -> uuid.UUID | None:
-    """Add a user, or return None if the email is taken, even by a request racing this one."""
+    """Add a user, or return None if the email is taken, even by a request racing this one.
+
+    With `google_sub` the email counts as verified: Google said so.
+    """
     return await session.scalar(
         insert(User)
         .values(
             id=uuid.uuid4(),
             email=email,
             password_hash=password_hash,
+            google_sub=google_sub,
+            email_verified_at=now if google_sub else None,
             password_changed_at=now,
             terms_accepted_at=now,
         )
@@ -41,6 +51,10 @@ async def insert_user(
 
 async def find_user(session: AsyncSession, user_id: uuid.UUID) -> User | None:
     return await session.scalar(select(User).where(User.id == user_id))
+
+
+async def find_user_by_google_sub(session: AsyncSession, google_sub: str) -> User | None:
+    return await session.scalar(select(User).where(User.google_sub == google_sub))
 
 
 async def find_user_by_email(session: AsyncSession, email: str) -> User | None:

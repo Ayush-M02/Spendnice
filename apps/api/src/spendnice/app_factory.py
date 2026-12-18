@@ -14,6 +14,7 @@ from spendnice.core.config import Settings
 from spendnice.core.csrf import CsrfMiddleware
 from spendnice.core.db import Database
 from spendnice.core.error_handlers import register_error_handlers
+from spendnice.core.google import GoogleOidc
 from spendnice.core.logging import configure_logging
 from spendnice.core.middleware import (
     AccessLogMiddleware,
@@ -52,6 +53,17 @@ def create_app(settings: Settings) -> FastAPI:
                 app.state.session_factory = database.session_factory
                 app.state.rate_limiter = RateLimiter(database.session_factory, settings.hash_key)
                 app.state.hash_key = settings.hash_key
+                app.state.key_ring = settings.key_ring
+                app.state.google = (
+                    GoogleOidc(
+                        http_client,
+                        client_id=settings.google_client_id,
+                        client_secret=settings.google_client_secret,
+                        app_origin=settings.app_origin,
+                    )
+                    if settings.google_client_id and settings.google_client_secret
+                    else None
+                )
                 app.state.breached_passwords = BreachedPasswords(http_client)
                 app.state.storage = storage
                 app.state.task_queue = TaskQueue(task_app)

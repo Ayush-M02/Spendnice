@@ -4,6 +4,7 @@ import type { Me, PreferencesDetails } from '@/api';
 import { Chip } from '@/components/ui/Chip';
 import { formatDate } from '@/lib/format';
 
+import { AddPassword } from './AddPassword';
 import { ChangePassword } from './ChangePassword';
 import { LogOut } from './LogOut';
 import { NotificationSettings } from './NotificationSettings';
@@ -28,11 +29,13 @@ export function Settings({ user, preferences }: SettingsProps) {
         <SettingsRow
           icon={<KeyRound />}
           title="Password"
-          {...(user.password_changed_on && {
-            description: `Last changed ${formatDate(user.password_changed_on)}`,
-          })}
+          description={
+            user.password_changed_on
+              ? `Last changed ${formatDate(user.password_changed_on)}`
+              : 'You sign in with Google. Add a password to sign in with your email too.'
+          }
         >
-          <ChangePassword />
+          {user.password_changed_on ? <ChangePassword /> : <AddPassword email={user.email} />}
         </SettingsRow>
         <h3 className="mt-4 text-body-strong">Email preferences</h3>
         <PreferenceToggle

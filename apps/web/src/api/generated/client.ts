@@ -271,6 +271,7 @@ export interface PublicConfig {
   max_profile_photo_bytes: number;
   max_transaction_paise: number;
   earliest_transaction_date: string;
+  google_sign_in: boolean;
 }
 
 export interface ResetPasswordRequest {
@@ -289,6 +290,10 @@ export interface SignUpRequest {
   email: Email;
   password: NewPassword;
 }
+
+export type AuthGoogleStartParams = {
+  keep_signed_in?: boolean;
+};
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
@@ -568,7 +573,7 @@ export const getSystemConfigUrl = () => {
 }
 
 /**
- * Return limits the web shows as hints.
+ * Return limits the web shows as hints, and which ways to sign in are on.
  * @summary Config
  */
 export const systemConfig = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PublicConfig> => {
@@ -617,7 +622,7 @@ export type SystemConfigQueryError = ErrorType<ErrorEnvelope>
 
 
 /**
- * Return limits the web shows as hints.
+ * Return limits the web shows as hints, and which ways to sign in are on.
  * @summary Config
  */
 export function useSystemConfig<TData = Awaited<ReturnType<typeof systemConfig>>, TError = ErrorType<ErrorEnvelope>>(
@@ -631,7 +636,7 @@ export function useSystemConfig<TData = Awaited<ReturnType<typeof systemConfig>>
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof systemConfig>>, TError> }
 /**
- * Return limits the web shows as hints.
+ * Return limits the web shows as hints, and which ways to sign in are on.
  * @summary Config
  */
 export function useSystemConfig<TData = Awaited<ReturnType<typeof systemConfig>>, TError = ErrorType<ErrorEnvelope>>(
@@ -645,7 +650,7 @@ export function useSystemConfig<TData = Awaited<ReturnType<typeof systemConfig>>
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof systemConfig>>, TError> }
 /**
- * Return limits the web shows as hints.
+ * Return limits the web shows as hints, and which ways to sign in are on.
  * @summary Config
  */
 export function useSystemConfig<TData = Awaited<ReturnType<typeof systemConfig>>, TError = ErrorType<ErrorEnvelope>>(
@@ -653,7 +658,7 @@ export function useSystemConfig<TData = Awaited<ReturnType<typeof systemConfig>>
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof systemConfig>>, TError> }
 /**
- * Return limits the web shows as hints.
+ * Return limits the web shows as hints, and which ways to sign in are on.
  * @summary Config
  */
 export function useSystemConfig<TData = Awaited<ReturnType<typeof systemConfig>>, TError = ErrorType<ErrorEnvelope>>(
@@ -1433,6 +1438,128 @@ export const useAuthConfirmEmail = <TError = ErrorType<ErrorEnvelope>,
       > => {
       return useMutation(getAuthConfirmEmailMutationOptions(options), queryClient);
     }
+
+export const getAuthGoogleStartUrl = (params?: AuthGoogleStartParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/auth/google/start?${stringifiedParams}` : `/api/v1/auth/google/start`
+}
+
+/**
+ * Send the browser to Google. A link to follow, not a call: 404 until Google is set up.
+ * @summary Google Start
+ */
+export const authGoogleStart = async (params?: AuthGoogleStartParams, options?: Parameters<typeof apiFetch>[1]): Promise<unknown> => {
+
+  return apiFetch<unknown>(getAuthGoogleStartUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAuthGoogleStartQueryKey = (params?: AuthGoogleStartParams,) => {
+    const queryKey = [
+    `/api/v1/auth/google/start`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof authGoogleStart>>, ErrorType<void | ErrorEnvelope>>;
+    }
+
+
+export const getAuthGoogleStartQueryOptions = <TData = Awaited<ReturnType<typeof authGoogleStart>>, TError = ErrorType<void | ErrorEnvelope>>(params?: AuthGoogleStartParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authGoogleStart>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAuthGoogleStartQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof authGoogleStart>>> = ({ signal }) => authGoogleStart(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof authGoogleStart>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authGoogleStart>>, TError> }
+}
+
+export type AuthGoogleStartQueryResult = NonNullable<Awaited<ReturnType<typeof authGoogleStart>>>
+export type AuthGoogleStartQueryError = ErrorType<void | ErrorEnvelope>
+
+
+/**
+ * Send the browser to Google. A link to follow, not a call: 404 until Google is set up.
+ * @summary Google Start
+ */
+export function useAuthGoogleStart<TData = Awaited<ReturnType<typeof authGoogleStart>>, TError = ErrorType<void | ErrorEnvelope>>(
+ params: undefined |  AuthGoogleStartParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof authGoogleStart>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof authGoogleStart>>,
+          TError,
+          Awaited<ReturnType<typeof authGoogleStart>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authGoogleStart>>, TError> }
+/**
+ * Send the browser to Google. A link to follow, not a call: 404 until Google is set up.
+ * @summary Google Start
+ */
+export function useAuthGoogleStart<TData = Awaited<ReturnType<typeof authGoogleStart>>, TError = ErrorType<void | ErrorEnvelope>>(
+ params?: AuthGoogleStartParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authGoogleStart>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof authGoogleStart>>,
+          TError,
+          Awaited<ReturnType<typeof authGoogleStart>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authGoogleStart>>, TError> }
+/**
+ * Send the browser to Google. A link to follow, not a call: 404 until Google is set up.
+ * @summary Google Start
+ */
+export function useAuthGoogleStart<TData = Awaited<ReturnType<typeof authGoogleStart>>, TError = ErrorType<void | ErrorEnvelope>>(
+ params?: AuthGoogleStartParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authGoogleStart>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authGoogleStart>>, TError> }
+/**
+ * Send the browser to Google. A link to follow, not a call: 404 until Google is set up.
+ * @summary Google Start
+ */
+export function useAuthGoogleStart<TData = Awaited<ReturnType<typeof authGoogleStart>>, TError = ErrorType<void | ErrorEnvelope>>(
+ params?: AuthGoogleStartParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authGoogleStart>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authGoogleStart>>, TError> } {
+
+  const queryOptions = getAuthGoogleStartQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authGoogleStart>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getAuthSignUpUrl = () => {
 

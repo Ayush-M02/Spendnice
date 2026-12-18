@@ -18,3 +18,5 @@ class PublicConfig(BaseModel):
     max_profile_photo_bytes: int
     max_transaction_paise: int
     earliest_transaction_date: date
+    # Whether to show "Continue with Google".
+    google_sign_in: bool

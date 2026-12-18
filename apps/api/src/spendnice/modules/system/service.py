@@ -16,7 +16,7 @@ async def check_ready(database: Database) -> None:
         raise ServiceUnavailableError("database did not answer") from exc
 
 
-def public_config() -> PublicConfig:
+def public_config(*, google_sign_in: bool) -> PublicConfig:
     """Return the limits that are safe to publish."""
     return PublicConfig(
         max_statement_bytes=limits.MAX_STATEMENT_BYTES,
@@ -24,4 +24,5 @@ def public_config() -> PublicConfig:
         max_profile_photo_bytes=limits.MAX_PROFILE_PHOTO_BYTES,
         max_transaction_paise=limits.MAX_TRANSACTION_PAISE,
         earliest_transaction_date=limits.EARLIEST_TRANSACTION_DATE,
+        google_sign_in=google_sign_in,
     )

@@ -37,6 +37,16 @@ export function ButtonLink({ variant, size, className, ...props }: ButtonLinkPro
   return <Link className={button({ variant, size, className })} {...props} />;
 }
 
+interface ButtonAnchorProps extends ComponentProps<'a'>, VariantProps<typeof button> {
+  href: string;
+}
+
+/** A plain link that looks like a button, for addresses outside the app's pages, such as the
+ * API's redirects. The browser loads them in full. */
+export function ButtonAnchor({ variant, size, className, ...props }: ButtonAnchorProps) {
+  return <a className={button({ variant, size, className })} {...props} />;
+}
+
 export function Button({
   variant,
   size,

@@ -95,7 +95,7 @@
           "system"
         ],
         "summary": "Config",
-        "description": "Return limits the web shows as hints.",
+        "description": "Return limits the web shows as hints, and which ways to sign in are on.",
         "operationId": "system_config",
         "responses": {
           "200": {
@@ -574,6 +574,53 @@
         },
         "responses": {
           "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/google/start": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Google Start",
+        "description": "Send the browser to Google. A link to follow, not a call: 404 until Google is set up.",
+        "operationId": "auth_google_start",
+        "parameters": [
+          {
+            "name": "keep_signed_in",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Keep Signed In"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
             "description": "Successful Response"
           },
           "4XX": {
@@ -1580,6 +1627,10 @@
             "type": "string",
             "format": "date",
             "title": "Earliest Transaction Date"
+          },
+          "google_sign_in": {
+            "type": "boolean",
+            "title": "Google Sign In"
           }
         },
         "type": "object",
@@ -1588,7 +1639,8 @@
           "max_attachment_bytes",
           "max_profile_photo_bytes",
           "max_transaction_paise",
-          "earliest_transaction_date"
+          "earliest_transaction_date",
+          "google_sign_in"
         ],
         "title": "PublicConfig",
         "description": "Limits the web shows as hints. The API enforces them."

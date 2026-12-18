@@ -16,6 +16,8 @@ from tests.support import PRODUCTION_MAIL, make_settings, random_key
         ("env", "prod"),
         ("mail_from", "not an address"),
         ("smtp_username", "user-without-a-password"),
+        ("google_client_id", "id-without-a-secret"),
+        ("google_client_secret", "secret-without-an-id"),
         ("env", "production"),  # still on the local mail settings
     ],
 )

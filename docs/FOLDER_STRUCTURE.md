@@ -56,6 +56,7 @@ spendnice/
 │   │   │   ├── storage.py           # put_private, open_stream, delete, signed_get_url; Store dependency
 │   │   │   ├── uploads.py           # received_file: a request body read with a byte cap
 │   │   │   ├── urls.py              # API_PREFIX, for code that writes its own URLs
+│   │   │   ├── google.py            # Google OpenID Connect: authorisation URL, code exchange, ID token checks
 │   │   │   ├── crypto.py            # AES-256-GCM encrypt/decrypt with key ids
 │   │   │   ├── file_types.py        # magic-byte sniffing and allowlists
 │   │   │   ├── csv_safe.py          # CSV writer with formula-injection escaping
@@ -75,6 +76,7 @@ spendnice/
 │   │   │   │   ├── link_service.py  # verify, resend, forgot, reset
 │   │   │   │   ├── password_service.py  # change password
 │   │   │   │   ├── email_service.py # change email, confirm the new one
+│   │   │   │   ├── google_service.py  # Google flow cookie, linking a Google identity
 │   │   │   │   ├── tasks.py         # auth.send_email
 │   │   │   │   └── domain/          # session_rules.py, emails.py (what each email says)
 │   │   │   ├── profile/             # photo.py: re-encode uploaded photos with Pillow

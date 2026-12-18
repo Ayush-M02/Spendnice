@@ -49,14 +49,19 @@ def sign_in_attempts_key(hash_key: bytes, email: str) -> str:
 
 
 async def create_user(
-    session: AsyncSession, *, email: str, password_hash: str, client: ClientInfo
+    session: AsyncSession,
+    *,
+    email: str,
+    password_hash: str | None,
+    client: ClientInfo,
+    google_sub: str | None = None,
 ) -> SignUpOutcome:
     """Add an account in the caller's transaction, unless the email has one.
 
-    After committing, pass the result to `send_sign_up_email`.
+    After committing, pass the result to `send_sign_up_email`, unless Google vouched for it.
     """
     user_id = await repository.insert_user(
-        session, email=email, password_hash=password_hash, now=utc_now()
+        session, email=email, password_hash=password_hash, now=utc_now(), google_sub=google_sub
     )
     is_new = user_id is not None
     if not is_new:
@@ -110,8 +115,6 @@ async def sign_in(
         await _record_failure(session, email_hash, client=client, user_id=user.id if user else None)
         raise _bad_credentials()
 
-    now = utc_now()
-    token, lifetime = new_token(), session_lifetime(keep_signed_in=request.keep_signed_in)
     async with session.begin():
         latest = await repository.lock_user(session, user.id)
         # The password may have changed, or the account gone, while we were hashing.
@@ -119,21 +122,43 @@ async def sign_in(
             raise _bad_credentials()
         if check.new_hash is not None:
             latest.password_hash = check.new_hash
-        if replaced_token is not None:
-            await repository.delete_session(session, hash_token(replaced_token))
         await repository.clear_failures(session, email_hash)
-        session.add(
-            UserSession(
-                user_id=user.id,
-                token_hash=hash_token(token),
-                created_at=now,
-                last_seen_at=now,
-                expires_at=now + lifetime,
-                ip_hash=client.ip_hash,
-                user_agent=client.user_agent,
-            )
+        started = await start_session(
+            session,
+            user.id,
+            keep_signed_in=request.keep_signed_in,
+            client=client,
+            replaced_token=replaced_token,
         )
         record_audit_event(session, "auth.sign_in", client=client, user_id=user.id)
+    return started
+
+
+async def start_session(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    keep_signed_in: bool,
+    client: ClientInfo,
+    replaced_token: str | None,
+) -> tuple[str, timedelta]:
+    """Add a session in the caller's transaction. Returns its token and lifetime."""
+    now = utc_now()
+    token, lifetime = new_token(), session_lifetime(keep_signed_in=keep_signed_in)
+    # A new session id for every sign-in, so a planted cookie cannot be carried over.
+    if replaced_token is not None:
+        await repository.delete_session(session, hash_token(replaced_token))
+    session.add(
+        UserSession(
+            user_id=user_id,
+            token_hash=hash_token(token),
+            created_at=now,
+            last_seen_at=now,
+            expires_at=now + lifetime,
+            ip_hash=client.ip_hash,
+            user_agent=client.user_agent,
+        )
+    )
     return token, lifetime
 
 

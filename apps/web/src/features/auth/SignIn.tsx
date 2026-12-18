@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 
 import { schemas, useAuthSignIn } from '@/api';
 import { Banner } from '@/components/ui/Banner';
@@ -13,8 +13,16 @@ import { useFormMutation } from '@/lib/api/formMutation';
 import { AuthForm } from './AuthForm';
 import { AuthHeading } from './AuthHeading';
 import { AuthLink } from './AuthLink';
+import type { GoogleProblem } from './GoogleButton';
+import { GOOGLE_PROBLEMS, GoogleButton } from './GoogleButton';
 
-export function SignIn() {
+interface SignInProps {
+  withGoogle: boolean;
+  /** Why Google sent the person back here, if it did. */
+  googleProblem?: GoogleProblem | undefined;
+}
+
+export function SignIn({ withGoogle, googleProblem }: SignInProps) {
   const router = useRouter();
   const form = useForm({
     resolver: formResolver(schemas.AuthSignInBody),
@@ -28,11 +36,15 @@ export function SignIn() {
     onSuccess: () => router.replace('/wallet'),
   });
   const { errors } = form.formState;
+  const keepSignedIn = useWatch({ control: form.control, name: 'keep_signed_in' });
   const isLimited = signIn.problem?.code === 'RATE_LIMITED';
 
   return (
     <>
       <AuthHeading title="Welcome back">Sign in to see where your money went.</AuthHeading>
+      {googleProblem && !signIn.problem && (
+        <Banner variant="error">{GOOGLE_PROBLEMS[googleProblem]}</Banner>
+      )}
       {signIn.problem && (
         <Banner variant={isLimited ? 'warning' : 'error'}>
           {signIn.problem.message}
@@ -74,6 +86,7 @@ export function SignIn() {
           <AuthLink href="/forgot-password">Forgot password?</AuthLink>
         </div>
       </AuthForm>
+      {withGoogle && <GoogleButton keepSignedIn={keepSignedIn !== false} />}
       <p className="text-center text-ink-2">
         New to Spendnice? <AuthLink href="/sign-up">Create an account</AuthLink>
       </p>

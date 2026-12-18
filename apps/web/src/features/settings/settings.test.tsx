@@ -161,3 +161,19 @@ it('asks before logging out, then leaves the app', async () => {
   await vi.waitFor(() => expect(router.replace).toHaveBeenCalledWith('/sign-in'));
   expect(sent()).toEqual([['POST', '/api/v1/auth/sign-out', undefined]]);
 });
+
+it('offers people who only use Google a link to set a password', async () => {
+  fetchMock.mockImplementation(async () =>
+    Response.json({ next_step: 'check_email' }, { status: 202 }),
+  );
+  render(
+    <Providers>
+      <Settings user={{ ...user, password_changed_on: null }} preferences={preferences} />
+    </Providers>,
+  );
+  expect(screen.queryByRole('button', { name: 'Change password' })).toBeNull();
+  expect(screen.getByText(/You sign in with Google/)).toBeVisible();
+  await press('Email me a link');
+  expect(await screen.findByText('Check your inbox for a link to set a password.')).toBeVisible();
+  expect(sent()).toEqual([['POST', '/api/v1/auth/forgot-password', { email: user.email }]]);
+});

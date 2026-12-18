@@ -22,6 +22,6 @@ async def ready(request: Request) -> HealthStatus:
 
 
 @router.get("/config", operation_id="system_config")
-async def config() -> PublicConfig:
-    """Return limits the web shows as hints."""
-    return service.public_config()
+async def config(request: Request) -> PublicConfig:
+    """Return limits the web shows as hints, and which ways to sign in are on."""
+    return service.public_config(google_sign_in=request.app.state.google is not None)

@@ -42,7 +42,7 @@ const sent = () =>
 
 describe('SignIn', () => {
   it('explains empty fields with the API’s own messages and sends nothing', async () => {
-    show(<SignIn />);
+    show(<SignIn withGoogle={false} />);
     await press('Sign in');
     expect(screen.getByLabelText('Email')).toHaveAccessibleDescription(
       'Enter an email like name@example.com.',
@@ -54,7 +54,7 @@ describe('SignIn', () => {
 
   it('sends the password exactly as typed, then opens the app', async () => {
     fetchMock.mockResolvedValue(done());
-    show(<SignIn />);
+    show(<SignIn withGoogle={false} />);
     await type('Email', 'a&b@example.com');
     await type('Password', PASSWORD);
     await userEvent.click(screen.getByRole('checkbox', { name: 'Keep me signed in' }));
@@ -72,7 +72,7 @@ describe('SignIn', () => {
     fetchMock
       .mockResolvedValueOnce(failure(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.'))
       .mockResolvedValueOnce(failure(429, 'RATE_LIMITED', 'Too many attempts.'));
-    show(<SignIn />);
+    show(<SignIn withGoogle={false} />);
     await type('Email', 'ananya@example.com');
     await type('Password', PASSWORD);
     await press('Sign in');
@@ -83,16 +83,43 @@ describe('SignIn', () => {
   });
 
   it('can show the password', async () => {
-    show(<SignIn />);
+    show(<SignIn withGoogle={false} />);
     await press('Show password');
     expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'text');
     expect(screen.getByRole('button', { name: 'Show password' })).toBePressed();
   });
 });
 
+describe('Continue with Google', () => {
+  const googleLink = () => screen.getByRole('link', { name: 'Continue with Google' });
+
+  it('is hidden until Google sign-in is set up', () => {
+    show(<SignIn withGoogle={false} />);
+    expect(screen.queryByRole('link', { name: 'Continue with Google' })).toBeNull();
+  });
+
+  it('carries the keep-me-signed-in choice to Google and back', async () => {
+    show(<SignIn withGoogle />);
+    expect(googleLink()).toHaveAttribute('href', '/api/v1/auth/google/start?keep_signed_in=true');
+    await userEvent.click(screen.getByLabelText('Keep me signed in'));
+    expect(googleLink()).toHaveAttribute('href', '/api/v1/auth/google/start?keep_signed_in=false');
+  });
+
+  it('explains why Google sent the person back', () => {
+    show(<SignIn withGoogle googleProblem="unverified" />);
+    expect(screen.getByText(/Google hasn’t verified that email address/)).toBeVisible();
+  });
+
+  it('says on sign-up that Google sign-in accepts the Terms too', () => {
+    show(<SignUp withGoogle />);
+    expect(googleLink()).toBeVisible();
+    expect(screen.getByText(/Continuing with Google also means you agree/)).toBeVisible();
+  });
+});
+
 describe('SignUp', () => {
   async function fillIn() {
-    show(<SignUp />);
+    show(<SignUp withGoogle={false} />);
     await type('Full name', 'Ananya Iyer');
     await type('Email', 'ananya@example.com');
     await type('Password', PASSWORD);
@@ -100,7 +127,7 @@ describe('SignUp', () => {
   }
 
   it('explains a short password once', async () => {
-    show(<SignUp />);
+    show(<SignUp withGoogle={false} />);
     await type('Password', 'short');
     await press('Create account');
     expect(screen.getByLabelText('Full name')).toHaveAccessibleDescription('Enter your name.');

@@ -4,17 +4,26 @@ Sign-up and `/auth/me` are in the `account` module.
 """
 
 from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi.responses import RedirectResponse
 
 from spendnice.core.audit import Client
 from spendnice.core.breached_passwords import BreachCheck
 from spendnice.core.db import DbSession
 from spendnice.core.errors import UnauthorizedError
+from spendnice.core.google import Google
 from spendnice.core.rate_limit import Limit, Limiter, RateLimit, by_ip
 from spendnice.core.tasks import Queue
-from spendnice.modules.auth import email_service, link_service, password_service, service
+from spendnice.modules.auth import (
+    email_service,
+    google_service,
+    link_service,
+    password_service,
+    service,
+)
 from spendnice.modules.auth.cookie import (
     clear_session_cookie,
     read_session_cookie,
+    set_google_flow_cookie,
     set_session_cookie,
 )
 from spendnice.modules.auth.deps import CurrentUser
@@ -35,6 +44,7 @@ SIGN_IN_PER_IP = Limit("sign_in.ip", max_hits=20, window_seconds=15 * 60)
 RESEND_PER_IP = Limit("resend_verification.ip", max_hits=10, window_seconds=60 * 60)
 FORGOT_PER_IP = Limit("forgot_password.ip", max_hits=10, window_seconds=60 * 60)
 USE_LINK_PER_IP = Limit("use_link.ip", max_hits=20, window_seconds=15 * 60)
+GOOGLE_PER_IP = Limit("google.ip", max_hits=30, window_seconds=15 * 60)
 CHANGE_EMAIL_PER_IP = Limit("change_email.ip", max_hits=10, window_seconds=60 * 60)
 
 
@@ -222,3 +232,22 @@ async def change_email(
 async def confirm_email(body: LinkRequest, session: DbSession, client: Client) -> None:
     """Use a link to move the account to a new address. Works without a session."""
     await email_service.confirm_email_change(session, body.token.get_secret_value(), client=client)
+
+
+@router.get(
+    "/google/start",
+    operation_id="auth_google_start",
+    status_code=status.HTTP_303_SEE_OTHER,
+    response_class=RedirectResponse,
+    dependencies=[Depends(RateLimit(GOOGLE_PER_IP, by=by_ip))],
+)
+async def google_start(
+    request: Request, google: Google, keep_signed_in: bool = True
+) -> RedirectResponse:
+    """Send the browser to Google. A link to follow, not a call: 404 until Google is set up."""
+    url, sealed = google_service.start_google_sign_in(
+        google, request.app.state.key_ring, keep_signed_in=keep_signed_in
+    )
+    response = RedirectResponse(url, status_code=status.HTTP_303_SEE_OTHER)
+    set_google_flow_cookie(response, sealed)
+    return response

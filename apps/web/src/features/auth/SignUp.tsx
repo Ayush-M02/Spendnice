@@ -12,12 +12,13 @@ import { useFormMutation } from '@/lib/api/formMutation';
 import { AuthForm } from './AuthForm';
 import { AuthHeading } from './AuthHeading';
 import { AuthLink } from './AuthLink';
+import { GoogleButton } from './GoogleButton';
 import { CheckEmail } from './CheckEmail';
 import { NewPasswordField } from './NewPasswordField';
 
 type Step = 'form' | 'check-email' | 'form-again';
 
-export function SignUp() {
+export function SignUp({ withGoogle }: { withGoogle: boolean }) {
   const [step, setStep] = useState<Step>('form');
   const form = useForm({
     resolver: formResolver(schemas.AuthSignUpBody),
@@ -80,6 +81,14 @@ export function SignUp() {
           .
         </p>
       </AuthForm>
+      {withGoogle && (
+        <>
+          <GoogleButton keepSignedIn />
+          <p className="text-small text-ink-2">
+            Continuing with Google also means you agree to the Terms and Privacy Policy.
+          </p>
+        </>
+      )}
       <p className="text-center text-ink-2">
         Already have an account? <AuthLink href="/sign-in">Sign in</AuthLink>
       </p>

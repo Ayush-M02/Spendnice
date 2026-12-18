@@ -62,6 +62,7 @@ export function ProfileForm({ user, profile, onClose }: ProfileFormProps) {
   };
 
   const { errors, dirtyFields } = form.formState;
+  const hasPassword = user.password_changed_on !== null;
   const isChangingEmail = !isSameEmail(
     useWatch({ control: form.control, name: 'new_email' }),
     user.email,
@@ -106,7 +107,15 @@ export function ProfileForm({ user, profile, onClose }: ProfileFormProps) {
         label="Email address"
         type="email"
         autoComplete="email"
-        hint={<p className="text-small text-ink-3">We’ll send a link to confirm a new address.</p>}
+        // Changing it takes the current password, which Google-only accounts do not have yet.
+        readOnly={!hasPassword}
+        hint={
+          <p className="text-small text-ink-3">
+            {hasPassword
+              ? 'We’ll send a link to confirm a new address.'
+              : 'To change it, first add a password in Settings.'}
+          </p>
+        }
         error={errors.new_email?.message}
         {...form.register('new_email')}
       />

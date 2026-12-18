@@ -15,9 +15,10 @@ Spendnice holds bank statements and spending history: treat every byte as sensit
 
 | Topic | Rule |
 |---|---|
-| Method | Email + password; Google sign-in optional (Authlib, OpenID Connect with `state` and PKCE). Email must be verified before importing statements |
+| Method | Email + password; Google sign-in optional (OpenID Connect with `state`, `nonce` and PKCE; see the Google row). Email must be verified before importing statements |
 | Sign-up | Always answers "Check your email", whether or not the email has an account. An existing owner gets an email saying someone tried to sign up. Sign-up does not create a session, because that would give the answer away |
 | Google and existing accounts | Accept only emails Google says are verified. If the matching account never verified its email, remove its password and sessions before linking, so nobody can claim another person's email first |
+| Google sign-in flow | Off, and `GET /auth/google/start` a 404, until `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are both set. Start keeps `state`, `nonce`, the PKCE verifier and "keep me signed in" in `__Host-sn_google` (10 minutes, HttpOnly, SameSite=Lax, encrypted with the app key ring) and sends the browser to Google. The callback needs that cookie and a matching `state`, deletes it, swaps the code with the verifier and client secret, and checks the ID token's signature against Google's published keys (fetched again when an unknown key id appears), issuer, audience, expiry and nonce. An account is found by Google's `sub` first, then linked by email; an email already linked to another Google account is refused. New accounts get no password and a verified email; the button says that continuing accepts the Terms. People without a password set one with an emailed reset link, and need it to change their email. Every failure redirects to `/sign-in?google_error=cancelled|unverified|failed`; nothing about the person is logged |
 | Passwords | 12–128 characters. Check against breached passwords (Have I Been Pwned k-anonymity range API; fail open with a `warn` log if unreachable). Hash with **pwdlib argon2id** (`core/security.py`); rehash on login if parameters change. Never log or return them |
 | Session token | 32 random bytes (`secrets.token_urlsafe(32)`) in the cookie; only its SHA-256 hash is stored in `sessions` |
 | Cookie | `__Host-sn_session`, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`. With "Keep me signed in": idle expiry 7 days (sliding), absolute 30 days. Without it: a cookie with no `Max-Age`, so it ends with the browser, and an absolute expiry of 24 hours |
@@ -90,6 +91,7 @@ Two kinds: **statements** (PDF, CSV, XLS, XLSX ≤ 10 MB) and **attachments** (J
 | Change password | 5 per 15 min per user |
 | Change email | 5 per hour per user, 10 per hour per IP |
 | Profile photo upload | 10 per hour per user |
+| Google sign-in | 30 per 15 min per IP, for the start and the callback each |
 | Statement upload | 10 per hour per user, 1 in progress at a time |
 | Attachment upload | 60 per hour per user |
 | Export | 10 per hour per user |

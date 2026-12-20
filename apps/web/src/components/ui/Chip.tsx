@@ -7,7 +7,10 @@ const chip = cva(
     variants: {
       variant: {
         neutral: 'bg-hover text-ink-2',
+        brand: 'bg-brand-weak text-ink',
         income: 'bg-income-weak text-income',
+        expense: 'bg-expense-weak text-expense',
+        transfer: 'bg-transfer-weak text-transfer',
         warning: 'bg-warning-weak text-warning',
       },
     },
@@ -15,7 +18,7 @@ const chip = cva(
 );
 
 interface ChipProps {
-  variant: 'neutral' | 'income' | 'warning';
+  variant: 'neutral' | 'brand' | 'income' | 'expense' | 'transfer' | 'warning';
   icon?: ReactNode;
   children: ReactNode;
 }

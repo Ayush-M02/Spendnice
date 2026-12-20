@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   firstName,
+  formatAmountInput,
+  formatCount,
   formatDate,
   formatDateShort,
   formatFileSize,
@@ -68,4 +70,16 @@ it.each([
 ])('shortens the name %j', (name, letters, first) => {
   expect(initials(name)).toBe(letters);
   expect(firstName(name)).toBe(first);
+});
+
+it('writes an amount the way it would be typed, without rounding', () => {
+  expect(formatAmountInput(45050)).toBe('450.50');
+  expect(formatAmountInput(45000)).toBe('450');
+  expect(formatAmountInput(5)).toBe('0.05');
+  expect(formatAmountInput(1000000000)).toBe('10000000');
+  expect(() => formatAmountInput(-1)).toThrow(RangeError);
+});
+
+it('groups counts the Indian way', () => {
+  expect(formatCount(125000)).toBe('1,25,000');
 });

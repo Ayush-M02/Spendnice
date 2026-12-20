@@ -3,11 +3,15 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi.responses import RedirectResponse
 
 from spendnice.core.db import DbSession
+from spendnice.core.file_types import ATTACHMENT_TYPES, MIME_TYPES
+from spendnice.core.rate_limit import Limit, Limiter
+from spendnice.core.storage import Store
 from spendnice.modules.auth import CurrentUser, SignedIn, WriteLimit
-from spendnice.modules.transactions import service
+from spendnice.modules.transactions import receipts, service
 from spendnice.modules.transactions.schemas import (
     SuggestionDetails,
     SuggestionQuery,
@@ -20,6 +24,26 @@ from spendnice.modules.transactions.schemas import (
 )
 
 router = APIRouter(prefix="/transactions", tags=["transactions"], dependencies=[SignedIn])
+attachments_router = APIRouter(
+    prefix="/attachments", tags=["transactions"], dependencies=[SignedIn]
+)
+
+RECEIPTS_PER_USER = Limit("receipt.user", max_hits=60, window_seconds=60 * 60)
+
+# The body is the file itself, read only after the session and limits are checked.
+_FILE_BODY = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            MIME_TYPES[kind]: {"schema": {"type": "string", "format": "binary"}}
+            for kind in sorted(ATTACHMENT_TYPES)
+        },
+    }
+}
+
+
+async def limit_receipt_uploads(user: CurrentUser, limiter: Limiter) -> None:
+    await limiter.hit(RECEIPTS_PER_USER, str(user.id))
 
 
 @router.get("", operation_id="transactions_list")
@@ -86,3 +110,53 @@ async def restore_transaction(
 ) -> TransactionDetails:
     """Undo a delete."""
     return await service.restore_transaction(session, user.id, transaction_id)
+
+
+@router.post(
+    "/{transaction_id}/attachment",
+    operation_id="transactions_attach_receipt",
+    dependencies=[WriteLimit, Depends(limit_receipt_uploads)],
+    openapi_extra=_FILE_BODY,
+)
+async def attach_receipt(
+    transaction_id: uuid.UUID,
+    request: Request,
+    user: CurrentUser,
+    session: DbSession,
+    storage: Store,
+) -> TransactionDetails:
+    """Add a receipt or bill: JPEG, PNG, WebP, HEIC or PDF up to 5 MB, sent as the whole body.
+
+    It replaces any receipt the transaction had.
+    """
+    return await receipts.attach_receipt(
+        session, storage, user.id, transaction_id, request.stream()
+    )
+
+
+@router.delete(
+    "/{transaction_id}/attachment",
+    operation_id="transactions_remove_receipt",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[WriteLimit],
+)
+async def remove_receipt(
+    transaction_id: uuid.UUID, user: CurrentUser, session: DbSession, storage: Store
+) -> None:
+    """Delete the transaction's receipt. Safe to repeat."""
+    await receipts.remove_receipt(session, storage, user.id, transaction_id)
+
+
+@attachments_router.get(
+    "/{attachment_id}",
+    operation_id="attachments_download",
+    status_code=status.HTTP_302_FOUND,
+    response_class=RedirectResponse,
+    responses={302: {"description": "Sends the browser to a link that works for 60 seconds"}},
+)
+async def download_receipt(
+    attachment_id: uuid.UUID, user: CurrentUser, session: DbSession, storage: Store
+) -> RedirectResponse:
+    """Download a receipt."""
+    url = await receipts.receipt_download_url(session, storage, user.id, attachment_id)
+    return RedirectResponse(url, status_code=status.HTTP_302_FOUND)

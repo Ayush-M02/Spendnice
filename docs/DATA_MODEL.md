@@ -147,7 +147,7 @@ A receipt is the `attachments` row that points at its transaction (`attachments.
 `id`, `import_id` (FK, cascade), `user_id`, `row_index`, `date`, `description_raw`, `description_clean`, `amount_paise`, `direction` (credit, debit), `type`, `category_id`, `confidence` (0–100), `status` (new, review, dup, xfer, edited), `duplicate_of` (uuid null), `selected` boolean, `bank_reference`. **Purged 7 days after the import is committed, cancelled or failed.**
 
 ### attachments
-`id`, `user_id`, `transaction_id`, `storage_key`, `mime_type`, `size_bytes`, `sha256`, `created_at`.
+`id`, `user_id`, `transaction_id` (unique: one receipt per transaction; cascades), `storage_key` (unique, `attachments/{user_id}/{uuid}`), `mime_type` (from the file's bytes), `size_bytes`, `sha256`, `created_at`. Replacing or removing a receipt deletes the old file after the commit; the purge of a transaction deleted 30 days ago deletes its file too.
 
 ### audit_events
 `id`, `user_id` null, `event` (e.g. `auth.sign_in`, `auth.password_changed`, `data.exported`, `account.deleted`, `import.committed`), `ip_hash` (HMAC of IP), `user_agent` (truncated), `metadata` jsonb (ids and counts only, no PII), `created_at`. Append-only: a trigger refuses updates. `user_id` has no foreign key, so events outlive a deleted account. Retained 1 year.
@@ -257,6 +257,6 @@ A row is a possible duplicate if an existing non-deleted transaction (or an earl
 | Raw statement file | Deleted right after extraction (in `finally`); storage lifecycle deletes anything older than 24 h |
 | PDF password | Never stored in a table. Encrypted in the job's arguments only; the job is deleted on completion |
 | import_rows | 7 days after the import finishes |
-| Soft-deleted transactions | 30 days |
+| Soft-deleted transactions | 30 days, then purged with their receipt files |
 | Audit events | 1 year |
 | Account deletion | All user rows cascade-deleted and storage objects removed within 24 h; audit event kept without PII |

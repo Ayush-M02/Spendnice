@@ -71,6 +71,7 @@ async def test_adds_an_expense(client: AsyncClient, sign_in_as: SignInAs) -> Non
         "amount_paise": 1_50_000_50,
         "payment_method": "upi",
         "source": "manual",
+        "attachment": None,
     }
 
 
@@ -346,7 +347,8 @@ async def test_purges_rows_deleted_over_30_days_ago(
                 .where(Transaction.id == row["id"])
                 .values(deleted_at=now - dt.timedelta(days=age))
             )
-    assert await purge_deleted_transactions(session_factory, now=now) == 1
+    storage = client._transport.app.state.storage  # type: ignore[attr-defined]
+    assert await purge_deleted_transactions(session_factory, storage, now=now) == 1
     assert (await client.post(f"{URL}/{old['id']}/restore")).status_code == 404
     assert (await client.post(f"{URL}/{recent['id']}/restore")).status_code == 200
     assert sorted(await descriptions(client)) == ["Live", "Recent"]

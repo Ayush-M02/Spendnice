@@ -7,9 +7,10 @@ from spendnice.modules.auth.models import AuthToken, SignInAttempts, User, UserS
 from spendnice.modules.categories.models import CategoryRow
 from spendnice.modules.preferences.models import Preferences
 from spendnice.modules.profile.models import Profile
-from spendnice.modules.transactions.models import Transaction
+from spendnice.modules.transactions.models import Attachment, Transaction
 
 __all__ = [
+    "Attachment",
     "AuditEvent",
     "AuthToken",
     "Base",

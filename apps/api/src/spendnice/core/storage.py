@@ -13,9 +13,12 @@ from fastapi import Depends, Request
 from spendnice.core.config import Settings
 from spendnice.core.errors import ExternalServiceError
 from spendnice.core.limits import SIGNED_URL_TTL_SECONDS
+from spendnice.core.logging import get_logger
 
 if TYPE_CHECKING:
     from types_aiobotocore_s3 import S3Client
+
+log = get_logger(__name__)
 
 _CHUNK_BYTES = 64 * 1024
 
@@ -98,6 +101,19 @@ class Storage:
                 },
                 ExpiresIn=SIGNED_URL_TTL_SECONDS,
             )
+
+
+async def delete_unused(storage: Storage, key: str | None, *, event: str) -> None:
+    """Delete a file nothing points at any more, after the commit that let it go.
+
+    Best effort: a failure only leaves an unused private file, so it is logged as `event`.
+    """
+    if key is None:
+        return
+    try:
+        await storage.delete(key)
+    except ExternalServiceError:
+        log.error(event)
 
 
 def get_storage(request: Request) -> Storage:

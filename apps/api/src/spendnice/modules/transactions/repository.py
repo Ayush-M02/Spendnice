@@ -9,8 +9,12 @@ from sqlalchemy import ColumnElement, delete, distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from spendnice.modules.categories import TransactionType
-from spendnice.modules.transactions.models import Transaction
-from spendnice.modules.transactions.schemas import SortOrder, TransactionFilters
+from spendnice.modules.transactions.models import Attachment, Transaction
+from spendnice.modules.transactions.schemas import (
+    SortOrder,
+    TransactionFilters,
+    TransactionQuery,
+)
 
 # Newest first breaks ties in every order, so pages never shuffle rows that look alike.
 _NEWEST = (Transaction.date.desc(), Transaction.created_at.desc(), Transaction.id.desc())
@@ -31,7 +35,8 @@ def add_transaction(
     user_id: uuid.UUID,
     values: dict[str, Any],  # `Any`: columns of different types
 ) -> Transaction:
-    transaction = Transaction(user_id=user_id, **values)
+    # No receipt yet: saying so spares a lazy load, which async sessions cannot do.
+    transaction = Transaction(user_id=user_id, attachment=None, **values)
     session.add(transaction)
     return transaction
 
@@ -66,7 +71,19 @@ async def list_transactions(
     return rows.all(), total or 0
 
 
-def _filter_clauses(filters: TransactionFilters, term: str | None) -> list[ColumnElement[bool]]:
+async def list_all_transactions(
+    session: AsyncSession, user_id: uuid.UUID, query: TransactionQuery, *, term: str | None
+) -> Sequence[Transaction]:
+    """Return every matching transaction, in the query's order, for an export."""
+    rows = await session.scalars(
+        select(Transaction)
+        .where(*_live(user_id), *_filter_clauses(query, term))
+        .order_by(*_ORDER[query.sort])
+    )
+    return rows.all()
+
+
+def _filter_clauses(filters: TransactionQuery, term: str | None) -> list[ColumnElement[bool]]:
     clauses: list[ColumnElement[bool]] = []
     if term:
         # Escaped, so % and _ in a search are plain characters. Uses the trigram index.
@@ -120,9 +137,51 @@ async def has_transactions(session: AsyncSession, user_id: uuid.UUID) -> bool:
     return found is not None
 
 
-async def purge_deleted(session: AsyncSession, *, deleted_before: dt.datetime) -> int:
-    """Delete, for everyone, transactions deleted before the cut-off. Returns how many."""
-    deleted = await session.scalars(
-        delete(Transaction).where(Transaction.deleted_at < deleted_before).returning(Transaction.id)
-    )
-    return len(deleted.all())
+async def purge_deleted(
+    session: AsyncSession, *, deleted_before: dt.datetime
+) -> tuple[int, Sequence[str]]:
+    """Delete, for everyone, transactions deleted before the cut-off, with their receipts.
+
+    Returns how many went and the storage keys of their receipts, to delete after the commit.
+    """
+    expired = Transaction.deleted_at < deleted_before
+    keys = (
+        await session.scalars(
+            select(Attachment.storage_key)
+            .join(Transaction, Attachment.transaction_id == Transaction.id)
+            .where(expired)
+        )
+    ).all()
+    deleted = await session.scalars(delete(Transaction).where(expired).returning(Transaction.id))
+    return len(deleted.all()), keys
+
+
+async def find_attachment(
+    session: AsyncSession, user_id: uuid.UUID, attachment_id: uuid.UUID
+) -> tuple[Attachment, dt.date] | None:
+    """Return the user's receipt and its transaction's date, if that transaction is live."""
+    row = (
+        await session.execute(
+            select(Attachment, Transaction.date)
+            .join(Transaction, Attachment.transaction_id == Transaction.id)
+            .where(Attachment.id == attachment_id, *_live(user_id))
+        )
+    ).one_or_none()
+    return (row[0], row[1]) if row else None
+
+
+async def swap_attachment(
+    session: AsyncSession, user_id: uuid.UUID, transaction: Transaction, new: Attachment | None
+) -> str | None:
+    """Put `new` (or nothing) in place of the transaction's receipt; return the old key."""
+    old = transaction.attachment
+    if old is not None:
+        await session.delete(old)
+        # The old row must go before the new one, which takes its unique transaction_id.
+        await session.flush()
+    if new is not None:
+        new.user_id = user_id
+        new.transaction_id = transaction.id
+        session.add(new)
+    transaction.attachment = new
+    return old.storage_key if old else None

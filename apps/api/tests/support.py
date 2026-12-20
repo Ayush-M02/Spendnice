@@ -6,7 +6,7 @@ import subprocess
 import sys
 from base64 import b64encode
 from collections.abc import Awaitable, Callable, Iterator
-from contextlib import contextmanager
+from contextlib import AbstractAsyncContextManager, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -20,6 +20,7 @@ from spendnice.core.config import Settings
 from spendnice.core.db import SessionFactory
 from spendnice.core.email_template import EmailContent
 from spendnice.core.mailer import Mailer
+from spendnice.core.storage import Storage
 from spendnice.core.tasks import TaskArgs, TaskDefinition, TaskQueue, TaskResources
 
 API_ROOT = Path(__file__).parents[1]
@@ -139,6 +140,11 @@ def migrated_database() -> Iterator[DatabaseUrls]:
         yield urls
 
 
+def no_storage() -> AbstractAsyncContextManager[Storage]:
+    """For tasks that must not touch storage."""
+    raise AssertionError("this task should not open storage")
+
+
 class FakeMailer(Mailer):
     """Keeps emails instead of sending them."""
 
@@ -170,7 +176,7 @@ class Outbox(TaskQueue):
         """Run the queued jobs and return the emails they sent."""
         jobs, self.jobs = self.jobs, []
         self.mailer.sent = []
-        resources = TaskResources(self.session_factory, self.mailer, APP_ORIGIN)
+        resources = TaskResources(self.session_factory, self.mailer, APP_ORIGIN, no_storage)
         for task, args in jobs:
             await task.run(args, resources, attempts=0)
         return self.mailer.sent

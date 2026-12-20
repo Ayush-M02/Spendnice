@@ -28,6 +28,19 @@ STATEMENT_TYPES: Final = frozenset({FileType.PDF, FileType.CSV, FileType.XLS, Fi
 PROFILE_PHOTO_TYPES: Final = frozenset({FileType.JPEG, FileType.PNG, FileType.WEBP})
 ATTACHMENT_TYPES: Final = PROFILE_PHOTO_TYPES | {FileType.HEIC, FileType.PDF}
 
+# What to store and serve each type as, and the extension for a download's name.
+MIME_TYPES: Final = {
+    FileType.PDF: "application/pdf",
+    FileType.CSV: "text/csv",
+    FileType.XLS: "application/vnd.ms-excel",
+    FileType.XLSX: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    FileType.JPEG: "image/jpeg",
+    FileType.PNG: "image/png",
+    FileType.WEBP: "image/webp",
+    FileType.HEIC: "image/heic",
+}
+EXTENSIONS: Final = {kind: "jpg" if kind is FileType.JPEG else kind.value for kind in FileType}
+
 _IMAGE_MIME_TYPES: Final = {
     "image/jpeg": FileType.JPEG,
     "image/png": FileType.PNG,

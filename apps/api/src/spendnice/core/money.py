@@ -26,6 +26,11 @@ def parse_inr(text: str) -> Paise:
     return rupees * PAISE_PER_RUPEE + paise
 
 
+def paise_to_rupees(paise: Paise) -> Decimal:
+    """Return an exact rupee amount with two decimals, for exports: 45050 → 450.50."""
+    return Decimal(paise).scaleb(-2)
+
+
 def round_half_up(value: Decimal) -> int:
     """Round to the nearest integer, with halves going away from zero."""
     return int(value.quantize(Decimal(1), rounding=ROUND_HALF_UP))

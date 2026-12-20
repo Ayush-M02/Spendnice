@@ -46,6 +46,11 @@ def week_range(day: date) -> tuple[date, date]:
     return monday, monday + timedelta(days=6)
 
 
+def format_date(day: date) -> str:
+    """Format as `11 Dec 2026`, for files the API writes. Not locale dependent."""
+    return f"{format_day_month(day)} {day.year}"
+
+
 def format_day_month(day: date) -> str:
     """Format as `11 Dec`, for copy the API writes. Not locale dependent."""
     return f"{day.day:02d} {_MONTHS[day.month - 1]}"

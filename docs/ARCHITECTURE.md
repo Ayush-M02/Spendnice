@@ -104,8 +104,8 @@ import-linter contracts enforce: `core` must not import `modules`; `domain` must
 | `auth` | Users, sessions, password hashing, verification and reset tokens, `CurrentUser` dependency | `POST /auth/sign-in`, `/auth/sign-out`, `/auth/verify-email`, `/auth/resend-verification`, `/auth/renew-verification`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/change-password`, `/auth/change-email`, `/auth/confirm-email`, `/auth/google/start` |
 | `profile` | Name, phone, city, household type, photo | `GET/PATCH /profile`, `GET/PUT/DELETE /profile/photo` |
 | `preferences` | Theme, alerts, humour, threshold, email prefs | `GET/PATCH /preferences` |
-| `categories` | The category **registry** (code) and seed | `GET /categories` |
-| `accounts` | Bank accounts, cards, cash (labels only; no opening balances) | `GET/POST/PATCH /accounts` |
+| `categories` | The category **registry** (code), and the `categories` table that its migration fills | `GET /categories` |
+| `accounts` (after M2) | Bank accounts, cards, cash (labels only; no opening balances) | `GET/POST/PATCH /accounts` |
 | `transactions` | CRUD, search, filters, soft delete, restore | `GET/POST /transactions`, `PATCH/DELETE /transactions/{id}`, `POST /transactions/{id}/restore` |
 | `wallet` | Wallet View read model: period, KPIs, donut, category detail | `GET /wallet/summary?mode=&m=&from=&to=`, `GET /wallet/categories/{id}` |
 | `budgets` | Overall + category budgets, budget vs actual | `GET /budgets?month=`, `PUT /budgets/overall`, `PUT/DELETE /budgets/categories/{id}`, `GET /budgets/vs-actual` |
@@ -215,3 +215,5 @@ Security rules for the connection are in `SECURITY.md` §8.
 | 16 Dec 2026 | "Keep me signed in": ticked 30 days, unticked until the browser closes or 24 hours |
 | 16 Dec 2026 | Google sign-in is built at the end of M1 and hidden until its keys are set |
 | 18 Dec 2026 | joserfc in place of Authlib for Google sign-in: Authlib 1.9 has no type hints and deprecates its own JOSE and httpx modules in favour of joserfc, from the same author. The OpenID flow itself is two HTTP calls in `core/google.py` |
+| 20 Dec 2026 | Accounts wait until after M2: the entry form hides its Account field, because nothing yet lets people create accounts |
+| 20 Dec 2026 | The migration that creates `categories` also fills it, so every database (tests, CI, production) has them before a transaction is saved; a test keeps the table equal to the registry |

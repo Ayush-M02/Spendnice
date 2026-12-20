@@ -87,7 +87,7 @@ Each opens a wide dialog with two tabs (Manual entry | Upload file).
 | Date | Required, default today, not in the future, not before **01 Sep 2026** (`EARLIEST_TRANSACTION_DATE` in `core/limits.py` in the API) | "Pick a date." / "Date can't be in the future." / "Date is too far back." |
 | Description or merchant (payer for income) | Required, 1–140 chars, trimmed. Suggests known merchants; picking a known merchant auto-suggests a category | "Add a short description so you recognise it later." |
 | Payment method | UPI (default), Debit card, Credit card, Net banking, Cash | |
-| Account | Optional, user's accounts | |
+| Account | Optional, user's accounts. Hidden until accounts can be created (after M2) | |
 | Attachment | Optional receipt or bill, image or PDF, up to 5 MB | "File is larger than 5 MB." |
 
 Buttons: **Save transaction**, **Clear**. On save: toast "Transaction saved · −₹450 · Food & Dining · 11 Dec 2026" with Undo; focus moves to the first field for the next entry. On validation error, focus the first invalid field.

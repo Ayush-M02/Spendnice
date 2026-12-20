@@ -41,7 +41,7 @@ migration: ## Create a migration: make migration m="add budgets"
 	$(API) uv run alembic revision --autogenerate -m "$(m)"
 
 # In Docker, so that it always reaches the stack's own database.
-seed: ## Create the demo user (local only; categories arrive in M2)
+seed: ## Create the demo user (local only; categories come from a migration)
 	docker compose run --rm --build api python -m spendnice.scripts.seed_demo
 
 api-client: ## Export OpenAPI and regenerate the web client

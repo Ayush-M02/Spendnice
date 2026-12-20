@@ -83,8 +83,8 @@ spendnice/
 │   │   │   ├── preferences/
 │   │   │   ├── categories/
 │   │   │   │   ├── registry.py      # THE category list: id, name, type, colour token, icon, essential
-│   │   │   │   └── seed.py
-│   │   │   ├── accounts/
+│   │   │   │   └── models.py        # the categories table; its migration fills it from a copy of the registry
+│   │   │   ├── accounts/            # after M2
 │   │   │   ├── transactions/
 │   │   │   │   ├── __init__.py      # public API
 │   │   │   │   ├── router.py

@@ -25,6 +25,24 @@ import type {
 
 import { apiFetch } from '../../lib/api/fetcher';
 import type { ErrorType } from '../../lib/api/fetcher';
+export type TransactionType = typeof TransactionType[keyof typeof TransactionType];
+
+
+export const TransactionType = {
+  income: 'income',
+  expense: 'expense',
+  transfer: 'transfer',
+} as const;
+
+export interface CategoryDetails {
+  id: string;
+  name: string;
+  type: TransactionType;
+  color_token: string | null;
+  icon: string;
+  is_essential: boolean;
+}
+
 /**
  * @maxLength 254
  * @pattern ^[^\s@]+@[^\s@]+\.[^\s@]+$
@@ -2400,3 +2418,112 @@ export const usePreferencesUpdate = <TError = ErrorType<ErrorEnvelope>,
       > => {
       return useMutation(getPreferencesUpdateMutationOptions(options), queryClient);
     }
+
+export const getCategoriesListUrl = () => {
+
+
+
+
+  return `/api/v1/categories`
+}
+
+/**
+ * Return every category in display order: expenses, then income, then transfers.
+ * @summary List Categories
+ */
+export const categoriesList = async ( options?: Parameters<typeof apiFetch>[1]): Promise<CategoryDetails[]> => {
+
+  return apiFetch<CategoryDetails[]>(getCategoriesListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getCategoriesListQueryKey = () => {
+    const queryKey = [
+    `/api/v1/categories`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof categoriesList>>, ErrorType<ErrorEnvelope>>;
+    }
+
+
+export const getCategoriesListQueryOptions = <TData = Awaited<ReturnType<typeof categoriesList>>, TError = ErrorType<ErrorEnvelope>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof categoriesList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCategoriesListQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof categoriesList>>> = ({ signal }) => categoriesList({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof categoriesList>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof categoriesList>>, TError> }
+}
+
+export type CategoriesListQueryResult = NonNullable<Awaited<ReturnType<typeof categoriesList>>>
+export type CategoriesListQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * Return every category in display order: expenses, then income, then transfers.
+ * @summary List Categories
+ */
+export function useCategoriesList<TData = Awaited<ReturnType<typeof categoriesList>>, TError = ErrorType<ErrorEnvelope>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof categoriesList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof categoriesList>>,
+          TError,
+          Awaited<ReturnType<typeof categoriesList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof categoriesList>>, TError> }
+/**
+ * Return every category in display order: expenses, then income, then transfers.
+ * @summary List Categories
+ */
+export function useCategoriesList<TData = Awaited<ReturnType<typeof categoriesList>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof categoriesList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof categoriesList>>,
+          TError,
+          Awaited<ReturnType<typeof categoriesList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof categoriesList>>, TError> }
+/**
+ * Return every category in display order: expenses, then income, then transfers.
+ * @summary List Categories
+ */
+export function useCategoriesList<TData = Awaited<ReturnType<typeof categoriesList>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof categoriesList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof categoriesList>>, TError> }
+/**
+ * Return every category in display order: expenses, then income, then transfers.
+ * @summary List Categories
+ */
+export function useCategoriesList<TData = Awaited<ReturnType<typeof categoriesList>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof categoriesList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof categoriesList>>, TError> } {
+
+  const queryOptions = getCategoriesListQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof categoriesList>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}

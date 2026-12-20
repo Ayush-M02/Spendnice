@@ -399,3 +399,18 @@ export const PreferencesUpdateResponse = zod.object({
   "email_weekly": zod.boolean(),
   "email_product": zod.boolean()
 })
+
+
+/**
+ * Return every category in display order: expenses, then income, then transfers.
+ * @summary List Categories
+ */
+export const CategoriesListResponseItem = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "type": zod.enum(['income', 'expense', 'transfer']),
+  "color_token": zod.union([zod.string(),zod.null()]),
+  "icon": zod.string(),
+  "is_essential": zod.boolean()
+})
+export const CategoriesListResponse = zod.array(CategoriesListResponseItem)

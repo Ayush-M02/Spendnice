@@ -1,0 +1,269 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, expect, it, vi } from 'vitest';
+
+import type { TransactionDetails } from '@/api';
+import { Providers } from '@/components/layout/Providers';
+
+import { TransactionsCard } from '.';
+import { failure, fakeApi, saved } from './testing';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }) }));
+
+const { answer, reset, writes, reads, bodies } = fakeApi();
+
+const salary: TransactionDetails = {
+  ...saved,
+  id: 't2',
+  description: 'Salary credit',
+  type: 'income',
+  category_id: 'salary',
+  amount_paise: 15000000,
+  source: 'bank_upload',
+};
+const cardBill: TransactionDetails = {
+  ...saved,
+  id: 't3',
+  description: 'Card bill',
+  type: 'transfer',
+  category_id: 'card_bill',
+  amount_paise: 1250050,
+  attachment: {
+    id: 'a1',
+    mime_type: 'application/pdf',
+    size_bytes: 100,
+    url: '/api/v1/attachments/a1',
+  },
+};
+/** A page of the list, numbered as asked. */
+const page =
+  (items: TransactionDetails[], total = items.length) =>
+  (url: URL) =>
+    Response.json({ items, total, page: Number(url.searchParams.get('page')), page_size: 10 });
+
+beforeEach(() => {
+  reset();
+  answer('GET', '/transactions', page([saved, salary, cardBill]));
+});
+
+async function showCard() {
+  const view = render(
+    <Providers>
+      <TransactionsCard recorded={1250} />
+    </Providers>,
+  );
+  expect(screen.getByText('1,250 recorded')).toBeVisible();
+  expect(screen.queryByRole('table')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Show transactions' }));
+  await screen.findByRole('table');
+  return view;
+}
+const row = (description: string) =>
+  screen.getByRole('cell', { name: new RegExp(`^${description}`) }).closest('tr') as HTMLElement;
+
+it('stays closed until asked, then lists transactions as the API sent them', async () => {
+  await showCard();
+  expect(reads('/transactions')).toEqual([{ sort: 'newest', page: '1' }]);
+  expect(within(row('Swiggy')).getByText('−₹450')).toHaveClass('text-expense');
+  expect(within(row('Salary credit')).getByText('+₹1,50,000')).toHaveClass('text-income');
+  expect(within(row('Salary credit')).getByText('Bank upload')).toBeVisible();
+  // Transfers are neither + nor −.
+  expect(within(row('Card bill')).getByText('₹12,500.50')).toHaveClass('text-transfer');
+  expect(within(row('Card bill')).getByText('Transfer')).toBeVisible();
+  expect(within(row('Swiggy')).getByText('11 Dec 2026')).toBeVisible();
+  expect(within(row('Swiggy')).getByText('Food & Dining')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Receipt for Card bill' })).toHaveAttribute(
+    'href',
+    '/api/v1/attachments/a1',
+  );
+  expect(screen.getByText('Showing 1–3 of 3')).toBeVisible();
+});
+
+it('searches and filters, sending only what was chosen, from the first page', async () => {
+  answer('GET', '/transactions', page([saved], 25));
+  await showCard();
+  await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+  await screen.findByText('Page 2 of 3');
+  await userEvent.type(screen.getByLabelText('Search'), 'swig');
+  await userEvent.selectOptions(screen.getByLabelText('Type'), 'Expense');
+  await userEvent.selectOptions(screen.getByLabelText('Sort by'), 'Largest amount');
+  await vi.waitFor(() =>
+    expect(reads('/transactions').at(-1)).toEqual({
+      q: 'swig',
+      type: 'expense',
+      sort: 'largest',
+      page: '1',
+    }),
+  );
+  // Never the text "null" for an empty filter.
+  expect(reads('/transactions').flatMap(Object.values)).not.toContain('null');
+});
+
+it('steps back a page when its last row has gone', async () => {
+  answer('GET', '/transactions', page([saved], 11));
+  await showCard();
+  await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+  // Someone deleted the eleventh elsewhere: page 2 is empty now.
+  answer('GET', '/transactions', (url) =>
+    url.searchParams.get('page') === '2' ? page([], 10)(url) : page([saved], 10)(url),
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+  await vi.waitFor(() => expect(reads('/transactions').at(-1)?.page).toBe('1'));
+});
+
+it('says when nothing matches, and clears the filters', async () => {
+  await showCard();
+  answer('GET', '/transactions', page([], 0));
+  await userEvent.type(screen.getByLabelText('Search'), 'nothing like it');
+  expect(await screen.findByText('No transactions match these filters')).toBeVisible();
+  answer('GET', '/transactions', page([saved]));
+  await userEvent.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]!);
+  expect(await screen.findByRole('table')).toBeVisible();
+  expect(screen.getByLabelText('Search')).toHaveValue('');
+});
+
+it('shows a refused date range by the dates, not as a failure', async () => {
+  await showCard();
+  answer('GET', '/transactions', () =>
+    // As the API sends it: the reason on the query, and a general message.
+    failure(
+      422,
+      'VALIDATION_FAILED',
+      { query: 'The start date must be on or before the end date.' },
+      'Check the highlighted fields.',
+    ),
+  );
+  fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-20' } });
+  expect(
+    await screen.findByText('The start date must be on or before the end date.'),
+  ).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Export CSV' })).toBeDisabled();
+});
+
+it('offers Try again when the list cannot load', async () => {
+  answer('GET', '/transactions', () => failure(503, 'SERVICE_UNAVAILABLE', {}, 'Busy.'));
+  render(
+    <Providers>
+      <TransactionsCard />
+    </Providers>,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Show transactions' }));
+  expect(
+    await screen.findByText(/couldn.t load your transactions/, {}, { timeout: 8000 }),
+  ).toBeVisible();
+  answer('GET', '/transactions', page([saved]));
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByRole('table')).toBeVisible();
+}, 15_000);
+
+it('edits only what changed, with the amount filled in as typed', async () => {
+  answer('PATCH', '/transactions/t1', () => Response.json({ ...saved, amount_paise: 50000 }));
+  await showCard();
+  await userEvent.click(screen.getByRole('button', { name: 'Edit Swiggy' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Edit transaction' }));
+  const amount = await dialog.findByLabelText('Amount');
+  expect(amount).toHaveValue('450');
+  await userEvent.clear(amount);
+  await userEvent.type(amount, '500');
+  await userEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText('Transaction updated')).toBeVisible();
+  expect(writes()).toEqual(['PATCH /api/v1/transactions/t1']);
+  expect(bodies()).toEqual([{ amount: '500' }]);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Edit Swiggy' })).toHaveFocus();
+});
+
+it('makes a transaction a transfer, which needs a transfer category', async () => {
+  answer('PATCH', '/transactions/t1', () => Response.json(saved));
+  await showCard();
+  await userEvent.click(screen.getByRole('button', { name: 'Edit Swiggy' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Edit transaction' }));
+  await userEvent.click(await dialog.findByRole('radio', { name: 'Transfer' }));
+  await userEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+  expect(await dialog.findByText('Choose a category.')).toBeVisible();
+  await userEvent.selectOptions(dialog.getByLabelText('Category'), 'card_bill');
+  await userEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+  await vi.waitFor(() =>
+    expect(bodies()).toEqual([{ type: 'transfer', category_id: 'card_bill' }]),
+  );
+});
+
+it('views, replaces and removes a receipt from the edit dialog', async () => {
+  answer('POST', '/transactions/t3/attachment', () => Response.json(cardBill));
+  answer('DELETE', '/transactions/t3/attachment', () => new Response(null, { status: 204 }));
+  await showCard();
+  await userEvent.click(screen.getByRole('button', { name: 'Edit Card bill' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Edit transaction' }));
+  expect(await dialog.findByRole('link', { name: 'View receipt' })).toHaveAttribute(
+    'href',
+    '/api/v1/attachments/a1',
+  );
+  await userEvent.upload(
+    dialog.getByLabelText('Receipt or bill'),
+    new File(['%PDF-1.7'], 'new.pdf', { type: 'application/pdf' }),
+  );
+  expect(await screen.findByText('Receipt replaced')).toBeVisible();
+  await userEvent.click(dialog.getByRole('button', { name: 'Remove' }));
+  expect(await screen.findByText('Receipt removed')).toBeVisible();
+  expect(writes()).toEqual([
+    'POST /api/v1/transactions/t3/attachment',
+    'DELETE /api/v1/transactions/t3/attachment',
+  ]);
+});
+
+it('asks before deleting, and Undo works even once the card has gone', async () => {
+  answer('DELETE', '/transactions/t1', () => new Response(null, { status: 204 }));
+  answer('POST', '/transactions/t1/restore', () => Response.json(saved));
+  const view = await showCard();
+  await userEvent.click(screen.getByRole('button', { name: 'Delete Swiggy' }));
+  const confirm = within(await screen.findByRole('alertdialog'));
+  expect(confirm.getByText(/Swiggy · ₹450 · 11 Dec 2026/)).toBeVisible();
+  await userEvent.click(confirm.getByRole('button', { name: 'Delete' }));
+  const undo = await screen.findByRole('button', { name: 'Undo' });
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(screen.getByLabelText('Search')).toHaveFocus();
+
+  // The last transaction deleted: Wallet View swaps the card for its empty state.
+  view.rerender(<Providers>{null}</Providers>);
+  await userEvent.click(undo);
+  expect(await screen.findByText('Transaction restored')).toBeVisible();
+  expect(writes()).toEqual([
+    'DELETE /api/v1/transactions/t1',
+    'POST /api/v1/transactions/t1/restore',
+  ]);
+});
+
+it('exports what is shown, without paging, under the API’s name for it', async () => {
+  const createObjectURL = vi.fn(() => 'blob:csv');
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  answer(
+    'GET',
+    '/exports/transactions.csv',
+    () =>
+      new Response('Date\n', {
+        headers: {
+          'content-type': 'text/csv; charset=utf-8',
+          'content-disposition': 'attachment; filename="spendnice-transactions-2026-12-21.csv"',
+        },
+      }),
+  );
+  await showCard();
+  await userEvent.selectOptions(screen.getByLabelText('Source'), 'Manual');
+  await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+  await vi.waitFor(() => expect(click).toHaveBeenCalled());
+  expect(reads('/exports/transactions.csv')).toEqual([{ source: 'manual', sort: 'newest' }]);
+  const link = click.mock.contexts[0] as HTMLAnchorElement;
+  expect(link.download).toBe('spendnice-transactions-2026-12-21.csv');
+});
+
+it('says when exporting is refused', async () => {
+  answer('GET', '/exports/transactions.csv', () =>
+    failure(429, 'RATE_LIMITED', {}, 'Too many exports. Try again in a while.'),
+  );
+  await showCard();
+  await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+  expect(await screen.findByText('Too many exports. Try again in a while.')).toBeVisible();
+});

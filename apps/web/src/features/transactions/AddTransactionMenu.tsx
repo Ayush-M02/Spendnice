@@ -1,7 +1,7 @@
 'use client';
 
 import { FileUp, PencilLine, Plus } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useRef, useSyncExternalStore } from 'react';
 
 import { useTransactionsDelete } from '@/api';
 import { Button } from '@/components/ui/Button';
@@ -12,16 +12,28 @@ import { Tabs } from '@/components/ui/Tabs';
 import { useApiMutation } from '@/lib/api/mutation';
 
 import { ManualEntry } from './ManualEntry';
-
-type Way = 'manual' | 'upload';
+import type { AddWay } from './opener';
+import {
+  addTransactionStore,
+  closeAddTransaction,
+  openAddTransaction,
+  switchAddTransaction,
+} from './opener';
 
 /** The top bar's Add transaction button: a menu, then the dialog on the chosen tab. */
 export function AddTransactionMenu() {
   const trigger = useRef<HTMLButtonElement>(null);
-  const [way, setWay] = useState<Way | null>(null);
+  const { way, openedFrom } = useSyncExternalStore(
+    addTransactionStore.subscribe,
+    addTransactionStore.getSnapshot,
+    addTransactionStore.getServerSnapshot,
+  );
+  // Back to the button that opened it. That may have gone, e.g. an empty page's button
+  // after the first save, and then the top bar's.
+  const returnFocusTo = () => (openedFrom?.isConnected ? openedFrom : trigger.current);
   // Here, not in the form: Undo stays in its toast after the dialog closes.
   const undo = useApiMutation(useTransactionsDelete, { successMessage: 'Transaction removed' });
-  const open = (chosen: Way) => setWay(chosen);
+  const open = (chosen: AddWay) => openAddTransaction(chosen, trigger.current);
 
   return (
     <>
@@ -54,15 +66,15 @@ export function AddTransactionMenu() {
         width="wide"
         open={way !== null}
         onOpenChange={(isOpen) => {
-          if (!isOpen) setWay(null);
+          if (!isOpen) closeAddTransaction();
         }}
-        returnFocusTo={trigger}
+        returnFocusTo={returnFocusTo}
       >
         {way && (
           <Tabs
             label="How to add"
             value={way}
-            onChange={setWay}
+            onChange={switchAddTransaction}
             tabs={[
               {
                 value: 'manual',

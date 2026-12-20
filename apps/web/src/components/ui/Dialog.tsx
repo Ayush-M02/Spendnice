@@ -9,6 +9,12 @@ import { Button } from './Button';
 
 const overlayClass = 'fixed inset-0 z-40 bg-scrim';
 
+/** An element, or a function that picks one when the dialog closes. */
+type FocusTarget = RefObject<HTMLElement | null> | (() => HTMLElement | null);
+
+const focusOn = (target: FocusTarget) =>
+  (typeof target === 'function' ? target() : target.current)?.focus();
+
 const panel = cva('fixed z-40 flex flex-col gap-4 overflow-y-auto bg-surface p-5 shadow-pop', {
   variants: {
     position: {
@@ -31,7 +37,7 @@ interface DialogProps {
   /** The button that opens it, which gets the focus back afterwards. */
   trigger?: ReactNode;
   /** Without a trigger, such as a dialog opened from a menu: what gets the focus back. */
-  returnFocusTo?: RefObject<HTMLElement | null>;
+  returnFocusTo?: FocusTarget;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** `bottom` slides over the foot of a phone, for menus. */
@@ -62,7 +68,7 @@ export function Dialog({
           {...(returnFocusTo && {
             onCloseAutoFocus: (event: Event) => {
               event.preventDefault();
-              returnFocusTo.current?.focus();
+              focusOn(returnFocusTo);
             },
           })}
         >
@@ -85,7 +91,13 @@ export function Dialog({
 interface ConfirmDialogProps {
   title: string;
   children: ReactNode;
-  trigger: ReactNode;
+  /** The button that opens it. Leave it out and pass `open` to open it from code. */
+  trigger?: ReactNode;
+  /** With `onOpenChange`, the page decides when it is open, e.g. to close it once done. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Where the focus goes afterwards when there is no trigger, or it has gone. */
+  returnFocusTo?: FocusTarget;
   confirmLabel: string;
   onConfirm: () => void;
   isPending: boolean;
@@ -96,16 +108,27 @@ export function ConfirmDialog({
   title,
   children,
   trigger,
+  open,
+  onOpenChange,
+  returnFocusTo,
   confirmLabel,
   onConfirm,
   isPending,
 }: ConfirmDialogProps) {
   return (
-    <AlertDialog.Root>
-      <AlertDialog.Trigger asChild>{trigger}</AlertDialog.Trigger>
+    <AlertDialog.Root {...(open !== undefined && { open })} {...(onOpenChange && { onOpenChange })}>
+      {trigger && <AlertDialog.Trigger asChild>{trigger}</AlertDialog.Trigger>}
       <AlertDialog.Portal>
         <AlertDialog.Overlay className={overlayClass} />
-        <AlertDialog.Content className={panel()}>
+        <AlertDialog.Content
+          className={panel()}
+          {...(returnFocusTo && {
+            onCloseAutoFocus: (event: Event) => {
+              event.preventDefault();
+              focusOn(returnFocusTo);
+            },
+          })}
+        >
           <AlertDialog.Title className="text-section-title">{title}</AlertDialog.Title>
           <AlertDialog.Description className="text-ink-2">{children}</AlertDialog.Description>
           <div className="flex flex-wrap justify-end gap-3">

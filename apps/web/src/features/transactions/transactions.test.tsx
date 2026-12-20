@@ -1,86 +1,18 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 
-import type { CategoryDetails, TransactionDetails } from '@/api';
 import { Providers } from '@/components/layout/Providers';
 import { todayIn } from '@/lib/dates';
-import { dismissToast, toastStore } from '@/lib/toast';
 
-import { AddTransactionMenu } from '.';
+import { AddTransactionButton, AddTransactionMenu } from '.';
+import { categories, failure, fakeApi, saved } from './testing';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }) }));
 
-const category = (id: string, name: string, type: CategoryDetails['type']): CategoryDetails => ({
-  id,
-  name,
-  type,
-  color_token: type === 'expense' ? 'cat-food' : null,
-  icon: 'utensils',
-  is_essential: false,
-});
-const categories = [
-  category('food', 'Food & Dining', 'expense'),
-  category('groceries', 'Groceries', 'expense'),
-  category('salary', 'Salary', 'income'),
-  category('card_bill', 'Credit card bill', 'transfer'),
-];
-const saved: TransactionDetails = {
-  id: 't1',
-  date: '2026-12-11',
-  description: 'Swiggy',
-  type: 'expense',
-  category_id: 'food',
-  amount_paise: 45000,
-  payment_method: 'upi',
-  source: 'manual',
-  attachment: null,
-};
-const failure = (status: number, code: string, field_errors = {}, message = 'No') =>
-  Response.json({ error: { code, message, field_errors, request_id: 'r' } }, { status });
+const { fetchMock, answer, reset, writes } = fakeApi();
+beforeEach(reset);
 
-type Route = (url: string, init?: RequestInit) => Response | undefined;
-const fetchMock = vi.fn<typeof fetch>();
-let routes: Route[] = [];
-const answer = (method: string, path: string, response: () => Response) => {
-  routes.unshift((url, init) =>
-    (init?.method ?? 'GET') === method && url.includes(path) ? response() : undefined,
-  );
-};
-
-beforeEach(() => {
-  routes = [];
-  answer('GET', '/categories', () => Response.json(categories));
-  answer('GET', '/config', () =>
-    Response.json({
-      max_statement_bytes: 10485760,
-      max_attachment_bytes: 5242880,
-      max_profile_photo_bytes: 2097152,
-      max_transaction_paise: 1000000000,
-      earliest_transaction_date: '2026-09-01',
-      google_sign_in: false,
-    }),
-  );
-  answer('GET', '/profile', () => Response.json({ timezone: 'Asia/Kolkata' }));
-  answer('GET', '/transactions/suggestions', () => Response.json([]));
-  answer('POST', '/transactions', () => Response.json(saved, { status: 201 }));
-  fetchMock.mockReset();
-  fetchMock.mockImplementation(async (input, init) => {
-    const url = String(input);
-    for (const route of routes) {
-      const response = route(url, init);
-      if (response) return response;
-    }
-    throw new Error(`No answer for ${init?.method ?? 'GET'} ${url}`);
-  });
-  vi.stubGlobal('fetch', fetchMock);
-});
-afterEach(() => toastStore.getSnapshot().forEach(({ id }) => dismissToast(id)));
-
-const writes = () =>
-  fetchMock.mock.calls
-    .filter(([, init]) => init?.method && init.method !== 'GET')
-    .map(([url, init]) => `${init?.method} ${new URL(String(url), 'http://x').pathname}`);
 const sentBody = () => {
   const call = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
   return JSON.parse(String(call?.[1]?.body)) as unknown;
@@ -100,6 +32,10 @@ async function openForm() {
 }
 const field = async (dialog: ReturnType<typeof within>, label: string | RegExp) =>
   dialog.findByLabelText(label);
+
+/** The first suggestion offered under a description box. */
+const suggestionsFor = (input: HTMLElement) =>
+  document.getElementById(input.getAttribute('list') ?? '')?.querySelector('option');
 
 async function fillIn(dialog: ReturnType<typeof within>) {
   await userEvent.type(await field(dialog, 'Amount'), '450');
@@ -209,9 +145,7 @@ it('suggests a known merchant’s category', async () => {
   const dialog = await openForm();
   const description = await field(dialog, 'Description or merchant');
   await userEvent.type(description, 'Swi');
-  await vi.waitFor(() =>
-    expect(document.querySelector('#merchant-suggestions option')).toHaveValue('Swiggy'),
-  );
+  await vi.waitFor(() => expect(suggestionsFor(description)).toHaveValue('Swiggy'));
   await userEvent.clear(description);
   await userEvent.type(description, 'Swiggy');
   expect(dialog.getByLabelText('Category')).toHaveValue('food');
@@ -225,9 +159,7 @@ it('keeps a category the person chose over a suggestion', async () => {
   await userEvent.selectOptions(await field(dialog, 'Category'), 'Groceries');
   const description = dialog.getByLabelText('Description or merchant');
   await userEvent.type(description, 'Swi');
-  await vi.waitFor(() =>
-    expect(document.querySelector('#merchant-suggestions option')).toHaveValue('Swiggy'),
-  );
+  await vi.waitFor(() => expect(suggestionsFor(description)).toHaveValue('Swiggy'));
   await userEvent.type(description, 'ggy');
   expect(dialog.getByLabelText('Category')).toHaveValue('groceries');
 });
@@ -331,4 +263,23 @@ it('says upload is coming', async () => {
   const dialog = await openForm();
   await userEvent.click(dialog.getByRole('tab', { name: 'Upload file' }));
   expect(await dialog.findByText('Statement upload is coming soon')).toBeVisible();
+});
+
+it('opens the same dialog from an empty page, and gives the focus back there', async () => {
+  render(
+    <Providers>
+      <AddTransactionMenu />
+      <AddTransactionButton />
+    </Providers>,
+  );
+  const button = screen.getByRole('button', { name: 'Add a transaction' });
+  await userEvent.click(button);
+  const dialog = await screen.findByRole('dialog', { name: 'Add transaction' });
+  expect(within(dialog).getByRole('tab', { name: 'Manual entry' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(button).toHaveFocus();
 });

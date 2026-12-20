@@ -29,6 +29,25 @@ export function formatINR(paise: number, { sign }: FormatINROptions = {}): strin
   return amount;
 }
 
+/**
+ * `45050` → `450.50`, `45000` → `450`: an amount as someone would type it, to fill in a form.
+ * Built from the digits, so no division can round it.
+ */
+export function formatAmountInput(paise: number): string {
+  if (!Number.isSafeInteger(paise) || paise < 0) {
+    throw new RangeError('Amounts must be whole, positive paise');
+  }
+  const digits = String(paise).padStart(3, '0');
+  const rupees = digits.slice(0, -2);
+  const rest = digits.slice(-2);
+  return rest === '00' ? rupees : `${rupees}.${rest}`;
+}
+
+/** `125000` → `1,25,000` */
+export function formatCount(count: number): string {
+  return wholeNumber.format(count);
+}
+
 /** `2026-12-11` → `11 Dec 2026` */
 export function formatDate(isoDate: string): string {
   const { day, month, year } = parseIsoDate(isoDate);

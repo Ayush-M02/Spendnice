@@ -41,6 +41,18 @@ describe('apiFetch', () => {
     await expect(apiFetch('/api/v1/x')).resolves.toBeUndefined();
   });
 
+  it('returns a file the API sends, with the name it gave', async () => {
+    const headers = {
+      'content-type': 'text/csv; charset=utf-8',
+      'content-disposition': 'attachment; filename="spendnice-transactions-2026-12-21.csv"',
+    };
+    fetchMock.mockResolvedValue(new Response('Date,Amount\n', { headers }));
+    const file = await apiFetch<File>('/api/v1/exports/transactions.csv');
+    expect(file).toBeInstanceOf(File);
+    expect(file.name).toBe('spendnice-transactions-2026-12-21.csv');
+    expect(await file.text()).toBe('Date,Amount\n');
+  });
+
   it('hides the details of a response that was cut off', async () => {
     const headers = { 'content-type': 'application/json' };
     fetchMock.mockResolvedValue(new Response('{"next', { headers }));

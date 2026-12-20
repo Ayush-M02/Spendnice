@@ -92,7 +92,8 @@ spendnice/
 │   │   │   │   ├── schemas.py
 │   │   │   │   ├── service.py
 │   │   │   │   ├── repository.py
-│   │   │   │   ├── models.py
+│   │   │   │   ├── models.py        # transactions and attachments (receipts)
+│   │   │   │   ├── receipts.py      # upload, replace, remove and download receipts
 │   │   │   │   └── domain/          # normalise.py (also used by imports), rules.py, suggestions.py
 │   │   │   ├── wallet/
 │   │   │   │   └── domain/          # period.py, kpis.py, category_detail.py
@@ -108,8 +109,7 @@ spendnice/
 │   │   │   │   ├── parsers/         # csv_parser.py, xlsx_parser.py, xls_parser.py, pdf_parser.py → RawRow
 │   │   │   │   ├── banks/           # generic.py, hdfc.py, icici.py, sbi.py adapters
 │   │   │   │   └── domain/          # classify_type.py, categorise.py, dedupe.py (descriptions use transactions' normaliser)
-│   │   │   ├── attachments/
-│   │   │   ├── exports/
+│   │   │   ├── exports/             # CSV of transactions; full data export in M6
 │   │   │   ├── live/                # WS /live: open sockets and the Postgres listener (M2b, no tables)
 │   │   │   ├── account/             # sign-up, /auth/me, delete my account, export my data
 │   │   │   └── system/              # /health, /health/ready, /config (public, no tables)

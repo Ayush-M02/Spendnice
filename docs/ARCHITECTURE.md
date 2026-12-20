@@ -106,14 +106,13 @@ import-linter contracts enforce: `core` must not import `modules`; `domain` must
 | `preferences` | Theme, alerts, humour, threshold, email prefs | `GET/PATCH /preferences` |
 | `categories` | The category **registry** (code), and the `categories` table that its migration fills | `GET /categories` |
 | `accounts` (after M2) | Bank accounts, cards, cash (labels only; no opening balances) | `GET/POST/PATCH /accounts` |
-| `transactions` | CRUD, search, filters, soft delete, restore, description suggestions, counts for the profile | `GET/POST /transactions`, `PATCH/DELETE /transactions/{id}`, `POST /transactions/{id}/restore`, `GET /transactions/suggestions?q=&type=`, `GET /transactions/stats` |
+| `transactions` | CRUD, search, filters, soft delete, restore, description suggestions, counts for the profile, receipts | `GET/POST /transactions`, `PATCH/DELETE /transactions/{id}`, `POST /transactions/{id}/restore`, `GET /transactions/suggestions?q=&type=`, `GET /transactions/stats`, `POST/DELETE /transactions/{id}/attachment`, `GET /attachments/{id}` (signed redirect) |
 | `wallet` | Wallet View read model: period, KPIs, donut, category detail | `GET /wallet/summary?mode=&m=&from=&to=`, `GET /wallet/categories/{id}` |
 | `budgets` | Overall + category budgets, budget vs actual | `GET /budgets?month=`, `PUT /budgets/overall`, `PUT/DELETE /budgets/categories/{id}`, `GET /budgets/vs-actual` |
 | `alerts` | Alert engine, humorous and serious copy, breach detection | `GET /alerts?month=` (also returned inside write responses as `breaches`) |
 | `emergency_fund` | Calculator inputs and result, essentials suggestion | `GET/PUT /emergency-fund`, `GET /emergency-fund/suggested-essentials` |
 | `imports` | Upload, extraction task, parsers, bank adapters, categoriser, dedupe, review, commit | `POST /imports`, `GET /imports/{id}`, `PATCH /imports/{id}/rows`, `POST /imports/{id}/commit`, `POST /imports/{id}/cancel`, `POST /imports/{id}/password` |
-| `attachments` | Receipt uploads | `POST /transactions/{id}/attachment`, `GET /attachments/{id}` (signed redirect) |
-| `exports` | CSV export (Excel, PDF later), full data export | `GET /exports/transactions.csv`, `POST /exports/my-data` |
+| `exports` | CSV export of the list's filters (Excel, PDF later), full data export (M6) | `GET /exports/transactions.csv`, `POST /exports/my-data` |
 | `live` (M2b) | Open WebSocket connections and the Postgres listener; no tables | `WS /live` |
 | `system` | Health checks, public limits | `GET /health`, `/health/ready`, `/config` |
 | `account` | Use cases that span `auth`, `profile` and `preferences`: sign-up, who am I, delete account. It sits above them because they need `CurrentUser` from `auth`, so `auth` cannot import them back | `POST /auth/sign-up`, `GET /auth/me`, `GET /auth/google/callback` (finds, links or creates the account), `DELETE /me` (re-auth) |
@@ -219,4 +218,5 @@ Security rules for the connection are in `SECURITY.md` §8.
 | 20 Dec 2026 | Forms send amounts as rupee text (`"450.50"`), which the API parses into paise, so the web never converts money; responses carry `amount_paise` |
 | 20 Dec 2026 | A transaction's category must fit its type through a foreign key on `(category_id, type)` to `categories (id, type)`, in place of a trigger |
 | 20 Dec 2026 | Profile counts come from `GET /transactions/stats`, not `/profile`: transactions reads the profile's time zone, so profile cannot import transactions back |
+| 20 Dec 2026 | Receipts belong to the `transactions` module, not their own: every transaction in a list says whether it has one, and two modules would have to import each other. The worker opens storage (`TaskResources.open_storage`) so the purge can delete receipt files |
 | 20 Dec 2026 | The migration that creates `categories` also fills it, so every database (tests, CI, production) has them before a transaction is saved; a test keeps the table equal to the registry |

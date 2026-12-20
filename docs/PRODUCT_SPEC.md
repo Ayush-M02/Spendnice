@@ -65,7 +65,7 @@ Under Available balance: a thin bar split into spent / saved / available.
 - Collapsed by default with a **Show transactions** button. Expanded: search (description), filters (type, category, payment method, source, date range within the period), sort by date or amount, 10 rows per page.
 - Columns: Date, Description, Category (icon + name), Type (tag), Amount (signed, coloured), Source (Manual / Bank upload), Actions (edit, delete).
 - Delete asks for confirmation, then shows a toast with **Undo** (restores the soft-deleted row).
-- **Export** downloads CSV of the current filters (columns: Date, Description, Category, Type, Payment method, Account, Amount, Source). Excel and PDF are later.
+- **Export** downloads CSV of the current filters (columns: Date, Description, Category, Type, Payment method, Amount, Source; Account joins them when accounts arrive after M2). Dates as `11 Dec 2026`; amounts in rupees, negative for expenses. Excel and PDF are later.
 
 ### 4.6 Empty state (new user)
 "Let's build your money picture" with **Upload a statement** and **Add a transaction** buttons and 3 steps: add or upload transactions, set a monthly budget, check your emergency fund cover.

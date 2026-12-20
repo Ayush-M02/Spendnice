@@ -90,7 +90,9 @@ Each opens a wide dialog with two tabs (Manual entry | Upload file).
 | Account | Optional, user's accounts. Hidden until accounts can be created (after M2) | |
 | Attachment | Optional receipt or bill, image or PDF, up to 5 MB | "File is larger than 5 MB." |
 
-Buttons: **Save transaction**, **Clear**. On save: toast "Transaction saved · −₹450 · Food & Dining · 11 Dec 2026" with Undo; focus moves to the first field for the next entry. On validation error, focus the first invalid field.
+Buttons: **Save transaction**, **Clear**. On save: toast "Transaction saved · −₹450 · Food & Dining · 11 Dec 2026" with Undo; focus moves to the amount for the next entry. Type, date and payment method stay as they were, for a run of similar entries; Clear resets them too. On validation error, focus the first invalid field.
+
+The receipt uploads after the transaction is saved. If it fails, the transaction stays saved, the form is cleared anyway (so saving again can't add it twice) and a warning says "Transaction saved, but the receipt didn't upload." with the reason. Changing the type clears the category, since categories belong to one type.
 
 ### 5.2 Upload file (statement import)
 1. **Choose file:** drag and drop or Browse. PDF, CSV, XLS or XLSX, up to 10 MB, one statement at a time. Note: "Statements are read once to extract transactions, then deleted. Password-protected PDFs need the password."

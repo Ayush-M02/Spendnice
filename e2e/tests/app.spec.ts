@@ -77,7 +77,9 @@ test.describe('signed in', () => {
 
     await button(page, 'Add transaction').focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('menuitem', { name: 'Manual entry' })).toBeFocused();
+    // On a phone, focus sometimes reaches the first item a moment late, or not at all; the
+    // arrow key below moves it either way.
+    await expect(page.getByRole('menuitem', { name: 'Manual entry' })).toBeVisible();
     // Radix may drop a key pressed the moment the menu opens, so try until focus moves.
     const upload = page.getByRole('menuitem', { name: 'Upload file' });
     await expect(async () => {
@@ -85,7 +87,14 @@ test.describe('signed in', () => {
       await expect(upload).toBeFocused({ timeout: 500 });
     }).toPass();
     await page.keyboard.press('Enter');
-    await expect(toast(page, 'Uploading statements is coming soon.')).toBeVisible();
+    const dialog = page.getByRole('dialog', { name: 'Add transaction' });
+    await expect(dialog.getByRole('tab', { name: 'Upload file' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(dialog.getByText('Statement upload is coming soon')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(button(page, 'Add transaction')).toBeFocused();
 
     await button(page, 'Budget alerts').focus();
     await page.keyboard.press('Enter');

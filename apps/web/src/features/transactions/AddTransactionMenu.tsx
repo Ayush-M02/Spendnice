@@ -1,38 +1,93 @@
 'use client';
 
 import { FileUp, PencilLine, Plus } from 'lucide-react';
+import { useRef, useState } from 'react';
 
+import { useTransactionsDelete } from '@/api';
 import { Button } from '@/components/ui/Button';
+import { Dialog } from '@/components/ui/Dialog';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { Menu, MenuItem } from '@/components/ui/Menu';
-import { showToast } from '@/lib/toast';
+import { Tabs } from '@/components/ui/Tabs';
+import { useApiMutation } from '@/lib/api/mutation';
 
-/** A stub until M2 adds the entry form and M5 the upload. */
-const sayComingSoon = (title: string) => showToast({ variant: 'info', title });
+import { ManualEntry } from './ManualEntry';
 
+type Way = 'manual' | 'upload';
+
+/** The top bar's Add transaction button: a menu, then the dialog on the chosen tab. */
 export function AddTransactionMenu() {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [way, setWay] = useState<Way | null>(null);
+  // Here, not in the form: Undo stays in its toast after the dialog closes.
+  const undo = useApiMutation(useTransactionsDelete, { successMessage: 'Transaction removed' });
+  const open = (chosen: Way) => setWay(chosen);
+
   return (
-    <Menu
-      trigger={
-        <Button
-          icon={<Plus aria-hidden className="size-5 md:size-4" />}
-          className="max-md:size-11 max-md:px-0"
-        >
-          <span className="max-md:sr-only">Add transaction</span>
-        </Button>
-      }
-    >
-      <MenuItem
-        icon={<PencilLine aria-hidden className="size-5" />}
-        title="Manual entry"
-        description="Add one income or expense"
-        onSelect={() => sayComingSoon('Manual entry is coming soon.')}
-      />
-      <MenuItem
-        icon={<FileUp aria-hidden className="size-5" />}
-        title="Upload file"
-        description="Bank statement as PDF, CSV or Excel"
-        onSelect={() => sayComingSoon('Uploading statements is coming soon.')}
-      />
-    </Menu>
+    <>
+      <Menu
+        trigger={
+          <Button
+            ref={trigger}
+            icon={<Plus aria-hidden className="size-5 md:size-4" />}
+            className="max-md:size-11 max-md:px-0"
+          >
+            <span className="max-md:sr-only">Add transaction</span>
+          </Button>
+        }
+      >
+        <MenuItem
+          icon={<PencilLine aria-hidden className="size-5" />}
+          title="Manual entry"
+          description="Add one income or expense"
+          onSelect={() => open('manual')}
+        />
+        <MenuItem
+          icon={<FileUp aria-hidden className="size-5" />}
+          title="Upload file"
+          description="Bank statement as PDF, CSV or Excel"
+          onSelect={() => open('upload')}
+        />
+      </Menu>
+      <Dialog
+        title="Add transaction"
+        width="wide"
+        open={way !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setWay(null);
+        }}
+        returnFocusTo={trigger}
+      >
+        {way && (
+          <Tabs
+            label="How to add"
+            value={way}
+            onChange={setWay}
+            tabs={[
+              {
+                value: 'manual',
+                label: 'Manual entry',
+                icon: <PencilLine aria-hidden className="size-4" />,
+                content: <ManualEntry onUndo={(transactionId) => undo.mutate({ transactionId })} />,
+              },
+              {
+                value: 'upload',
+                label: 'Upload file',
+                icon: <FileUp aria-hidden className="size-4" />,
+                content: (
+                  <EmptyState
+                    icon={<FileUp aria-hidden className="size-6" />}
+                    title="Statement upload is coming soon"
+                  >
+                    Soon you can upload a bank statement and we&apos;ll add its transactions for
+                    you. For now, add them one at a time under Manual entry.
+                  </EmptyState>
+                ),
+              },
+            ]}
+          />
+        )}
+      </Dialog>
+    </>
   );
 }

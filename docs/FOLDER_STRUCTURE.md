@@ -156,7 +156,7 @@ spendnice/
         │       └── profile/         # page.tsx, loading.tsx
         ├── features/                # one folder per feature; import others only via index.ts
         │   ├── auth/                # SignIn, SignUp, CheckEmail, VerifyEmail, ForgotPassword, ResetPassword, SidePanel, VerifyEmailBanner
-        │   ├── transactions/        # AddTransactionMenu (its dialog and Undo), ManualEntry (loads what the form needs), ManualEntryForm, labels, TransactionsCard, EditTransactionDialog
+        │   ├── transactions/        # AddTransactionMenu (the one Add dialog and its Undo), opener.ts (opens it from anywhere), AddTransactionButton, EntryData (what the forms need), TransactionFields (shared by add and edit), ManualEntry, ManualEntryForm, TransactionsCard, EditTransactionDialog, labels
         │   ├── imports/             # UploadDropzone, PasswordPrompt, ImportProgress, ReviewTable
         │   ├── wallet/              # PeriodFilter, KpiRow, SpendDonut, CategoryDetail
         │   ├── emergency-fund/      # EmergencyFundCard
@@ -178,9 +178,10 @@ spendnice/
         │   ├── cookies.ts           # rememberChoice(): display choices the server can see (theme, sidebar)
         │   ├── toast.ts             # showToast(); drawn by components/ui/Toast
         │   ├── dates.ts             # todayIn(timeZone): a form's default date; the API still decides
+        │   ├── download.ts          # saveFile(): save a file the API sent, such as a CSV export
         │   ├── useDebounced.ts      # a value once it stops changing, e.g. to suggest as someone types
         │   ├── api/
-        │   │   ├── fetcher.ts       # Orval mutator: base URL, credentials, request id, error envelope
+        │   │   ├── fetcher.ts       # Orval mutator: base URL, credentials, request id, error envelope; files come back as File
         │   │   ├── server.ts        # serverApi(), currentUser(): server-side calls forwarding cookie
         │   │   ├── mutation.ts      # useApiMutation(): toasts, field errors, refresh
         │   │   ├── formMutation.ts  # useFormMutation(): the same for a form, with its banner

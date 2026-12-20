@@ -36,10 +36,11 @@ beforeEach(() => {
   fetchMock.mockImplementation(async () => Response.json(filled));
   vi.stubGlobal('fetch', fetchMock);
 });
-const show = (profile: ProfileDetails, me = user) =>
+const none = { transactions_recorded: 0, months_tracked: 0 };
+const show = (profile: ProfileDetails, me = user, stats = none) =>
   render(
     <Providers>
-      <Profile user={me} profile={profile} maxPhotoBytes={2 * 1024 * 1024} />
+      <Profile user={me} profile={profile} stats={stats} maxPhotoBytes={2 * 1024 * 1024} />
     </Providers>,
   );
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
@@ -57,6 +58,14 @@ it('shows the details, formatted', () => {
   expect(screen.getByText('Young working professional · Bengaluru')).toBeVisible();
   expect(screen.getByText('01 Dec 2026')).toBeVisible();
   expect(screen.getByText('Verified')).toBeVisible();
+});
+
+it('counts transactions once there are some', () => {
+  show(filled);
+  expect(screen.queryByText('Transactions recorded')).toBeNull();
+  show(filled, user, { transactions_recorded: 1250, months_tracked: 4 });
+  expect(screen.getByText('1,250')).toBeVisible();
+  expect(screen.getByText('Months tracked')).toBeVisible();
 });
 
 it('says what is missing for a new account', () => {

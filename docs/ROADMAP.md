@@ -18,6 +18,7 @@ Build in this order. Each milestone ends with `make check` green and a short dem
 ## M2 — Transactions
 - API: category registry, a migration that fills the categories table, `GET /categories`; transactions CRUD, filters, search (pg_trgm), soft delete + restore; attachments; CSV export.
 - Web: manual entry dialog, edit dialog, Transactions card (search, filters, sort, pagination), delete with Undo, export.
+- Until M3 adds the period filter, Wallet View shows the Transactions card (or the empty state with **Add a transaction**), listing every transaction. The card already takes a date range for M3. Profile shows transactions recorded and months tracked.
 
 - Accounts (and the entry form's Account field) wait until after M2 (decided 20 Dec 2026).
 

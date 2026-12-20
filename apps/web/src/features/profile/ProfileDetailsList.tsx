@@ -1,18 +1,19 @@
 import { CircleCheck, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import type { Me, ProfileDetails } from '@/api';
+import type { Me, ProfileDetails, TransactionStats } from '@/api';
 import { Chip } from '@/components/ui/Chip';
-import { formatDate, formatPhone } from '@/lib/format';
+import { formatCount, formatDate, formatPhone } from '@/lib/format';
 
 import { HOUSEHOLD_LABELS } from './householdLabels';
 
 interface ProfileDetailsListProps {
   user: Me;
   profile: ProfileDetails;
+  stats: TransactionStats;
 }
 
-export function ProfileDetailsList({ user, profile }: ProfileDetailsListProps) {
+export function ProfileDetailsList({ user, profile, stats }: ProfileDetailsListProps) {
   return (
     <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-y-4">
       <Detail label="Full name">{profile.full_name}</Detail>
@@ -41,6 +42,13 @@ export function ProfileDetailsList({ user, profile }: ProfileDetailsListProps) {
         {profile.household_type ? HOUSEHOLD_LABELS[profile.household_type] : <NotAdded />}
       </Detail>
       <Detail label="Account created">{formatDate(profile.member_since)}</Detail>
+      {/* Once there is something to count (PRODUCT_SPEC §8). */}
+      {stats.transactions_recorded > 0 && (
+        <>
+          <Detail label="Transactions recorded">{formatCount(stats.transactions_recorded)}</Detail>
+          <Detail label="Months tracked">{formatCount(stats.months_tracked)}</Detail>
+        </>
+      )}
     </dl>
   );
 }

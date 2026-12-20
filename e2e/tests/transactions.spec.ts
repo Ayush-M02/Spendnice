@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 
@@ -59,5 +61,60 @@ test('an expense is added with the keyboard, with its receipt, and undone', asyn
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(toast(page, 'Transaction removed')).toBeVisible();
   await expect.poll(find).toEqual([]);
+  expect(problems).toEqual([]);
+});
+
+test('a transaction is found, edited, deleted, brought back and exported', async ({ page }) => {
+  const problems = watchForProblems(page);
+  const description = `Groceries ${crypto.randomUUID().slice(0, 8)}`;
+  await page.goto('/wallet');
+  // Added through the API: this test is about the list.
+  const status = await page.evaluate(async (text) => {
+    const response = await fetch('/api/v1/transactions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        amount: '1240.50',
+        category_id: 'groc',
+        description: text,
+        date: '2026-12-01',
+      }),
+    });
+    return response.status;
+  }, description);
+  expect(status).toBe(201);
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Show transactions' }).click();
+  await page.getByLabel('Search').fill(description);
+  const row = page.getByRole('row').filter({ hasText: description });
+  await expect(row).toHaveCount(1);
+  await expect(row.getByText('−₹1,240.50')).toBeVisible();
+  await expectNoSidewaysScroll(page);
+
+  await row.getByRole('button', { name: `Edit ${description}` }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit transaction' });
+  await expect(dialog.getByLabel('Amount')).toHaveValue('1240.50');
+  await dialog.getByLabel('Amount').fill('1300');
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(toast(page, 'Transaction updated')).toBeVisible();
+  await expect(row.getByText('−₹1,300')).toBeVisible();
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export CSV' }).click();
+  const csv = await download;
+  expect(csv.suggestedFilename()).toMatch(/^spendnice-transactions-\d{4}-\d{2}-\d{2}\.csv$/);
+  const text = await readFile(await csv.path(), 'utf8');
+  // Quoted or not, the row as the API wrote it.
+  const cells = ['01 Dec 2026', description, 'Groceries', 'Expense', 'UPI', '-1300.00', 'Manual'];
+  expect(text).toMatch(new RegExp(cells.map((cell) => `"?${cell}"?`).join(',')));
+
+  await row.getByRole('button', { name: `Delete ${description}` }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(toast(page, 'Transaction deleted')).toBeVisible();
+  await expect(row).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(toast(page, 'Transaction restored')).toBeVisible();
+  await expect(row).toHaveCount(1);
   expect(problems).toEqual([]);
 });

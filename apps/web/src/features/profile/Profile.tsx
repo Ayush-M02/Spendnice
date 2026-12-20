@@ -4,7 +4,7 @@ import { PencilLine } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
-import type { Me, ProfileDetails } from '@/api';
+import type { Me, ProfileDetails, TransactionStats } from '@/api';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
@@ -17,11 +17,12 @@ import { ProfileForm } from './ProfileForm';
 interface ProfileProps {
   user: Me;
   profile: ProfileDetails;
+  stats: TransactionStats;
   maxPhotoBytes: number;
 }
 
 /** Personal details, which turn into a form to edit them. */
-export function Profile({ user, profile, maxPhotoBytes }: ProfileProps) {
+export function Profile({ user, profile, stats, maxPhotoBytes }: ProfileProps) {
   const [mode, setMode] = useState<'opened' | 'editing' | 'edited'>('opened');
   const isEditing = mode === 'editing';
   const household = profile.household_type && HOUSEHOLD_LABELS[profile.household_type];
@@ -65,7 +66,7 @@ export function Profile({ user, profile, maxPhotoBytes }: ProfileProps) {
         {isEditing ? (
           <ProfileForm user={user} profile={profile} onClose={() => setMode('edited')} />
         ) : (
-          <ProfileDetailsList user={user} profile={profile} />
+          <ProfileDetailsList user={user} profile={profile} stats={stats} />
         )}
       </section>
     </>

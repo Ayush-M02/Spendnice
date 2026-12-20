@@ -1,5 +1,6 @@
 import csv
 import io
+from decimal import Decimal
 
 import pytest
 
@@ -15,6 +16,13 @@ def test_leaves_ordinary_values_alone() -> None:
     assert escape_cell("Café = good") == "Café = good"
     assert escape_cell(None) == ""
     assert escape_cell(45000) == "45000"
+
+
+def test_our_numbers_stay_numbers_but_text_does_not() -> None:
+    assert escape_cell(Decimal("-450.00")) == "-450.00"
+    assert escape_cell(-5) == "-5"
+    assert escape_cell("-5") == "'-5"
+    assert escape_cell(True) == "True"
 
 
 def test_quotes_everything_and_survives_a_round_trip() -> None:

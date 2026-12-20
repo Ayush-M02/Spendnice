@@ -4,7 +4,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from spendnice.core.money import mul_ratio, parse_inr, percent_of, round_half_up
+from spendnice.core.limits import MAX_TRANSACTION_PAISE
+from spendnice.core.money import mul_ratio, paise_to_rupees, parse_inr, percent_of, round_half_up
 
 PAISE = st.integers(min_value=0, max_value=10**12)
 
@@ -60,3 +61,14 @@ def test_ratio_needs_a_positive_denominator() -> None:
 @given(PAISE)
 def test_whole_is_one_hundred_percent(paise: int) -> None:
     assert percent_of(paise, 100) == paise
+
+
+def test_paise_to_rupees_keeps_two_decimals() -> None:
+    assert str(paise_to_rupees(5)) == "0.05"
+    assert str(paise_to_rupees(100)) == "1.00"
+    assert str(paise_to_rupees(1_50_000_50)) == "150000.50"
+
+
+@given(st.integers(min_value=1, max_value=MAX_TRANSACTION_PAISE))
+def test_paise_to_rupees_round_trips_through_parse_inr(paise: int) -> None:
+    assert parse_inr(str(paise_to_rupees(paise))) == paise

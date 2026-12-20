@@ -19,6 +19,7 @@ from spendnice.core.limits import MAX_ATTACHMENT_BYTES
 from spendnice.core.storage import Storage
 from spendnice.modules.transactions import purge_deleted_transactions
 from spendnice.modules.transactions.models import Attachment, Transaction
+from spendnice.modules.transactions.router import RECEIPTS_PER_USER
 
 URL = "/api/v1/transactions"
 LUNCH = {"amount": "450", "category_id": "food", "date": "2026-12-11", "description": "Zomato"}
@@ -97,7 +98,13 @@ async def test_a_receipt_is_stored_and_downloads_as_sent(
 
 @pytest.mark.parametrize(
     ("data", "mime"),
-    [(PDF, "application/pdf"), (image_bytes(kind="PNG"), "image/png")],
+    [
+        (PDF, "application/pdf"),
+        (image_bytes(kind="PNG"), "image/png"),
+        (image_bytes(kind="WEBP"), "image/webp"),
+        # An iPhone photo: an ISO-BMFF box whose brand is heic.
+        (b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic" + b"\x00" * 64, "image/heic"),
+    ],
 )
 async def test_takes_pdfs_and_other_images(
     client: AsyncClient, sign_in_as: SignInAs, data: bytes, mime: str
@@ -233,3 +240,12 @@ async def test_logs_nothing_about_the_file(
     # Storage keys start "attachments/"; the route's own path is fine.
     assert "attachments/" not in text.replace("/api/v1/attachments/", "")
     assert "X-Amz-Signature" not in text
+
+
+async def test_limits_uploads(client: AsyncClient, sign_in_as: SignInAs) -> None:
+    await sign_in_as("Ananya Iyer")
+    path = f"{URL}/7d0b2f3e-8c1a-4e57-9b8e-1f2a3b4c5d6e/attachment"
+    # Each try counts before the transaction is looked up, so these 404s use up the limit.
+    for _ in range(RECEIPTS_PER_USER.max_hits):
+        assert (await client.post(path, content=PDF)).status_code == 404
+    assert (await client.post(path, content=PDF)).status_code == 429

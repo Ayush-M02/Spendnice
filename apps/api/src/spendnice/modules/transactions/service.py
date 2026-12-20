@@ -14,6 +14,7 @@ from spendnice.core.errors import NotFoundError, ValidationError
 from spendnice.core.limits import DELETED_TRANSACTION_RETENTION, MAX_SUGGESTIONS
 from spendnice.core.logging import get_logger
 from spendnice.core.money import Paise
+from spendnice.core.storage import Storage, delete_unused
 from spendnice.modules import profile
 from spendnice.modules.categories import CATEGORIES_BY_ID, KNOWN_MERCHANTS, TransactionType
 from spendnice.modules.transactions import repository
@@ -28,6 +29,7 @@ from spendnice.modules.transactions.schemas import (
     TransactionDetails,
     TransactionFilters,
     TransactionPage,
+    TransactionQuery,
     TransactionStats,
     TransactionUpdate,
 )
@@ -130,7 +132,7 @@ async def update_transaction(
     """Change the fields that were sent. Editing may also make a transaction a transfer."""
     changes: dict[str, Any] = request.model_dump(exclude_unset=True)  # `Any`: mixed types
     async with session.begin():
-        transaction = await _find(session, user_id, transaction_id, deleted=False)
+        transaction = await find_live(session, user_id, transaction_id)
         problems: dict[str, str] = {}
         if {"type", "category_id"} & changes.keys():
             category_id = changes.get("category_id", transaction.category_id)
@@ -177,7 +179,7 @@ async def restore_transaction(
             session, user_id, transaction_id, deleted=True
         )
         if transaction is None:
-            transaction = await _find(session, user_id, transaction_id, deleted=False)
+            transaction = await find_live(session, user_id, transaction_id)
         else:
             transaction.deleted_at = None
             log.info("transaction.restored", transaction_id=str(transaction_id))
@@ -218,12 +220,32 @@ async def has_transactions(session: AsyncSession, user_id: uuid.UUID) -> bool:
     return await repository.has_transactions(session, user_id)
 
 
-async def purge_deleted_transactions(session_factory: SessionFactory, *, now: dt.datetime) -> int:
-    """Delete for good transactions deleted longer ago than Undo allows. Returns how many."""
+async def export_transactions(
+    session: AsyncSession, user_id: uuid.UUID, query: TransactionQuery
+) -> list[TransactionDetails]:
+    """Return every transaction matching the query, for a download."""
+    term = normalise_description(query.q) if query.q else None
+    if query.q and not term:
+        return []
+    async with session.begin():
+        rows = await repository.list_all_transactions(session, user_id, query, term=term)
+        return [TransactionDetails.model_validate(row) for row in rows]
+
+
+async def purge_deleted_transactions(
+    session_factory: SessionFactory, storage: Storage, *, now: dt.datetime
+) -> int:
+    """Delete for good transactions deleted longer ago than Undo allows, with their receipts.
+
+    Returns how many transactions went.
+    """
     async with session_factory() as session, session.begin():
-        return await repository.purge_deleted(
+        purged, keys = await repository.purge_deleted(
             session, deleted_before=now - DELETED_TRANSACTION_RETENTION
         )
+    for key in keys:
+        await delete_unused(storage, key, event="transactions.purged_receipt_not_deleted")
+    return purged
 
 
 def _category_type(category_id: str) -> TransactionType | None:
@@ -234,6 +256,13 @@ def _category_type(category_id: str) -> TransactionType | None:
 def _refuse(problems: Mapping[str, str]) -> None:
     if problems:
         raise ValidationError("transaction refused", field_errors=problems)
+
+
+async def find_live(
+    session: AsyncSession, user_id: uuid.UUID, transaction_id: uuid.UUID
+) -> Transaction:
+    """Return the user's live transaction, locked for a change, or raise `NotFoundError`."""
+    return await _find(session, user_id, transaction_id, deleted=False)
 
 
 async def _find(

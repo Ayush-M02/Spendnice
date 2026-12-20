@@ -456,7 +456,13 @@ export const TransactionsListResponse = zod.object({
   "category_id": zod.string(),
   "amount_paise": zod.int(),
   "payment_method": zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),
-  "source": zod.enum(['manual', 'bank_upload'])
+  "source": zod.enum(['manual', 'bank_upload']),
+  "attachment": zod.union([zod.object({
+  "id": zod.uuid(),
+  "mime_type": zod.string(),
+  "size_bytes": zod.int(),
+  "url": zod.string().describe('Downloads the file through a link that works for 60 seconds.')
+}),zod.null()])
 })),
   "total": zod.int(),
   "page": zod.int(),
@@ -496,7 +502,13 @@ export const TransactionsCreateResponse = zod.object({
   "category_id": zod.string(),
   "amount_paise": zod.int(),
   "payment_method": zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),
-  "source": zod.enum(['manual', 'bank_upload'])
+  "source": zod.enum(['manual', 'bank_upload']),
+  "attachment": zod.union([zod.object({
+  "id": zod.uuid(),
+  "mime_type": zod.string(),
+  "size_bytes": zod.int(),
+  "url": zod.string().describe('Downloads the file through a link that works for 60 seconds.')
+}),zod.null()])
 })
 
 
@@ -566,7 +578,13 @@ export const TransactionsUpdateResponse = zod.object({
   "category_id": zod.string(),
   "amount_paise": zod.int(),
   "payment_method": zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),
-  "source": zod.enum(['manual', 'bank_upload'])
+  "source": zod.enum(['manual', 'bank_upload']),
+  "attachment": zod.union([zod.object({
+  "id": zod.uuid(),
+  "mime_type": zod.string(),
+  "size_bytes": zod.int(),
+  "url": zod.string().describe('Downloads the file through a link that works for 60 seconds.')
+}),zod.null()])
 })
 
 
@@ -597,5 +615,85 @@ export const TransactionsRestoreResponse = zod.object({
   "category_id": zod.string(),
   "amount_paise": zod.int(),
   "payment_method": zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),
-  "source": zod.enum(['manual', 'bank_upload'])
+  "source": zod.enum(['manual', 'bank_upload']),
+  "attachment": zod.union([zod.object({
+  "id": zod.uuid(),
+  "mime_type": zod.string(),
+  "size_bytes": zod.int(),
+  "url": zod.string().describe('Downloads the file through a link that works for 60 seconds.')
+}),zod.null()])
 })
+
+
+/**
+ * Add a receipt or bill: JPEG, PNG, WebP, HEIC or PDF up to 5 MB, sent as the whole body.
+ *
+ * It replaces any receipt the transaction had.
+ * @summary Attach Receipt
+ */
+export const TransactionsAttachReceiptParams = zod.object({
+  "transaction_id": zod.uuid()
+})
+
+export const TransactionsAttachReceiptResponse = zod.object({
+  "id": zod.uuid(),
+  "date": zod.iso.date(),
+  "description": zod.string(),
+  "type": zod.enum(['income', 'expense', 'transfer']),
+  "category_id": zod.string(),
+  "amount_paise": zod.int(),
+  "payment_method": zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),
+  "source": zod.enum(['manual', 'bank_upload']),
+  "attachment": zod.union([zod.object({
+  "id": zod.uuid(),
+  "mime_type": zod.string(),
+  "size_bytes": zod.int(),
+  "url": zod.string().describe('Downloads the file through a link that works for 60 seconds.')
+}),zod.null()])
+})
+
+
+/**
+ * Delete the transaction's receipt. Safe to repeat.
+ * @summary Remove Receipt
+ */
+export const TransactionsRemoveReceiptParams = zod.object({
+  "transaction_id": zod.uuid()
+})
+
+export const TransactionsRemoveReceiptResponse = zod.void()
+
+
+/**
+ * Download a receipt.
+ * @summary Download Receipt
+ */
+export const AttachmentsDownloadParams = zod.object({
+  "attachment_id": zod.uuid()
+})
+
+export const AttachmentsDownloadResponse = zod.void()
+
+
+/**
+ * Download the transactions matching the list's search, filters and sort, as CSV.
+ * @summary Export Transactions Csv
+ */
+export const exportsTransactionsCsvQueryQOneMax = 100;
+
+export const exportsTransactionsCsvQueryCategoryIdOneMax = 20;
+
+
+
+export const ExportsTransactionsCsvQueryParams = zod.object({
+  "q": zod.union([zod.string().max(exportsTransactionsCsvQueryQOneMax),zod.null()]).optional(),
+  "type": zod.union([zod.enum(['income', 'expense', 'transfer']),zod.null()]).optional(),
+  "category_id": zod.union([zod.string().max(exportsTransactionsCsvQueryCategoryIdOneMax),zod.null()]).optional(),
+  "payment_method": zod.union([zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),zod.null()]).optional(),
+  "source": zod.union([zod.enum(['manual', 'bank_upload']),zod.null()]).optional(),
+  "date_from": zod.union([zod.iso.date(),zod.null()]).optional(),
+  "date_to": zod.union([zod.iso.date(),zod.null()]).optional(),
+  "sort": zod.enum(['newest', 'oldest', 'largest', 'smallest']).optional()
+})
+
+export const ExportsTransactionsCsvResponse = zod.unknown()

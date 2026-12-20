@@ -10,12 +10,14 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    Integer,
     String,
     Text,
     desc,
+    func,
     text,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from spendnice.core.limits import MAX_DESCRIPTION_CHARS
 from spendnice.db.base import Base, Timestamps, UuidPrimaryKey, pg_enum
@@ -76,3 +78,26 @@ class Transaction(UuidPrimaryKey, Timestamps, Base):
     payment_method: Mapped[PaymentMethod] = mapped_column(pg_enum(PaymentMethod, "payment_method"))
     source: Mapped[Source] = mapped_column(pg_enum(Source, "transaction_source"))
     deleted_at: Mapped[dt.datetime | None]
+    # Loaded with every query, so a list can say which rows have a receipt.
+    attachment: Mapped["Attachment | None"] = relationship(lazy="selectin")
+
+
+class Attachment(UuidPrimaryKey, Base):
+    """A receipt or bill: at most one per transaction, stored privately (SECURITY.md §5)."""
+
+    __tablename__ = "attachments"
+    __table_args__ = (
+        CheckConstraint("size_bytes > 0", name="size_positive"),
+        Index(None, "user_id"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    transaction_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("transactions.id", ondelete="CASCADE"), unique=True
+    )
+    storage_key: Mapped[str] = mapped_column(Text, unique=True)
+    # From the file's bytes, never from what the browser said.
+    mime_type: Mapped[str] = mapped_column(Text)
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())

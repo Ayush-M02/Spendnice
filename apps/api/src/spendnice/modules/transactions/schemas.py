@@ -5,10 +5,18 @@ import uuid
 from enum import StrEnum
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    computed_field,
+    model_validator,
+)
 
 from spendnice.core.errors import FieldMessage
 from spendnice.core.limits import MAX_PAGE_SIZE, MAX_SEARCH_CHARS, TRANSACTIONS_PAGE_SIZE
+from spendnice.core.urls import API_PREFIX
 from spendnice.core.validators import Description, RupeeAmount, TransactionDate, unset
 from spendnice.modules.categories import TransactionType
 from spendnice.modules.transactions.models import PaymentMethod, Source
@@ -45,6 +53,20 @@ class TransactionUpdate(BaseModel):
     payment_method: PaymentMethod = unset()
 
 
+class AttachmentDetails(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    mime_type: str
+    size_bytes: int
+
+    @computed_field  # type: ignore[prop-decorator]  # pydantic's documented pattern
+    @property
+    def url(self) -> str:
+        """Downloads the file through a link that works for 60 seconds."""
+        return f"{API_PREFIX}/attachments/{self.id}"
+
+
 class TransactionDetails(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -57,6 +79,8 @@ class TransactionDetails(BaseModel):
     amount_paise: int
     payment_method: PaymentMethod
     source: Source
+    # The receipt or bill, if one was added.
+    attachment: AttachmentDetails | None
 
 
 class SortOrder(StrEnum):
@@ -66,8 +90,8 @@ class SortOrder(StrEnum):
     SMALLEST = "smallest"
 
 
-class TransactionFilters(BaseModel):
-    """Search, filters, sort and page for the list. CSV export takes the same filters."""
+class TransactionQuery(BaseModel):
+    """Search, filters and sort. The list adds a page; CSV export takes these as they are."""
 
     model_config = _INPUT
 
@@ -79,14 +103,17 @@ class TransactionFilters(BaseModel):
     date_from: dt.date | None = None
     date_to: dt.date | None = None
     sort: SortOrder = SortOrder.NEWEST
-    page: int = Field(default=1, ge=1, le=10_000)
-    page_size: int = Field(default=TRANSACTIONS_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
 
     @model_validator(mode="after")
     def _range_in_order(self) -> Self:
         if self.date_from and self.date_to and self.date_from > self.date_to:
             raise ValueError(FieldMessage.DATE_RANGE_REVERSED)
         return self
+
+
+class TransactionFilters(TransactionQuery):
+    page: int = Field(default=1, ge=1, le=10_000)
+    page_size: int = Field(default=TRANSACTIONS_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
 
 
 class TransactionPage(BaseModel):

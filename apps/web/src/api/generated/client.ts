@@ -25,6 +25,14 @@ import type {
 
 import { apiFetch } from '../../lib/api/fetcher';
 import type { ErrorType } from '../../lib/api/fetcher';
+export interface AttachmentDetails {
+  id: string;
+  mime_type: string;
+  size_bytes: number;
+  /** Downloads the file through a link that works for 60 seconds. */
+  readonly url: string;
+}
+
 export type TransactionType = typeof TransactionType[keyof typeof TransactionType];
 
 
@@ -399,6 +407,7 @@ export interface TransactionDetails {
   amount_paise: number;
   payment_method: PaymentMethod;
   source: Source;
+  attachment: AttachmentDetails | null;
 }
 
 export interface TransactionPage {
@@ -460,6 +469,17 @@ export type TransactionsSuggestionsParams = {
    */
   q: string;
   type?: ManualType;
+};
+
+export type ExportsTransactionsCsvParams = {
+  q?: string | null;
+  type?: TransactionType | null;
+  category_id?: CategoryId | null;
+  payment_method?: PaymentMethod | null;
+  source?: Source | null;
+  date_from?: string | null;
+  date_to?: string | null;
+  sort?: SortOrder;
 };
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -3346,3 +3366,391 @@ export const useTransactionsRestore = <TError = ErrorType<ErrorEnvelope>,
       > => {
       return useMutation(getTransactionsRestoreMutationOptions(options), queryClient);
     }
+
+export const getTransactionsAttachReceiptUrl = (transactionId: string,) => {
+
+
+
+
+  return `/api/v1/transactions/${transactionId}/attachment`
+}
+
+/**
+ * Add a receipt or bill: JPEG, PNG, WebP, HEIC or PDF up to 5 MB, sent as the whole body.
+ *
+ * It replaces any receipt the transaction had.
+ * @summary Attach Receipt
+ */
+export const transactionsAttachReceipt = async (transactionId: string,
+    transactionsAttachReceiptBody: Blob, options?: Parameters<typeof apiFetch>[1]): Promise<TransactionDetails> => {
+
+  return apiFetch<TransactionDetails>(getTransactionsAttachReceiptUrl(transactionId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'image/heic' }, options?.headers),
+    body: transactionsAttachReceiptBody
+  }
+);}
+
+
+
+
+
+export const getTransactionsAttachReceiptMutationKey = () => ['transactionsAttachReceipt'] as const;
+
+export const getTransactionsAttachReceiptMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transactionsAttachReceipt>>, TError,TransactionsAttachReceiptMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof transactionsAttachReceipt>>, TError,TransactionsAttachReceiptMutationVariables, TContext> => {
+
+const mutationKey = getTransactionsAttachReceiptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof transactionsAttachReceipt>>, TransactionsAttachReceiptMutationVariables> = (props) => {
+          const {transactionId,data} = props ?? {};
+
+          return  transactionsAttachReceipt(transactionId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TransactionsAttachReceiptMutationResult = NonNullable<Awaited<ReturnType<typeof transactionsAttachReceipt>>>
+    export type TransactionsAttachReceiptMutationBody = Blob
+    export type TransactionsAttachReceiptMutationError = ErrorType<ErrorEnvelope>
+    export type TransactionsAttachReceiptMutationVariables = {transactionId: string;data: Blob}
+
+    /**
+ * Add a receipt or bill: JPEG, PNG, WebP, HEIC or PDF up to 5 MB, sent as the whole body.
+ *
+ * It replaces any receipt the transaction had.
+ * @summary Attach Receipt
+ */
+export const useTransactionsAttachReceipt = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transactionsAttachReceipt>>, TError,TransactionsAttachReceiptMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof transactionsAttachReceipt>>,
+        TError,
+        TransactionsAttachReceiptMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTransactionsAttachReceiptMutationOptions(options), queryClient);
+    }
+
+export const getTransactionsRemoveReceiptUrl = (transactionId: string,) => {
+
+
+
+
+  return `/api/v1/transactions/${transactionId}/attachment`
+}
+
+/**
+ * Delete the transaction's receipt. Safe to repeat.
+ * @summary Remove Receipt
+ */
+export const transactionsRemoveReceipt = async (transactionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getTransactionsRemoveReceiptUrl(transactionId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getTransactionsRemoveReceiptMutationKey = () => ['transactionsRemoveReceipt'] as const;
+
+export const getTransactionsRemoveReceiptMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transactionsRemoveReceipt>>, TError,TransactionsRemoveReceiptMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof transactionsRemoveReceipt>>, TError,TransactionsRemoveReceiptMutationVariables, TContext> => {
+
+const mutationKey = getTransactionsRemoveReceiptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof transactionsRemoveReceipt>>, TransactionsRemoveReceiptMutationVariables> = (props) => {
+          const {transactionId} = props ?? {};
+
+          return  transactionsRemoveReceipt(transactionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TransactionsRemoveReceiptMutationResult = NonNullable<Awaited<ReturnType<typeof transactionsRemoveReceipt>>>
+
+    export type TransactionsRemoveReceiptMutationError = ErrorType<ErrorEnvelope>
+    export type TransactionsRemoveReceiptMutationVariables = {transactionId: string}
+
+    /**
+ * Delete the transaction's receipt. Safe to repeat.
+ * @summary Remove Receipt
+ */
+export const useTransactionsRemoveReceipt = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transactionsRemoveReceipt>>, TError,TransactionsRemoveReceiptMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof transactionsRemoveReceipt>>,
+        TError,
+        TransactionsRemoveReceiptMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTransactionsRemoveReceiptMutationOptions(options), queryClient);
+    }
+
+export const getAttachmentsDownloadUrl = (attachmentId: string,) => {
+
+
+
+
+  return `/api/v1/attachments/${attachmentId}`
+}
+
+/**
+ * Download a receipt.
+ * @summary Download Receipt
+ */
+export const attachmentsDownload = async (attachmentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<unknown> => {
+
+  return apiFetch<unknown>(getAttachmentsDownloadUrl(attachmentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAttachmentsDownloadQueryKey = (attachmentId: string,) => {
+    const queryKey = [
+    `/api/v1/attachments/${attachmentId}`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof attachmentsDownload>>, ErrorType<void | ErrorEnvelope>>;
+    }
+
+
+export const getAttachmentsDownloadQueryOptions = <TData = Awaited<ReturnType<typeof attachmentsDownload>>, TError = ErrorType<void | ErrorEnvelope>>(attachmentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof attachmentsDownload>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAttachmentsDownloadQueryKey(attachmentId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof attachmentsDownload>>> = ({ signal }) => attachmentsDownload(attachmentId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: attachmentId !== null && attachmentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof attachmentsDownload>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof attachmentsDownload>>, TError> }
+}
+
+export type AttachmentsDownloadQueryResult = NonNullable<Awaited<ReturnType<typeof attachmentsDownload>>>
+export type AttachmentsDownloadQueryError = ErrorType<void | ErrorEnvelope>
+
+
+/**
+ * Download a receipt.
+ * @summary Download Receipt
+ */
+export function useAttachmentsDownload<TData = Awaited<ReturnType<typeof attachmentsDownload>>, TError = ErrorType<void | ErrorEnvelope>>(
+ attachmentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof attachmentsDownload>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof attachmentsDownload>>,
+          TError,
+          Awaited<ReturnType<typeof attachmentsDownload>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof attachmentsDownload>>, TError> }
+/**
+ * Download a receipt.
+ * @summary Download Receipt
+ */
+export function useAttachmentsDownload<TData = Awaited<ReturnType<typeof attachmentsDownload>>, TError = ErrorType<void | ErrorEnvelope>>(
+ attachmentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof attachmentsDownload>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof attachmentsDownload>>,
+          TError,
+          Awaited<ReturnType<typeof attachmentsDownload>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof attachmentsDownload>>, TError> }
+/**
+ * Download a receipt.
+ * @summary Download Receipt
+ */
+export function useAttachmentsDownload<TData = Awaited<ReturnType<typeof attachmentsDownload>>, TError = ErrorType<void | ErrorEnvelope>>(
+ attachmentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof attachmentsDownload>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof attachmentsDownload>>, TError> }
+/**
+ * Download a receipt.
+ * @summary Download Receipt
+ */
+export function useAttachmentsDownload<TData = Awaited<ReturnType<typeof attachmentsDownload>>, TError = ErrorType<void | ErrorEnvelope>>(
+ attachmentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof attachmentsDownload>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof attachmentsDownload>>, TError> } {
+
+  const queryOptions = getAttachmentsDownloadQueryOptions(attachmentId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof attachmentsDownload>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getExportsTransactionsCsvUrl = (params?: ExportsTransactionsCsvParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/exports/transactions.csv?${stringifiedParams}` : `/api/v1/exports/transactions.csv`
+}
+
+/**
+ * Download the transactions matching the list's search, filters and sort, as CSV.
+ * @summary Export Transactions Csv
+ */
+export const exportsTransactionsCsv = async (params?: ExportsTransactionsCsvParams, options?: Parameters<typeof apiFetch>[1]): Promise<string> => {
+
+  return apiFetch<string>(getExportsTransactionsCsvUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportsTransactionsCsvQueryKey = (params?: ExportsTransactionsCsvParams,) => {
+    const queryKey = [
+    `/api/v1/exports/transactions.csv`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof exportsTransactionsCsv>>, ErrorType<ErrorEnvelope>>;
+    }
+
+
+export const getExportsTransactionsCsvQueryOptions = <TData = Awaited<ReturnType<typeof exportsTransactionsCsv>>, TError = ErrorType<ErrorEnvelope>>(params?: ExportsTransactionsCsvParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportsTransactionsCsv>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportsTransactionsCsvQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportsTransactionsCsv>>> = ({ signal }) => exportsTransactionsCsv(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportsTransactionsCsv>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportsTransactionsCsv>>, TError> }
+}
+
+export type ExportsTransactionsCsvQueryResult = NonNullable<Awaited<ReturnType<typeof exportsTransactionsCsv>>>
+export type ExportsTransactionsCsvQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * Download the transactions matching the list's search, filters and sort, as CSV.
+ * @summary Export Transactions Csv
+ */
+export function useExportsTransactionsCsv<TData = Awaited<ReturnType<typeof exportsTransactionsCsv>>, TError = ErrorType<ErrorEnvelope>>(
+ params: undefined |  ExportsTransactionsCsvParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportsTransactionsCsv>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportsTransactionsCsv>>,
+          TError,
+          Awaited<ReturnType<typeof exportsTransactionsCsv>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportsTransactionsCsv>>, TError> }
+/**
+ * Download the transactions matching the list's search, filters and sort, as CSV.
+ * @summary Export Transactions Csv
+ */
+export function useExportsTransactionsCsv<TData = Awaited<ReturnType<typeof exportsTransactionsCsv>>, TError = ErrorType<ErrorEnvelope>>(
+ params?: ExportsTransactionsCsvParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportsTransactionsCsv>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportsTransactionsCsv>>,
+          TError,
+          Awaited<ReturnType<typeof exportsTransactionsCsv>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportsTransactionsCsv>>, TError> }
+/**
+ * Download the transactions matching the list's search, filters and sort, as CSV.
+ * @summary Export Transactions Csv
+ */
+export function useExportsTransactionsCsv<TData = Awaited<ReturnType<typeof exportsTransactionsCsv>>, TError = ErrorType<ErrorEnvelope>>(
+ params?: ExportsTransactionsCsvParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportsTransactionsCsv>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportsTransactionsCsv>>, TError> }
+/**
+ * Download the transactions matching the list's search, filters and sort, as CSV.
+ * @summary Export Transactions Csv
+ */
+export function useExportsTransactionsCsv<TData = Awaited<ReturnType<typeof exportsTransactionsCsv>>, TError = ErrorType<ErrorEnvelope>>(
+ params?: ExportsTransactionsCsvParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportsTransactionsCsv>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportsTransactionsCsv>>, TError> } {
+
+  const queryOptions = getExportsTransactionsCsvQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportsTransactionsCsv>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}

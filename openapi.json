@@ -1103,6 +1103,521 @@
           }
         }
       }
+    },
+    "/api/v1/transactions": {
+      "get": {
+        "tags": [
+          "transactions"
+        ],
+        "summary": "List Transactions",
+        "description": "Search, filter, sort and page through the user's transactions.",
+        "operationId": "transactions_list",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TransactionType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CategoryId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category Id"
+            }
+          },
+          {
+            "name": "payment_method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PaymentMethod"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Payment Method"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Source"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortOrder",
+              "default": "newest"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 10,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionPage"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "transactions"
+        ],
+        "summary": "Create Transaction",
+        "description": "Save an income or expense typed in by hand.",
+        "operationId": "transactions_create",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransactionCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionDetails"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transactions/suggestions": {
+      "get": {
+        "tags": [
+          "transactions"
+        ],
+        "summary": "Suggest Descriptions",
+        "description": "Descriptions matching what has been typed: the user's own, then known merchants.",
+        "operationId": "transactions_suggestions",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "title": "Q"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ManualType",
+              "default": "expense"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SuggestionDetails"
+                  },
+                  "title": "Response Transactions Suggestions"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transactions/stats": {
+      "get": {
+        "tags": [
+          "transactions"
+        ],
+        "summary": "Get Stats",
+        "description": "How many transactions the user has recorded, and over how many months.",
+        "operationId": "transactions_stats",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionStats"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transactions/{transaction_id}": {
+      "patch": {
+        "tags": [
+          "transactions"
+        ],
+        "summary": "Update Transaction",
+        "description": "Change the fields that are sent.",
+        "operationId": "transactions_update",
+        "parameters": [
+          {
+            "name": "transaction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Transaction Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransactionUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionDetails"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "transactions"
+        ],
+        "summary": "Delete Transaction",
+        "description": "Delete a transaction. It can be restored for 30 days.",
+        "operationId": "transactions_delete",
+        "parameters": [
+          {
+            "name": "transaction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Transaction Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transactions/{transaction_id}/restore": {
+      "post": {
+        "tags": [
+          "transactions"
+        ],
+        "summary": "Restore Transaction",
+        "description": "Undo a delete.",
+        "operationId": "transactions_restore",
+        "parameters": [
+          {
+            "name": "transaction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Transaction Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionDetails"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1150,6 +1665,10 @@
           "is_essential"
         ],
         "title": "CategoryDetails"
+      },
+      "CategoryId": {
+        "type": "string",
+        "maxLength": 20
       },
       "ChangeEmailRequest": {
         "properties": {
@@ -1201,6 +1720,11 @@
       "City": {
         "type": "string",
         "maxLength": 60
+      },
+      "Description": {
+        "type": "string",
+        "maxLength": 140,
+        "minLength": 1
       },
       "Email": {
         "type": "string",
@@ -1322,7 +1846,17 @@
           "Use 128 characters or fewer.",
           "That isn't your current password.",
           "This password has appeared in a data breach. Choose a different one.",
-          "Passwords don't match."
+          "Passwords don't match.",
+          "Enter an amount.",
+          "Enter an amount like 450 or 450.50.",
+          "Amount must be more than ₹0.",
+          "That looks too large. Check the amount.",
+          "Choose a category.",
+          "Date can't be in the future.",
+          "Date is too far back.",
+          "Add a short description so you recognise it later.",
+          "Use 140 characters or fewer.",
+          "The start date must be on or before the end date."
         ],
         "title": "FieldMessage",
         "description": "Text shown beside a form field. The web forms get it through the generated client.",
@@ -1339,7 +1873,17 @@
           "PASSWORD_TOO_LONG",
           "PASSWORD_WRONG",
           "PASSWORD_BREACHED",
-          "PASSWORDS_DIFFER"
+          "PASSWORDS_DIFFER",
+          "AMOUNT_MISSING",
+          "AMOUNT_INVALID",
+          "AMOUNT_NOT_POSITIVE",
+          "AMOUNT_TOO_LARGE",
+          "CATEGORY_MISSING",
+          "DATE_IN_FUTURE",
+          "DATE_TOO_EARLY",
+          "DESCRIPTION_MISSING",
+          "DESCRIPTION_TOO_LONG",
+          "DATE_RANGE_REVERSED"
         ]
       },
       "FullName": {
@@ -1404,6 +1948,13 @@
         "minLength": 1,
         "format": "password",
         "writeOnly": true
+      },
+      "ManualType": {
+        "type": "string",
+        "enum": [
+          "income",
+          "expense"
+        ]
       },
       "Me": {
         "properties": {
@@ -1488,6 +2039,17 @@
           "check_email",
           "sign_in"
         ]
+      },
+      "PaymentMethod": {
+        "type": "string",
+        "enum": [
+          "upi",
+          "debit_card",
+          "credit_card",
+          "net_banking",
+          "cash"
+        ],
+        "title": "PaymentMethod"
       },
       "Phone": {
         "type": "string",
@@ -1752,6 +2314,14 @@
         ],
         "title": "ResetPasswordRequest"
       },
+      "RupeeAmount": {
+        "type": "string",
+        "maxLength": 20,
+        "minLength": 1,
+        "examples": [
+          "450.50"
+        ]
+      },
       "SignInRequest": {
         "properties": {
           "email": {
@@ -1795,6 +2365,42 @@
         ],
         "title": "SignUpRequest"
       },
+      "SortOrder": {
+        "type": "string",
+        "enum": [
+          "newest",
+          "oldest",
+          "largest",
+          "smallest"
+        ],
+        "title": "SortOrder"
+      },
+      "Source": {
+        "type": "string",
+        "enum": [
+          "manual",
+          "bank_upload"
+        ],
+        "title": "Source"
+      },
+      "SuggestionDetails": {
+        "properties": {
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "category_id": {
+            "type": "string",
+            "title": "Category Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "description",
+          "category_id"
+        ],
+        "title": "SuggestionDetails"
+      },
       "Theme": {
         "type": "string",
         "enum": [
@@ -1804,6 +2410,140 @@
         ],
         "title": "Theme"
       },
+      "TransactionCreate": {
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/ManualType",
+            "default": "expense"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/RupeeAmount"
+          },
+          "category_id": {
+            "$ref": "#/components/schemas/CategoryId"
+          },
+          "date": {
+            "$ref": "#/components/schemas/TransactionDate"
+          },
+          "description": {
+            "$ref": "#/components/schemas/Description"
+          },
+          "payment_method": {
+            "$ref": "#/components/schemas/PaymentMethod",
+            "default": "upi"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "amount",
+          "category_id",
+          "date",
+          "description"
+        ],
+        "title": "TransactionCreate"
+      },
+      "TransactionDate": {
+        "type": "string",
+        "format": "date"
+      },
+      "TransactionDetails": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "category_id": {
+            "type": "string",
+            "title": "Category Id"
+          },
+          "amount_paise": {
+            "type": "integer",
+            "title": "Amount Paise"
+          },
+          "payment_method": {
+            "$ref": "#/components/schemas/PaymentMethod"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "description",
+          "type",
+          "category_id",
+          "amount_paise",
+          "payment_method",
+          "source"
+        ],
+        "title": "TransactionDetails"
+      },
+      "TransactionPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TransactionDetails"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "TransactionPage"
+      },
+      "TransactionStats": {
+        "properties": {
+          "transactions_recorded": {
+            "type": "integer",
+            "title": "Transactions Recorded"
+          },
+          "months_tracked": {
+            "type": "integer",
+            "title": "Months Tracked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "transactions_recorded",
+          "months_tracked"
+        ],
+        "title": "TransactionStats",
+        "description": "For the profile page."
+      },
       "TransactionType": {
         "type": "string",
         "enum": [
@@ -1812,6 +2552,32 @@
           "transfer"
         ],
         "title": "TransactionType"
+      },
+      "TransactionUpdate": {
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/RupeeAmount"
+          },
+          "category_id": {
+            "$ref": "#/components/schemas/CategoryId"
+          },
+          "date": {
+            "$ref": "#/components/schemas/TransactionDate"
+          },
+          "description": {
+            "$ref": "#/components/schemas/Description"
+          },
+          "payment_method": {
+            "$ref": "#/components/schemas/PaymentMethod"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "TransactionUpdate",
+        "description": "Only the fields that are sent change."
       },
       "WarnThreshold": {
         "type": "integer",

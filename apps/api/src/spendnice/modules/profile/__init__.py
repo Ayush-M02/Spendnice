@@ -3,7 +3,12 @@
 from spendnice.modules.profile.models import HouseholdType
 from spendnice.modules.profile.router import router
 from spendnice.modules.profile.schemas import ProfileUpdate
-from spendnice.modules.profile.service import create_profile, get_profile, update_profile
+from spendnice.modules.profile.service import (
+    create_profile,
+    get_profile,
+    today_for_user,
+    update_profile,
+)
 
 __all__ = [
     "HouseholdType",
@@ -11,5 +16,6 @@ __all__ = [
     "create_profile",
     "get_profile",
     "router",
+    "today_for_user",
     "update_profile",
 ]

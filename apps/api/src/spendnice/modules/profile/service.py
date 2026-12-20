@@ -4,10 +4,11 @@ import asyncio
 import io
 import uuid
 from collections.abc import AsyncIterator
+from datetime import date
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from spendnice.core.dates import local_date
+from spendnice.core.dates import local_date, today_for
 from spendnice.core.errors import ExternalServiceError, NotFoundError
 from spendnice.core.limits import MAX_PROFILE_PHOTO_BYTES
 from spendnice.core.logging import get_logger
@@ -33,6 +34,14 @@ async def get_profile(session: AsyncSession, user_id: uuid.UUID) -> ProfileDetai
     """Return the user's details."""
     async with session.begin():
         return await _read(session, user_id)
+
+
+async def today_for_user(session: AsyncSession, user_id: uuid.UUID) -> date:
+    """Return today's date where the user lives, inside the caller's transaction."""
+    profile = await repository.find_profile(session, user_id)
+    if profile is None:
+        raise NotFoundError("user has no profile")
+    return today_for(profile)
 
 
 async def update_profile(

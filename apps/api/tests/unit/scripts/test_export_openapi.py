@@ -16,7 +16,7 @@ def test_contract_is_complete_and_stable() -> None:
             statuses = operation["responses"].keys()
             assert {"4XX", "5XX"} <= statuses
             # 303: a link the browser follows, such as the start of Google sign-in.
-            assert any(status in statuses for status in ("200", "202", "204", "303"))
+            assert any(status in statuses for status in ("200", "201", "202", "204", "303"))
 
 
 def test_writes_to_a_file_or_stdout(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

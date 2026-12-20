@@ -7,6 +7,7 @@ from spendnice.modules.auth.models import AuthToken, SignInAttempts, User, UserS
 from spendnice.modules.categories.models import CategoryRow
 from spendnice.modules.preferences.models import Preferences
 from spendnice.modules.profile.models import Profile
+from spendnice.modules.transactions.models import Transaction
 
 __all__ = [
     "AuditEvent",
@@ -17,6 +18,7 @@ __all__ = [
     "Profile",
     "RateLimitWindow",
     "SignInAttempts",
+    "Transaction",
     "User",
     "UserSession",
 ]

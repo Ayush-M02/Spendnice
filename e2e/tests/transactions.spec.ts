@@ -117,4 +117,9 @@ test('a transaction is found, edited, deleted, brought back and exported', async
   await expect(toast(page, 'Transaction restored')).toBeVisible();
   await expect(row).toHaveCount(1);
   expect(problems).toEqual([]);
+
+  // Leave the account as it was found.
+  await row.getByRole('button', { name: `Delete ${description}` }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(row).toHaveCount(0);
 });

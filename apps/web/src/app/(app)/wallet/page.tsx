@@ -17,7 +17,7 @@ export default async function WalletPage() {
     <>
       <PageHeader title={`Welcome back, ${firstName(user.full_name)}`} />
       {stats.transactions_recorded > 0 ? (
-        <TransactionsCard />
+        <TransactionsCard recorded={stats.transactions_recorded} />
       ) : (
         <EmptyState
           icon={<Wallet aria-hidden className="size-7" />}

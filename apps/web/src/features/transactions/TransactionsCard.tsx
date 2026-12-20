@@ -85,35 +85,42 @@ const AMOUNT_COLOURS: Record<TransactionType, string> = {
 };
 
 interface TransactionsCardProps {
+  /** How many there are in all, shown beside the title. */
+  recorded?: number;
   /** The period shown, once Wallet View has one (M3). Without it, every transaction. */
   dateFrom?: string;
   dateTo?: string;
 }
 
 /** Search, filter, page through, edit, delete and export transactions (PRODUCT_SPEC §4.5). */
-export function TransactionsCard({ dateFrom, dateTo }: TransactionsCardProps) {
+export function TransactionsCard({ recorded, dateFrom, dateTo }: TransactionsCardProps) {
   const [isOpen, setIsOpen] = useState(false);
   const bodyId = useId();
   return (
     <Card
       title="Transactions"
       actions={
-        <Button
-          variant="secondary"
-          size="sm"
-          aria-expanded={isOpen}
-          aria-controls={bodyId}
-          icon={
-            isOpen ? (
-              <ChevronUp aria-hidden className="size-4" />
-            ) : (
-              <ChevronDown aria-hidden className="size-4" />
-            )
-          }
-          onClick={() => setIsOpen((open) => !open)}
-        >
-          {isOpen ? 'Hide transactions' : 'Show transactions'}
-        </Button>
+        <div className="flex items-center gap-3">
+          {recorded !== undefined && (
+            <span className="text-small text-ink-2">{formatCount(recorded)} recorded</span>
+          )}
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-expanded={isOpen}
+            aria-controls={bodyId}
+            icon={
+              isOpen ? (
+                <ChevronUp aria-hidden className="size-4" />
+              ) : (
+                <ChevronDown aria-hidden className="size-4" />
+              )
+            }
+            onClick={() => setIsOpen((open) => !open)}
+          >
+            {isOpen ? 'Hide transactions' : 'Show transactions'}
+          </Button>
+        </div>
       }
     >
       <div id={bodyId}>
@@ -128,7 +135,7 @@ export function TransactionsCard({ dateFrom, dateTo }: TransactionsCardProps) {
   );
 }
 
-function TransactionsBrowser({ dateFrom, dateTo }: TransactionsCardProps) {
+function TransactionsBrowser({ dateFrom, dateTo }: Omit<TransactionsCardProps, 'recorded'>) {
   const searchBox = useRef<HTMLInputElement>(null);
   const table = useRef<HTMLTableElement>(null);
   const [search, setSearch] = useState('');
@@ -219,6 +226,10 @@ function TransactionsBrowser({ dateFrom, dateTo }: TransactionsCardProps) {
 
   // A refused range is the person's to fix, not a failure to retry.
   const isRefused = list.error?.code === 'VALIDATION_FAILED';
+  // The reason is a field error on the whole query; the message only says to look for one.
+  const refusal = isRefused
+    ? (Object.values(list.error?.fieldErrors ?? {})[0] ?? list.error?.message)
+    : undefined;
 
   return (
     <div className="flex flex-col gap-4">
@@ -339,7 +350,7 @@ function TransactionsBrowser({ dateFrom, dateTo }: TransactionsCardProps) {
           value={filters.date_to}
           {...((filters.date_from || dateFrom) && { min: filters.date_from || dateFrom })}
           {...(dateTo && { max: dateTo })}
-          error={isRefused ? list.error?.message : undefined}
+          error={refusal}
           onChange={(event) => change('date_to', event.target.value)}
         />
       </div>
@@ -537,7 +548,7 @@ function Row({ transaction, category, onEdit, onDelete }: RowProps) {
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`Receipt for ${description}`}
-              className="grid size-8 place-items-center rounded-pill text-ink-2 hover:bg-hover"
+              className="-my-2 grid size-11 shrink-0 place-items-center rounded-pill text-ink-2 hover:bg-hover"
             >
               <Paperclip aria-hidden className="size-4" />
             </a>

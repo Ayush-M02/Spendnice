@@ -49,9 +49,10 @@ beforeEach(() => {
 async function showCard() {
   const view = render(
     <Providers>
-      <TransactionsCard />
+      <TransactionsCard recorded={1250} />
     </Providers>,
   );
+  expect(screen.getByText('1,250 recorded')).toBeVisible();
   expect(screen.queryByRole('table')).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Show transactions' }));
   await screen.findByRole('table');
@@ -125,10 +126,18 @@ it('says when nothing matches, and clears the filters', async () => {
 it('shows a refused date range by the dates, not as a failure', async () => {
   await showCard();
   answer('GET', '/transactions', () =>
-    failure(422, 'VALIDATION_FAILED', {}, 'The start date is after the end date.'),
+    // As the API sends it: the reason on the query, and a general message.
+    failure(
+      422,
+      'VALIDATION_FAILED',
+      { query: 'The start date must be on or before the end date.' },
+      'Check the highlighted fields.',
+    ),
   );
   fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-20' } });
-  expect(await screen.findByText('The start date is after the end date.')).toBeVisible();
+  expect(
+    await screen.findByText('The start date must be on or before the end date.'),
+  ).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Export CSV' })).toBeDisabled();
 });

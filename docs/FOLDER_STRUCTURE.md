@@ -83,6 +83,7 @@ spendnice/
 │   │   │   ├── preferences/
 │   │   │   ├── categories/
 │   │   │   │   ├── registry.py      # THE category list: id, name, type, colour token, icon, essential
+│   │   │   │   ├── merchants.py     # known merchants and the category each suggests (entry suggestions, M5 categoriser)
 │   │   │   │   └── models.py        # the categories table; its migration fills it from a copy of the registry
 │   │   │   ├── accounts/            # after M2
 │   │   │   ├── transactions/
@@ -92,7 +93,7 @@ spendnice/
 │   │   │   │   ├── service.py
 │   │   │   │   ├── repository.py
 │   │   │   │   ├── models.py
-│   │   │   │   └── domain/          # normalise_description.py, validation rules
+│   │   │   │   └── domain/          # normalise.py (also used by imports), rules.py, suggestions.py
 │   │   │   ├── wallet/
 │   │   │   │   └── domain/          # period.py, kpis.py, category_detail.py
 │   │   │   ├── budgets/
@@ -106,7 +107,7 @@ spendnice/
 │   │   │   │   ├── tasks.py         # imports.extract task
 │   │   │   │   ├── parsers/         # csv_parser.py, xlsx_parser.py, xls_parser.py, pdf_parser.py → RawRow
 │   │   │   │   ├── banks/           # generic.py, hdfc.py, icici.py, sbi.py adapters
-│   │   │   │   └── domain/          # normalise.py, classify_type.py, categorise.py, dedupe.py
+│   │   │   │   └── domain/          # classify_type.py, categorise.py, dedupe.py (descriptions use transactions' normaliser)
 │   │   │   ├── attachments/
 │   │   │   ├── exports/
 │   │   │   ├── live/                # WS /live: open sockets and the Postgres listener (M2b, no tables)

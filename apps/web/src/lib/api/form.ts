@@ -24,6 +24,13 @@ const MESSAGES: Record<string, (issue: Issue) => FieldMessage> = {
       : newPassword(issue),
   current_password: () => FieldMessage.PASSWORD_MISSING,
   new_password: newPassword,
+  // Transactions. The API checks the rest, such as a date in the future.
+  amount: (issue) =>
+    issue.code === 'too_small' ? FieldMessage.AMOUNT_MISSING : FieldMessage.AMOUNT_INVALID,
+  category_id: () => FieldMessage.CATEGORY_MISSING,
+  date: () => FieldMessage.DATE_MISSING,
+  description: (issue) =>
+    issue.code === 'too_big' ? FieldMessage.DESCRIPTION_TOO_LONG : FieldMessage.DESCRIPTION_MISSING,
 };
 
 /** Validate a form with a generated schema: `useForm({ resolver: formResolver(schemas.X) })`. */

@@ -3,7 +3,7 @@
 import { cva } from 'class-variance-authority';
 import { X } from 'lucide-react';
 import { AlertDialog, Dialog as RadixDialog } from 'radix-ui';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
 import { Button } from './Button';
 
@@ -13,31 +13,59 @@ const panel = cva('fixed z-40 flex flex-col gap-4 overflow-y-auto bg-surface p-5
   variants: {
     position: {
       center:
-        'top-1/2 left-1/2 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-130 -translate-1/2 rounded-lg',
+        'top-1/2 left-1/2 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] -translate-1/2 rounded-lg',
       bottom: 'inset-x-0 bottom-0 max-h-[80dvh] rounded-t-lg pb-8',
     },
+    // Only centred panels have a width; a bottom sheet spans the phone.
+    width: { normal: '', wide: '' },
   },
-  defaultVariants: { position: 'center' },
+  compoundVariants: [
+    { position: 'center', width: 'normal', className: 'max-w-130' },
+    { position: 'center', width: 'wide', className: 'max-w-200' },
+  ],
+  defaultVariants: { position: 'center', width: 'normal' },
 });
 
 interface DialogProps {
   title: string;
   /** The button that opens it, which gets the focus back afterwards. */
-  trigger: ReactNode;
+  trigger?: ReactNode;
+  /** Without a trigger, such as a dialog opened from a menu: what gets the focus back. */
+  returnFocusTo?: RefObject<HTMLElement | null>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** `bottom` slides over the foot of a phone, for menus. */
   position?: 'center' | 'bottom';
+  /** `wide` fits a form in two columns, such as Add transaction. */
+  width?: 'normal' | 'wide';
   children: ReactNode;
 }
 
-export function Dialog({ title, trigger, open, onOpenChange, position, children }: DialogProps) {
+export function Dialog({
+  title,
+  trigger,
+  returnFocusTo,
+  open,
+  onOpenChange,
+  position,
+  width,
+  children,
+}: DialogProps) {
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
-      <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>
+      {trigger && <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>}
       <RadixDialog.Portal>
         <RadixDialog.Overlay className={overlayClass} />
-        <RadixDialog.Content aria-describedby={undefined} className={panel({ position })}>
+        <RadixDialog.Content
+          aria-describedby={undefined}
+          className={panel({ position, width })}
+          {...(returnFocusTo && {
+            onCloseAutoFocus: (event: Event) => {
+              event.preventDefault();
+              returnFocusTo.current?.focus();
+            },
+          })}
+        >
           <header className="flex items-center justify-between gap-3">
             <RadixDialog.Title className="text-section-title">{title}</RadixDialog.Title>
             <RadixDialog.Close

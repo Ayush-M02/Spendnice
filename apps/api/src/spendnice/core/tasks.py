@@ -7,6 +7,7 @@ two cannot share a transaction (ERROR_HANDLING_AND_LOGGING.md §4).
 
 import time
 from collections.abc import Awaitable, Callable
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from typing import Annotated, Any
 
@@ -20,6 +21,7 @@ from spendnice.core.errors import AppError, ErrorCode, ExternalServiceError
 from spendnice.core.logging import get_logger
 from spendnice.core.mailer import Mailer
 from spendnice.core.request_context import current_request_id, current_user_id, log_context
+from spendnice.core.storage import Storage
 
 log = get_logger(__name__)
 
@@ -40,6 +42,8 @@ class TaskResources:
     session_factory: SessionFactory
     mailer: Mailer
     app_origin: str
+    # Opens storage for the tasks that need it; most never do.
+    open_storage: Callable[[], AbstractAsyncContextManager[Storage]]
 
 
 type TaskHandler[A: TaskArgs] = Callable[[A, TaskResources], Awaitable[None]]

@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator
 
 import procrastinate
 import pytest
-from tests.support import APP_ORIGIN, FakeMailer, ReadLogs
+from tests.support import APP_ORIGIN, FakeMailer, ReadLogs, no_storage
 
 from spendnice.core import tasks
 from spendnice.core.config import Settings
@@ -43,7 +43,7 @@ async def behave(args: Args, _: TaskResources) -> None:
 
 
 def resources(database: Database) -> TaskResources:
-    return TaskResources(database.session_factory, FakeMailer(), APP_ORIGIN)
+    return TaskResources(database.session_factory, FakeMailer(), APP_ORIGIN, no_storage)
 
 
 @pytest.fixture

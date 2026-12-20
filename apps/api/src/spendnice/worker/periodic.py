@@ -40,7 +40,8 @@ async def purge_audit_events(_: NoArgs, resources: TaskResources) -> None:
 @task_with_context("transactions.purge", NoArgs, cron="47 3 * * *")
 async def purge_deleted_transactions(_: NoArgs, resources: TaskResources) -> None:
     """Drop transactions deleted longer ago than Undo allows."""
-    deleted = await transactions.purge_deleted_transactions(
-        resources.session_factory, now=utc_now()
-    )
+    async with resources.open_storage() as storage:
+        deleted = await transactions.purge_deleted_transactions(
+            resources.session_factory, storage, now=utc_now()
+        )
     log.info("transactions.purged", deleted=deleted)

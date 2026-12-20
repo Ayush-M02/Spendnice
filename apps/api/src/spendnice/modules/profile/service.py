@@ -9,10 +9,10 @@ from datetime import date
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from spendnice.core.dates import local_date, today_for
-from spendnice.core.errors import ExternalServiceError, NotFoundError
+from spendnice.core.errors import NotFoundError
 from spendnice.core.limits import MAX_PROFILE_PHOTO_BYTES
 from spendnice.core.logging import get_logger
-from spendnice.core.storage import Storage
+from spendnice.core.storage import Storage, delete_unused
 from spendnice.core.uploads import received_file
 from spendnice.core.urls import API_PREFIX
 from spendnice.modules.profile import repository
@@ -70,7 +70,7 @@ async def replace_photo(
         old_key = await repository.swap_photo(session, user_id, key)
         details = await _read(session, user_id)
     log.info("profile.photo_changed")
-    await _delete_photo(storage, old_key)
+    await delete_unused(storage, old_key, event="profile.old_photo_not_deleted")
     return details
 
 
@@ -80,7 +80,7 @@ async def remove_photo(session: AsyncSession, storage: Storage, user_id: uuid.UU
         old_key = await repository.swap_photo(session, user_id, None)
     if old_key is not None:
         log.info("profile.photo_removed")
-    await _delete_photo(storage, old_key)
+    await delete_unused(storage, old_key, event="profile.old_photo_not_deleted")
 
 
 async def open_photo(
@@ -92,16 +92,6 @@ async def open_photo(
     if key is None:
         raise NotFoundError("no profile photo")
     return storage.open_stream(key)
-
-
-async def _delete_photo(storage: Storage, key: str | None) -> None:
-    if key is None:
-        return
-    # After the commit, so it cannot undo the change. A failure only leaves an unused file.
-    try:
-        await storage.delete(key)
-    except ExternalServiceError:
-        log.error("profile.old_photo_not_deleted")
 
 
 async def _read(session: AsyncSession, user_id: uuid.UUID) -> ProfileDetails:

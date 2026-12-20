@@ -112,6 +112,12 @@ def _description(value: str) -> str:
     return value
 
 
+def _date_given(value: object) -> object:
+    if value is None or (isinstance(value, str) and not value.strip()):
+        raise ValueError(FieldMessage.DATE_MISSING)
+    return value
+
+
 def _transaction_date(value: date) -> date:
     # Not in the future is checked by the service, which knows the user's today.
     if value < EARLIEST_TRANSACTION_DATE:
@@ -197,6 +203,7 @@ type Description = Annotated[
 ]
 type TransactionDate = Annotated[
     date,
+    BeforeValidator(_date_given),
     AfterValidator(_transaction_date),
     WithJsonSchema({"type": "string", "format": "date"}),
 ]

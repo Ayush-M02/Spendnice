@@ -14,7 +14,8 @@ from tests.support import ReadLogs, SignInAs
 from spendnice.core.dates import today_for, utc_now
 from spendnice.core.db import SessionFactory
 from spendnice.core.errors import FieldMessage
-from spendnice.modules.transactions import purge_deleted_transactions
+from spendnice.modules.auth import find_user_id
+from spendnice.modules.transactions import has_transactions, purge_deleted_transactions
 from spendnice.modules.transactions.models import Transaction
 
 URL = "/api/v1/transactions"
@@ -101,6 +102,8 @@ async def test_adds_income(client: AsyncClient, sign_in_as: SignInAs) -> None:
         ({"category_id": "nope"}, "category_id", "Choose a category."),
         ({"category_id": ""}, "category_id", "Choose a category."),
         ({"date": "2026-08-31"}, "date", "Date is too far back."),
+        ({"date": ""}, "date", "Pick a date."),
+        ({"date": None}, "date", "Pick a date."),
         (
             {"description": "   "},
             "description",
@@ -213,6 +216,9 @@ async def test_searches_descriptions(client: AsyncClient, sign_in_as: SignInAs) 
     assert await descriptions(client, q="100%") == ["100% cotton shirt"]
     assert await descriptions(client, q="%") == ["100% cotton shirt"]
     assert await descriptions(client, q="_") == []
+    # A pasted reference number or a lone separator matches nothing, rather than everything.
+    assert await descriptions(client, q="412345678901") == []
+    assert await descriptions(client, q="/") == []
 
 
 async def test_filters(client: AsyncClient, sign_in_as: SignInAs) -> None:
@@ -354,6 +360,7 @@ async def test_another_person_cannot_see_or_touch_them(
 ) -> None:
     await sign_in_as("Ananya Iyer")
     created = await add(client)
+    await add(client, description="Brewhouse Café")
     await client.delete(f"{URL}/{(await add(client, description='Deleted'))['id']}")
     await sign_in_as("Rohan Mehta")
     path = f"{URL}/{created['id']}"
@@ -366,10 +373,26 @@ async def test_another_person_cannot_see_or_touch_them(
         "transactions_recorded": 0,
         "months_tracked": 0,
     }
-    suggestions = (await client.get(f"{URL}/suggestions", params={"q": "deleted"})).json()
-    assert suggestions == []
+    for term in ("brewhouse", "deleted"):
+        suggestions = await client.get(f"{URL}/suggestions", params={"q": term})
+        assert suggestions.json() == []
     await sign_in_as("Ananya Iyer")
-    assert await descriptions(client) == ["Zomato"]
+    assert sorted(await descriptions(client)) == ["Brewhouse Café", "Zomato"]
+
+
+async def test_has_transactions_looks_only_at_that_person(
+    client: AsyncClient, sign_in_as: SignInAs, session_factory: SessionFactory
+) -> None:
+    await sign_in_as("Rohan Mehta")
+    await sign_in_as("Ananya Iyer")
+    await add(client)
+    async with session_factory() as session, session.begin():
+        ananya = await find_user_id(session, "ananya@example.com")
+        rohan = await find_user_id(session, "rohan@example.com")
+        assert ananya
+        assert rohan
+        assert await has_transactions(session, ananya)
+        assert not await has_transactions(session, rohan)
 
 
 async def test_needs_a_session(client: AsyncClient) -> None:

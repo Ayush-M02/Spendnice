@@ -53,6 +53,7 @@ class FieldMessage(StrEnum):
     AMOUNT_NOT_POSITIVE = "Amount must be more than ₹0."
     AMOUNT_TOO_LARGE = "That looks too large. Check the amount."
     CATEGORY_MISSING = "Choose a category."
+    DATE_MISSING = "Pick a date."
     DATE_IN_FUTURE = "Date can't be in the future."
     DATE_TOO_EARLY = "Date is too far back."
     DESCRIPTION_MISSING = "Add a short description so you recognise it later."

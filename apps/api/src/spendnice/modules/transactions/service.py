@@ -112,6 +112,9 @@ async def list_transactions(
 ) -> TransactionPage:
     """Return one page of the user's transactions that match the filters."""
     term = normalise_description(filters.q) if filters.q else None
+    if filters.q and not term:
+        # Only a reference number or separators, which descriptions never keep: nothing matches.
+        return TransactionPage(items=[], total=0, page=filters.page, page_size=filters.page_size)
     async with session.begin():
         rows, total = await repository.list_transactions(session, user_id, filters, term=term)
         items = [TransactionDetails.model_validate(row) for row in rows]

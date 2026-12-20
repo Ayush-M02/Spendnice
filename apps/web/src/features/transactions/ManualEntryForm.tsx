@@ -80,7 +80,13 @@ export function ManualEntryForm({
   const receiptInput = useRef<HTMLInputElement>(null);
   const [entriesSaved, setEntriesSaved] = useState(0);
 
-  const create = useFormMutation(useTransactionsCreate, form);
+  // The receipt chosen when Save was pressed, for after the save.
+  const receiptToSend = useRef<File | null>(null);
+  // On the hook, not the call, so the toast, Undo and receipt still happen if the dialog is
+  // closed while saving.
+  const create = useFormMutation(useTransactionsCreate, form, {
+    onSuccess: (saved) => afterSave(saved),
+  });
   const attach = useApiMutation(useTransactionsAttachReceipt, {
     onError: (error) => {
       showToast({
@@ -158,15 +164,22 @@ export function ManualEntryForm({
   };
 
   const save = (typed: Entry) => {
-    const file = receipt;
-    create.send({ data: typed }, (saved) => {
-      announce(saved);
-      // Cleared even if the receipt fails, so saving again cannot add it twice. The type,
-      // date and payment method stay, for the next of a few similar entries.
-      const { type: lastType, date, payment_method } = typed;
-      startOver({ type: lastType, date, payment_method });
-      if (file) attach.mutate({ transactionId: saved.id, data: file });
+    receiptToSend.current = receipt;
+    create.send({ data: typed });
+  };
+
+  const afterSave = (saved: TransactionDetails) => {
+    announce(saved);
+    // Cleared even if the receipt fails, so saving again cannot add it twice. The type,
+    // date and payment method stay, for the next of a few similar entries.
+    startOver({
+      type: saved.type === 'income' ? 'income' : 'expense',
+      date: saved.date,
+      payment_method: saved.payment_method,
     });
+    const file = receiptToSend.current;
+    receiptToSend.current = null;
+    if (file) attach.mutate({ transactionId: saved.id, data: file });
   };
 
   const { errors } = form.formState;

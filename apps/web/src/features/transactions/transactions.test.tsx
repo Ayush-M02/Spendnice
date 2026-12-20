@@ -132,6 +132,9 @@ it('explains an amount it cannot read', async () => {
 });
 
 it('saves, says what was saved, and gets ready for the next one', async () => {
+  answer('POST', '/transactions', () =>
+    Response.json({ ...saved, payment_method: 'cash' }, { status: 201 }),
+  );
   const dialog = await openForm();
   // Today, in the person's time zone.
   expect(await field(dialog, 'Date')).toHaveValue(todayIn('Asia/Kolkata'));
@@ -258,6 +261,34 @@ it('uploads the receipt after the save', async () => {
     ]),
   );
   expect(dialog.getByText('Photo or PDF, up to 5 MB.')).toBeVisible();
+});
+
+it('finishes a save, receipt included, after the dialog is closed', async () => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  answer('POST', '/transactions/t1/attachment', () => Response.json(saved));
+  const dialog = await openForm();
+  const input = await field(dialog, 'Receipt or bill (optional)');
+  await userEvent.upload(input, new File(['%PDF-1.7'], 'bill.pdf', { type: 'application/pdf' }));
+  await fillIn(dialog);
+  // The save waits until the dialog is closed.
+  const answerNormally = fetchMock.getMockImplementation();
+  fetchMock.mockImplementation(async (url, init) => {
+    if (init?.method === 'POST' && String(url).endsWith('/transactions')) await held;
+    if (!answerNormally) throw new Error('No fetch answer');
+    return answerNormally(url, init);
+  });
+  await userEvent.click(dialog.getByRole('button', { name: 'Save transaction' }));
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  release();
+  expect(await screen.findByRole('button', { name: 'Undo' })).toBeVisible();
+  await vi.waitFor(() =>
+    expect(writes()).toEqual([
+      'POST /api/v1/transactions',
+      'POST /api/v1/transactions/t1/attachment',
+    ]),
+  );
 });
 
 it('says when the transaction saved but its receipt did not, and starts afresh', async () => {

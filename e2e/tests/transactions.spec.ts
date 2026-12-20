@@ -40,7 +40,8 @@ test('an expense is added with the keyboard, with its receipt, and undone', asyn
   });
   await dialog.getByLabel('Description or merchant').press('Enter');
 
-  await expect(page.getByText(/^Transaction saved · −₹450\.50 · Food & Dining · \d\d \w{3} \d{4}$/)).toBeVisible();
+  const saved = /^Transaction saved · −₹450\.50 · Food & Dining · \d\d \w{3} \d{4}$/;
+  await expect(page.getByText(saved)).toBeVisible();
   await expect(dialog.getByLabel('Amount')).toBeFocused();
   await expect(dialog.getByLabel('Amount')).toHaveValue('');
 

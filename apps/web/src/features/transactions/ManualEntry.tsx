@@ -19,14 +19,14 @@ export function ManualEntry({ onUndo }: { onUndo: (transactionId: string) => voi
   const profile = useProfileGet(A_WHILE);
   const queries = [categories, config, profile];
 
-  if (queries.some((query) => query.isError)) {
+  // Only when there is nothing to show: a failed refresh after a save keeps the form, and
+  // whatever is being typed in it.
+  const failed = queries.filter((query) => query.isError && query.data === undefined);
+  if (failed.length > 0) {
     return (
       <div className="flex flex-col items-start gap-3">
         <Banner variant="error">We couldn&apos;t open the form. Check your connection.</Banner>
-        <Button
-          variant="secondary"
-          onClick={() => queries.forEach((query) => query.isError && void query.refetch())}
-        >
+        <Button variant="secondary" onClick={() => failed.forEach((query) => void query.refetch())}>
           Try again
         </Button>
       </div>

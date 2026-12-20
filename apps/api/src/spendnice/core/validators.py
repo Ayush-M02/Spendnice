@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from datetime import date
 from typing import Annotated, Any
 
 from email_validator import EmailNotValidError, validate_email
@@ -9,12 +10,16 @@ from pydantic import AfterValidator, BeforeValidator, Field, SecretStr, WithJson
 
 from spendnice.core.errors import FieldMessage
 from spendnice.core.limits import (
+    EARLIEST_TRANSACTION_DATE,
     MAX_CITY_CHARS,
+    MAX_DESCRIPTION_CHARS,
     MAX_EMAIL_CHARS,
     MAX_FULL_NAME_CHARS,
     MAX_PASSWORD_CHARS,
+    MAX_TRANSACTION_PAISE,
     MIN_PASSWORD_CHARS,
 )
+from spendnice.core.money import Paise, parse_inr
 
 # Ten digits starting 6 to 9, with spaces or hyphens anywhere, after an optional +91, 91 or 0.
 _PHONE_PATTERN = r"^(\+?91|0)?[ -]*[6-9]([ -]*[0-9]){9}$"
@@ -80,6 +85,46 @@ def _city(value: str) -> str | None:
     return value or None
 
 
+def _amount(value: object) -> Paise:
+    # Only text: a bare number would leave it unclear whether it means rupees or paise.
+    if not isinstance(value, str):
+        raise ValueError(FieldMessage.AMOUNT_INVALID)
+    value = value.strip()
+    if not value:
+        raise ValueError(FieldMessage.AMOUNT_MISSING)
+    try:
+        paise = parse_inr(value)
+    except ValueError as exc:
+        raise ValueError(FieldMessage.AMOUNT_INVALID) from exc
+    if paise <= 0:
+        raise ValueError(FieldMessage.AMOUNT_NOT_POSITIVE)
+    if paise > MAX_TRANSACTION_PAISE:
+        raise ValueError(FieldMessage.AMOUNT_TOO_LARGE)
+    return paise
+
+
+def _description(value: str) -> str:
+    value = " ".join(without_control_characters(value).split())
+    if not value:
+        raise ValueError(FieldMessage.DESCRIPTION_MISSING)
+    if len(value) > MAX_DESCRIPTION_CHARS:
+        raise ValueError(FieldMessage.DESCRIPTION_TOO_LONG)
+    return value
+
+
+def _date_given(value: object) -> object:
+    if value is None or (isinstance(value, str) and not value.strip()):
+        raise ValueError(FieldMessage.DATE_MISSING)
+    return value
+
+
+def _transaction_date(value: date) -> date:
+    # Not in the future is checked by the service, which knows the user's today.
+    if value < EARLIEST_TRANSACTION_DATE:
+        raise ValueError(FieldMessage.DATE_TOO_EARLY)
+    return value
+
+
 def _keep_spaces(value: object) -> object:
     # Our input models trim strings, which would silently change a password. Wrapping it
     # first hides it from that step.
@@ -143,4 +188,22 @@ type NewPassword = Annotated[
             "maxLength": MAX_PASSWORD_CHARS,
         }
     ),
+]
+# A rupee amount typed into a form ("1,50,000.50"), parsed into paise. Forms send a string, so
+# the web never turns rupees into paise itself.
+type RupeeAmount = Annotated[
+    Paise,
+    BeforeValidator(_amount),
+    WithJsonSchema({"type": "string", "minLength": 1, "maxLength": 20, "examples": ["450.50"]}),
+]
+type Description = Annotated[
+    str,
+    AfterValidator(_description),
+    WithJsonSchema({"type": "string", "minLength": 1, "maxLength": MAX_DESCRIPTION_CHARS}),
+]
+type TransactionDate = Annotated[
+    date,
+    BeforeValidator(_date_given),
+    AfterValidator(_transaction_date),
+    WithJsonSchema({"type": "string", "format": "date"}),
 ]

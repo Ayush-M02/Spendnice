@@ -44,6 +44,11 @@ export interface CategoryDetails {
 }
 
 /**
+ * @maxLength 20
+ */
+export type CategoryId = string;
+
+/**
  * @maxLength 254
  * @pattern ^[^\s@]+@[^\s@]+\.[^\s@]+$
  */
@@ -84,6 +89,12 @@ export type CheckEmail = globalThis.Partial<typeof CheckEmailValue>;
  */
 export type City = string;
 
+/**
+ * @minLength 1
+ * @maxLength 140
+ */
+export type Description = string;
+
 export interface EmailRequest {
   email: Email;
 }
@@ -108,6 +119,17 @@ export const FieldMessage = {
   PASSWORD_WRONG: 'That isn\'t your current password.',
   PASSWORD_BREACHED: 'This password has appeared in a data breach. Choose a different one.',
   PASSWORDS_DIFFER: 'Passwords don\'t match.',
+  AMOUNT_MISSING: 'Enter an amount.',
+  AMOUNT_INVALID: 'Enter an amount like 450 or 450.50.',
+  AMOUNT_NOT_POSITIVE: 'Amount must be more than ₹0.',
+  AMOUNT_TOO_LARGE: 'That looks too large. Check the amount.',
+  CATEGORY_MISSING: 'Choose a category.',
+  DATE_MISSING: 'Pick a date.',
+  DATE_IN_FUTURE: 'Date can\'t be in the future.',
+  DATE_TOO_EARLY: 'Date is too far back.',
+  DESCRIPTION_MISSING: 'Add a short description so you recognise it later.',
+  DESCRIPTION_TOO_LONG: 'Use 140 characters or fewer.',
+  DATE_RANGE_REVERSED: 'The start date must be on or before the end date.',
 } as const;
 
 export type ErrorBodyFieldErrors = {[key: string]: FieldMessage | string};
@@ -197,6 +219,14 @@ export interface LinkRequest {
   token: LinkToken;
 }
 
+export type ManualType = typeof ManualType[keyof typeof ManualType];
+
+
+export const ManualType = {
+  income: 'income',
+  expense: 'expense',
+} as const;
+
 export type Theme = typeof Theme[keyof typeof Theme];
 
 
@@ -219,6 +249,17 @@ export interface Me {
   theme: Theme;
   photo_url: string | null;
 }
+
+export type PaymentMethod = typeof PaymentMethod[keyof typeof PaymentMethod];
+
+
+export const PaymentMethod = {
+  upi: 'upi',
+  debit_card: 'debit_card',
+  credit_card: 'credit_card',
+  net_banking: 'net_banking',
+  cash: 'cash',
+} as const;
 
 /**
  * @pattern ^(\+?91|0)?[ -]*[6-9]([ -]*[0-9]){9}$|^$
@@ -297,6 +338,12 @@ export interface ResetPasswordRequest {
   password: NewPassword;
 }
 
+/**
+ * @minLength 1
+ * @maxLength 20
+ */
+export type RupeeAmount = string;
+
 export interface SignInRequest {
   email: Email;
   password: ExistingPassword;
@@ -309,8 +356,110 @@ export interface SignUpRequest {
   password: NewPassword;
 }
 
+export type SortOrder = typeof SortOrder[keyof typeof SortOrder];
+
+
+export const SortOrder = {
+  newest: 'newest',
+  oldest: 'oldest',
+  largest: 'largest',
+  smallest: 'smallest',
+} as const;
+
+export type Source = typeof Source[keyof typeof Source];
+
+
+export const Source = {
+  manual: 'manual',
+  bank_upload: 'bank_upload',
+} as const;
+
+export interface SuggestionDetails {
+  description: string;
+  category_id: string;
+}
+
+export type TransactionDate = string;
+
+export interface TransactionCreate {
+  type?: ManualType;
+  amount: RupeeAmount;
+  category_id: CategoryId;
+  date: TransactionDate;
+  description: Description;
+  payment_method?: PaymentMethod;
+}
+
+export interface TransactionDetails {
+  id: string;
+  date: string;
+  description: string;
+  type: TransactionType;
+  category_id: string;
+  amount_paise: number;
+  payment_method: PaymentMethod;
+  source: Source;
+}
+
+export interface TransactionPage {
+  items: TransactionDetails[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+/**
+ * For the profile page.
+ */
+export interface TransactionStats {
+  transactions_recorded: number;
+  months_tracked: number;
+}
+
+/**
+ * Only the fields that are sent change.
+ */
+export interface TransactionUpdate {
+  type?: TransactionType;
+  amount?: RupeeAmount;
+  category_id?: CategoryId;
+  date?: TransactionDate;
+  description?: Description;
+  payment_method?: PaymentMethod;
+}
+
 export type AuthGoogleStartParams = {
   keep_signed_in?: boolean;
+};
+
+export type TransactionsListParams = {
+  q?: string | null;
+  type?: TransactionType | null;
+  category_id?: CategoryId | null;
+  payment_method?: PaymentMethod | null;
+  source?: Source | null;
+  date_from?: string | null;
+  date_to?: string | null;
+  sort?: SortOrder;
+  /**
+   * @minimum 1
+   * @maximum 10000
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  page_size?: number;
+};
+
+export type TransactionsSuggestionsParams = {
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  q: string;
+  type?: ManualType;
 };
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -2527,3 +2676,673 @@ export function useCategoriesList<TData = Awaited<ReturnType<typeof categoriesLi
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+
+
+export const getTransactionsListUrl = (params?: TransactionsListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/transactions?${stringifiedParams}` : `/api/v1/transactions`
+}
+
+/**
+ * Search, filter, sort and page through the user's transactions.
+ * @summary List Transactions
+ */
+export const transactionsList = async (params?: TransactionsListParams, options?: Parameters<typeof apiFetch>[1]): Promise<TransactionPage> => {
+
+  return apiFetch<TransactionPage>(getTransactionsListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getTransactionsListQueryKey = (params?: TransactionsListParams,) => {
+    const queryKey = [
+    `/api/v1/transactions`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof transactionsList>>, ErrorType<ErrorEnvelope>>;
+    }
+
+
+export const getTransactionsListQueryOptions = <TData = Awaited<ReturnType<typeof transactionsList>>, TError = ErrorType<ErrorEnvelope>>(params?: TransactionsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof transactionsList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getTransactionsListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof transactionsList>>> = ({ signal }) => transactionsList(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof transactionsList>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof transactionsList>>, TError> }
+}
+
+export type TransactionsListQueryResult = NonNullable<Awaited<ReturnType<typeof transactionsList>>>
+export type TransactionsListQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * Search, filter, sort and page through the user's transactions.
+ * @summary List Transactions
+ */
+export function useTransactionsList<TData = Awaited<ReturnType<typeof transactionsList>>, TError = ErrorType<ErrorEnvelope>>(
+ params: undefined |  TransactionsListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof transactionsList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof transactionsList>>,
+          TError,
+          Awaited<ReturnType<typeof transactionsList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof transactionsList>>, TError> }
+/**
+ * Search, filter, sort and page through the user's transactions.
+ * @summary List Transactions
+ */
+export function useTransactionsList<TData = Awaited<ReturnType<typeof transactionsList>>, TError = ErrorType<ErrorEnvelope>>(
+ params?: TransactionsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof transactionsList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof transactionsList>>,
+          TError,
+          Awaited<ReturnType<typeof transactionsList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof transactionsList>>, TError> }
+/**
+ * Search, filter, sort and page through the user's transactions.
+ * @summary List Transactions
+ */
+export function useTransactionsList<TData = Awaited<ReturnType<typeof transactionsList>>, TError = ErrorType<ErrorEnvelope>>(
+ params?: TransactionsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof transactionsList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof transactionsList>>, TError> }
+/**
+ * Search, filter, sort and page through the user's transactions.
+ * @summary List Transactions
+ */
+export function useTransactionsList<TData = Awaited<ReturnType<typeof transactionsList>>, TError = ErrorType<ErrorEnvelope>>(
+ params?: TransactionsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof transactionsList>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof transactionsList>>, TError> } {
+
+  const queryOptions = getTransactionsListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof transactionsList>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getTransactionsCreateUrl = () => {
+
+
+
+
+  return `/api/v1/transactions`
+}
+
+/**
+ * Save an income or expense typed in by hand.
+ * @summary Create Transaction
+ */
+export const transactionsCreate = async (transactionCreate: TransactionCreate, options?: Parameters<typeof apiFetch>[1]): Promise<TransactionDetails> => {
+
+  return apiFetch<TransactionDetails>(getTransactionsCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(transactionCreate)
+  }
+);}
+
+
+
+
+
+export const getTransactionsCreateMutationKey = () => ['transactionsCreate'] as const;
+
+export const getTransactionsCreateMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transactionsCreate>>, TError,TransactionsCreateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof transactionsCreate>>, TError,TransactionsCreateMutationVariables, TContext> => {
+
+const mutationKey = getTransactionsCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof transactionsCreate>>, TransactionsCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  transactionsCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TransactionsCreateMutationResult = NonNullable<Awaited<ReturnType<typeof transactionsCreate>>>
+    export type TransactionsCreateMutationBody = TransactionCreate
+    export type TransactionsCreateMutationError = ErrorType<ErrorEnvelope>
+    export type TransactionsCreateMutationVariables = {data: TransactionCreate}
+
+    /**
+ * Save an income or expense typed in by hand.
+ * @summary Create Transaction
+ */
+export const useTransactionsCreate = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transactionsCreate>>, TError,TransactionsCreateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof transactionsCreate>>,
+        TError,
+        TransactionsCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTransactionsCreateMutationOptions(options), queryClient);
+    }
+
+export const getTransactionsSuggestionsUrl = (params: TransactionsSuggestionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/transactions/suggestions?${stringifiedParams}` : `/api/v1/transactions/suggestions`
+}
+
+/**
+ * Descriptions matching what has been typed: the user's own, then known merchants.
+ * @summary Suggest Descriptions
+ */
+export const transactionsSuggestions = async (params: TransactionsSuggestionsParams, options?: Parameters<typeof apiFetch>[1]): Promise<SuggestionDetails[]> => {
+
+  return apiFetch<SuggestionDetails[]>(getTransactionsSuggestionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getTransactionsSuggestionsQueryKey = (params?: TransactionsSuggestionsParams,) => {
+    const queryKey = [
+    `/api/v1/transactions/suggestions`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof transactionsSuggestions>>, ErrorType<ErrorEnvelope>>;
+    }
+
+
+export const getTransactionsSuggestionsQueryOptions = <TData = Awaited<ReturnType<typeof transactionsSuggestions>>, TError = ErrorType<ErrorEnvelope>>(params: TransactionsSuggestionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof transactionsSuggestions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getTransactionsSuggestionsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof transactionsSuggestions>>> = ({ signal }) => transactionsSuggestions(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof transactionsSuggestions>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof transactionsSuggestions>>, TError> }
+}
+
+export type TransactionsSuggestionsQueryResult = NonNullable<Awaited<ReturnType<typeof transactionsSuggestions>>>
+export type TransactionsSuggestionsQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * Descriptions matching what has been typed: the user's own, then known merchants.
+ * @summary Suggest Descriptions
+ */
+export function useTransactionsSuggestions<TData = Awaited<ReturnType<typeof transactionsSuggestions>>, TError = ErrorType<ErrorEnvelope>>(
+ params: TransactionsSuggestionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof transactionsSuggestions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof transactionsSuggestions>>,
+          TError,
+          Awaited<ReturnType<typeof transactionsSuggestions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof transactionsSuggestions>>, TError> }
+/**
+ * Descriptions matching what has been typed: the user's own, then known merchants.
+ * @summary Suggest Descriptions
+ */
+export function useTransactionsSuggestions<TData = Awaited<ReturnType<typeof transactionsSuggestions>>, TError = ErrorType<ErrorEnvelope>>(
+ params: TransactionsSuggestionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof transactionsSuggestions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof transactionsSuggestions>>,
+          TError,
+          Awaited<ReturnType<typeof transactionsSuggestions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof transactionsSuggestions>>, TError> }
+/**
+ * Descriptions matching what has been typed: the user's own, then known merchants.
+ * @summary Suggest Descriptions
+ */
+export function useTransactionsSuggestions<TData = Awaited<ReturnType<typeof transactionsSuggestions>>, TError = ErrorType<ErrorEnvelope>>(
+ params: TransactionsSuggestionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof transactionsSuggestions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof transactionsSuggestions>>, TError> }
+/**
+ * Descriptions matching what has been typed: the user's own, then known merchants.
+ * @summary Suggest Descriptions
+ */
+export function useTransactionsSuggestions<TData = Awaited<ReturnType<typeof transactionsSuggestions>>, TError = ErrorType<ErrorEnvelope>>(
+ params: TransactionsSuggestionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof transactionsSuggestions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof transactionsSuggestions>>, TError> } {
+
+  const queryOptions = getTransactionsSuggestionsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof transactionsSuggestions>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getTransactionsStatsUrl = () => {
+
+
+
+
+  return `/api/v1/transactions/stats`
+}
+
+/**
+ * How many transactions the user has recorded, and over how many months.
+ * @summary Get Stats
+ */
+export const transactionsStats = async ( options?: Parameters<typeof apiFetch>[1]): Promise<TransactionStats> => {
+
+  return apiFetch<TransactionStats>(getTransactionsStatsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getTransactionsStatsQueryKey = () => {
+    const queryKey = [
+    `/api/v1/transactions/stats`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof transactionsStats>>, ErrorType<ErrorEnvelope>>;
+    }
+
+
+export const getTransactionsStatsQueryOptions = <TData = Awaited<ReturnType<typeof transactionsStats>>, TError = ErrorType<ErrorEnvelope>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof transactionsStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getTransactionsStatsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof transactionsStats>>> = ({ signal }) => transactionsStats({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof transactionsStats>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof transactionsStats>>, TError> }
+}
+
+export type TransactionsStatsQueryResult = NonNullable<Awaited<ReturnType<typeof transactionsStats>>>
+export type TransactionsStatsQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * How many transactions the user has recorded, and over how many months.
+ * @summary Get Stats
+ */
+export function useTransactionsStats<TData = Awaited<ReturnType<typeof transactionsStats>>, TError = ErrorType<ErrorEnvelope>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof transactionsStats>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof transactionsStats>>,
+          TError,
+          Awaited<ReturnType<typeof transactionsStats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof transactionsStats>>, TError> }
+/**
+ * How many transactions the user has recorded, and over how many months.
+ * @summary Get Stats
+ */
+export function useTransactionsStats<TData = Awaited<ReturnType<typeof transactionsStats>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof transactionsStats>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof transactionsStats>>,
+          TError,
+          Awaited<ReturnType<typeof transactionsStats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof transactionsStats>>, TError> }
+/**
+ * How many transactions the user has recorded, and over how many months.
+ * @summary Get Stats
+ */
+export function useTransactionsStats<TData = Awaited<ReturnType<typeof transactionsStats>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof transactionsStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof transactionsStats>>, TError> }
+/**
+ * How many transactions the user has recorded, and over how many months.
+ * @summary Get Stats
+ */
+export function useTransactionsStats<TData = Awaited<ReturnType<typeof transactionsStats>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof transactionsStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof transactionsStats>>, TError> } {
+
+  const queryOptions = getTransactionsStatsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof transactionsStats>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getTransactionsUpdateUrl = (transactionId: string,) => {
+
+
+
+
+  return `/api/v1/transactions/${transactionId}`
+}
+
+/**
+ * Change the fields that are sent.
+ * @summary Update Transaction
+ */
+export const transactionsUpdate = async (transactionId: string,
+    transactionUpdate: TransactionUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<TransactionDetails> => {
+
+  return apiFetch<TransactionDetails>(getTransactionsUpdateUrl(transactionId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(transactionUpdate)
+  }
+);}
+
+
+
+
+
+export const getTransactionsUpdateMutationKey = () => ['transactionsUpdate'] as const;
+
+export const getTransactionsUpdateMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transactionsUpdate>>, TError,TransactionsUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof transactionsUpdate>>, TError,TransactionsUpdateMutationVariables, TContext> => {
+
+const mutationKey = getTransactionsUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof transactionsUpdate>>, TransactionsUpdateMutationVariables> = (props) => {
+          const {transactionId,data} = props ?? {};
+
+          return  transactionsUpdate(transactionId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TransactionsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof transactionsUpdate>>>
+    export type TransactionsUpdateMutationBody = TransactionUpdate
+    export type TransactionsUpdateMutationError = ErrorType<ErrorEnvelope>
+    export type TransactionsUpdateMutationVariables = {transactionId: string;data: TransactionUpdate}
+
+    /**
+ * Change the fields that are sent.
+ * @summary Update Transaction
+ */
+export const useTransactionsUpdate = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transactionsUpdate>>, TError,TransactionsUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof transactionsUpdate>>,
+        TError,
+        TransactionsUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTransactionsUpdateMutationOptions(options), queryClient);
+    }
+
+export const getTransactionsDeleteUrl = (transactionId: string,) => {
+
+
+
+
+  return `/api/v1/transactions/${transactionId}`
+}
+
+/**
+ * Delete a transaction. It can be restored for 30 days.
+ * @summary Delete Transaction
+ */
+export const transactionsDelete = async (transactionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getTransactionsDeleteUrl(transactionId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getTransactionsDeleteMutationKey = () => ['transactionsDelete'] as const;
+
+export const getTransactionsDeleteMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transactionsDelete>>, TError,TransactionsDeleteMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof transactionsDelete>>, TError,TransactionsDeleteMutationVariables, TContext> => {
+
+const mutationKey = getTransactionsDeleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof transactionsDelete>>, TransactionsDeleteMutationVariables> = (props) => {
+          const {transactionId} = props ?? {};
+
+          return  transactionsDelete(transactionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TransactionsDeleteMutationResult = NonNullable<Awaited<ReturnType<typeof transactionsDelete>>>
+
+    export type TransactionsDeleteMutationError = ErrorType<ErrorEnvelope>
+    export type TransactionsDeleteMutationVariables = {transactionId: string}
+
+    /**
+ * Delete a transaction. It can be restored for 30 days.
+ * @summary Delete Transaction
+ */
+export const useTransactionsDelete = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transactionsDelete>>, TError,TransactionsDeleteMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof transactionsDelete>>,
+        TError,
+        TransactionsDeleteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTransactionsDeleteMutationOptions(options), queryClient);
+    }
+
+export const getTransactionsRestoreUrl = (transactionId: string,) => {
+
+
+
+
+  return `/api/v1/transactions/${transactionId}/restore`
+}
+
+/**
+ * Undo a delete.
+ * @summary Restore Transaction
+ */
+export const transactionsRestore = async (transactionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<TransactionDetails> => {
+
+  return apiFetch<TransactionDetails>(getTransactionsRestoreUrl(transactionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getTransactionsRestoreMutationKey = () => ['transactionsRestore'] as const;
+
+export const getTransactionsRestoreMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transactionsRestore>>, TError,TransactionsRestoreMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof transactionsRestore>>, TError,TransactionsRestoreMutationVariables, TContext> => {
+
+const mutationKey = getTransactionsRestoreMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof transactionsRestore>>, TransactionsRestoreMutationVariables> = (props) => {
+          const {transactionId} = props ?? {};
+
+          return  transactionsRestore(transactionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TransactionsRestoreMutationResult = NonNullable<Awaited<ReturnType<typeof transactionsRestore>>>
+
+    export type TransactionsRestoreMutationError = ErrorType<ErrorEnvelope>
+    export type TransactionsRestoreMutationVariables = {transactionId: string}
+
+    /**
+ * Undo a delete.
+ * @summary Restore Transaction
+ */
+export const useTransactionsRestore = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transactionsRestore>>, TError,TransactionsRestoreMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof transactionsRestore>>,
+        TError,
+        TransactionsRestoreMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTransactionsRestoreMutationOptions(options), queryClient);
+    }

@@ -106,7 +106,7 @@ import-linter contracts enforce: `core` must not import `modules`; `domain` must
 | `preferences` | Theme, alerts, humour, threshold, email prefs | `GET/PATCH /preferences` |
 | `categories` | The category **registry** (code), and the `categories` table that its migration fills | `GET /categories` |
 | `accounts` (after M2) | Bank accounts, cards, cash (labels only; no opening balances) | `GET/POST/PATCH /accounts` |
-| `transactions` | CRUD, search, filters, soft delete, restore | `GET/POST /transactions`, `PATCH/DELETE /transactions/{id}`, `POST /transactions/{id}/restore` |
+| `transactions` | CRUD, search, filters, soft delete, restore, description suggestions, counts for the profile | `GET/POST /transactions`, `PATCH/DELETE /transactions/{id}`, `POST /transactions/{id}/restore`, `GET /transactions/suggestions?q=&type=`, `GET /transactions/stats` |
 | `wallet` | Wallet View read model: period, KPIs, donut, category detail | `GET /wallet/summary?mode=&m=&from=&to=`, `GET /wallet/categories/{id}` |
 | `budgets` | Overall + category budgets, budget vs actual | `GET /budgets?month=`, `PUT /budgets/overall`, `PUT/DELETE /budgets/categories/{id}`, `GET /budgets/vs-actual` |
 | `alerts` | Alert engine, humorous and serious copy, breach detection | `GET /alerts?month=` (also returned inside write responses as `breaches`) |
@@ -127,7 +127,7 @@ All routes are under `/api/v1`. Every route requires a session except the public
 2. `useApiMutation(createTransaction)` posts to `/api/v1/transactions`.
 3. Router: `CurrentUser`, rate limit, Pydantic `TransactionCreate` (extra fields forbidden).
 4. Service (one transaction): check the category matches the type, the account belongs to the user, the date is between 01 Sep 2026 and today; compute alert states before and after; insert; commit.
-5. Response: the created transaction plus `breaches` (list of budgets that just crossed a threshold). The client shows "Transaction saved" with Undo and a breach toast if needed, then `router.refresh()` so server components reload.
+5. Response: the created transaction, with `breaches` (list of budgets that just crossed a threshold) from M4. The client shows "Transaction saved" with Undo and a breach toast if needed, then `router.refresh()` so server components reload.
 
 ### 6.2 Statement import
 ```mermaid
@@ -216,4 +216,7 @@ Security rules for the connection are in `SECURITY.md` §8.
 | 16 Dec 2026 | Google sign-in is built at the end of M1 and hidden until its keys are set |
 | 18 Dec 2026 | joserfc in place of Authlib for Google sign-in: Authlib 1.9 has no type hints and deprecates its own JOSE and httpx modules in favour of joserfc, from the same author. The OpenID flow itself is two HTTP calls in `core/google.py` |
 | 20 Dec 2026 | Accounts wait until after M2: the entry form hides its Account field, because nothing yet lets people create accounts |
+| 20 Dec 2026 | Forms send amounts as rupee text (`"450.50"`), which the API parses into paise, so the web never converts money; responses carry `amount_paise` |
+| 20 Dec 2026 | A transaction's category must fit its type through a foreign key on `(category_id, type)` to `categories (id, type)`, in place of a trigger |
+| 20 Dec 2026 | Profile counts come from `GET /transactions/stats`, not `/profile`: transactions reads the profile's time zone, so profile cannot import transactions back |
 | 20 Dec 2026 | The migration that creates `categories` also fills it, so every database (tests, CI, production) has them before a transaction is saved; a test keeps the table equal to the registry |

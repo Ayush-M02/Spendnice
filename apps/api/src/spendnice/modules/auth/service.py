@@ -79,6 +79,12 @@ async def mark_email_verified(session: AsyncSession, user_id: uuid.UUID) -> None
         user.email_verified_at = user.email_verified_at or utc_now()
 
 
+async def find_user_id(session: AsyncSession, email: str) -> uuid.UUID | None:
+    """Return the id of the account with this email, in the caller's transaction."""
+    user = await repository.find_user_by_email(session, email)
+    return user.id if user else None
+
+
 async def send_sign_up_email(queue: TaskQueue, outcome: SignUpOutcome) -> None:
     """Send a new user their verification link, or tell an existing one about the attempt."""
     kind = EmailKind.VERIFY_EMAIL if outcome.is_new else EmailKind.SIGN_UP_ATTEMPT

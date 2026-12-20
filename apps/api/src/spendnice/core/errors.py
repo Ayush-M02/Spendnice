@@ -47,6 +47,18 @@ class FieldMessage(StrEnum):
     PASSWORD_BREACHED = "This password has appeared in a data breach. Choose a different one."  # noqa: S105
     # Only the web form can check this one: the second password is never sent.
     PASSWORDS_DIFFER = "Passwords don't match."
+    # Manual entry (PRODUCT_SPEC.md §5.1)
+    AMOUNT_MISSING = "Enter an amount."
+    AMOUNT_INVALID = "Enter an amount like 450 or 450.50."
+    AMOUNT_NOT_POSITIVE = "Amount must be more than ₹0."
+    AMOUNT_TOO_LARGE = "That looks too large. Check the amount."
+    CATEGORY_MISSING = "Choose a category."
+    DATE_MISSING = "Pick a date."
+    DATE_IN_FUTURE = "Date can't be in the future."
+    DATE_TOO_EARLY = "Date is too far back."
+    DESCRIPTION_MISSING = "Add a short description so you recognise it later."
+    DESCRIPTION_TOO_LONG = "Use 140 characters or fewer."
+    DATE_RANGE_REVERSED = "The start date must be on or before the end date."
 
     @classmethod
     def __get_pydantic_json_schema__(

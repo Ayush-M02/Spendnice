@@ -7,7 +7,7 @@ from spendnice.core.dates import utc_now
 from spendnice.core.logging import get_logger
 from spendnice.core.rate_limit import purge_expired_windows
 from spendnice.core.tasks import TaskArgs, TaskResources, task_with_context
-from spendnice.modules import auth
+from spendnice.modules import auth, transactions
 
 log = get_logger(__name__)
 
@@ -35,3 +35,12 @@ async def purge_audit_events(_: NoArgs, resources: TaskResources) -> None:
     """Drop audit events past their retention age."""
     deleted = await purge_old_audit_events(resources.session_factory, now=utc_now())
     log.info("audit_events.purged", deleted=deleted)
+
+
+@task_with_context("transactions.purge", NoArgs, cron="47 3 * * *")
+async def purge_deleted_transactions(_: NoArgs, resources: TaskResources) -> None:
+    """Drop transactions deleted longer ago than Undo allows."""
+    deleted = await transactions.purge_deleted_transactions(
+        resources.session_factory, now=utc_now()
+    )
+    log.info("transactions.purged", deleted=deleted)

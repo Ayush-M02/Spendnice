@@ -96,20 +96,21 @@ Primary keys are UUIDs (`uuid4`, generated in Python). Every user-owned table ha
 | user_id | FK | |
 | date | date | |
 | description | varchar(140) | |
-| description_norm | varchar(140) | lowercased, collapsed spaces, no reference numbers; for search and dedupe |
+| description_norm | varchar(140) | `normalise_description` in `transactions/domain/normalise.py`: one case (NFKC, casefold), runs of 6+ digits removed, `/` and `|` as spaces, single spaces; for search and dedupe |
 | type | enum income, expense, transfer | |
-| category_id | FK categories | must match `type` (checked in service and by a DB trigger) |
+| category_id | text | must match `type`: checked in the service, and by a foreign key on `(category_id, type)` to `categories (id, type)` |
 | amount_paise | bigint, check > 0 | |
 | payment_method | enum upi, debit_card, credit_card, net_banking, cash | |
-| account_id | uuid null FK accounts | must belong to the same user |
+| account_id | uuid null FK accounts | must belong to the same user. Added with accounts, after M2 |
 | source | enum manual, bank_upload | |
-| import_id | uuid null FK imports | |
-| bank_reference | varchar(64) null | UTR/ref number from the statement |
-| attachment_id | uuid null FK attachments | |
+| import_id | uuid null FK imports | Added in M5 |
+| bank_reference | varchar(64) null | UTR/ref number from the statement. Added in M5 |
 | created_at / updated_at | timestamptz | |
 | deleted_at | timestamptz null | Soft delete for Undo; purged after 30 days |
 
-Indexes: `(user_id, date desc) where deleted_at is null`, `(user_id, category_id, date)`, `(user_id, type, date)`, `(user_id, date, amount_paise)` for dedupe, trigram index on `description_norm` for search (pg_trgm).
+Indexes: `(user_id, date desc) where deleted_at is null`, `(user_id, category_id, date)`, `(user_id, type, date)`, `(user_id, date, amount_paise)` for dedupe, trigram index on `description_norm` for search (pg_trgm), `(deleted_at) where deleted_at is not null` for the daily purge. Checks: `amount_paise` between 1 and `MAX_TRANSACTION_PAISE`, `date >= '2026-09-01'`.
+
+A receipt is the `attachments` row that points at its transaction (`attachments.transaction_id`).
 
 ### budget_settings
 | Column | Type | Notes |

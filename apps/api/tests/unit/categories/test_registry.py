@@ -2,7 +2,12 @@
 
 from collections import Counter
 
-from spendnice.modules.categories import CATEGORIES, CATEGORIES_BY_ID, TransactionType
+from spendnice.modules.categories import (
+    CATEGORIES,
+    CATEGORIES_BY_ID,
+    KNOWN_MERCHANTS,
+    TransactionType,
+)
 
 
 def test_ids_are_unique() -> None:
@@ -34,3 +39,10 @@ def test_the_order_is_fixed() -> None:
         "rent", "food", "groc", "shop", "trans", "util", "ent", "health", "edu", "oth",
     ]  # fmt: skip
     assert [category.sort_order for category in CATEGORIES] == list(range(1, 20))
+
+
+def test_known_merchants_suggest_expense_categories_once_each() -> None:
+    names = [merchant.name.casefold() for merchant in KNOWN_MERCHANTS]
+    assert len(names) == len(set(names))
+    for merchant in KNOWN_MERCHANTS:
+        assert CATEGORIES_BY_ID[merchant.category_id].type is TransactionType.EXPENSE

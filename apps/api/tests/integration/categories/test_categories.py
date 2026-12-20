@@ -7,8 +7,7 @@ from sqlalchemy import select
 from tests.support import SignInAs
 
 from spendnice.core.db import SessionFactory
-from spendnice.modules.categories import CATEGORIES
-from spendnice.modules.categories.models import CategoryRow
+from spendnice.modules.categories import CATEGORIES, CategoryRow
 
 URL = "/api/v1/categories"
 

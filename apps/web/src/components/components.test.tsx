@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { parseTheme } from '@/lib/theme';
 
+import { CategoryIcon } from './category/CategoryIcon';
 import { ThemeButton } from './layout/ThemeButton';
 import { ThemeSync } from './layout/ThemeSync';
 import { Button } from './ui/Button';
@@ -54,4 +55,20 @@ it('takes on the theme that was saved from another device', () => {
 
 it.each([undefined, '', 'neon'])('treats the cookie value %j as system', (value) => {
   expect(parseTheme(value)).toBe('system');
+});
+
+it('draws expenses in their own colour, and the rest by type', () => {
+  const { container } = render(
+    <>
+      <CategoryIcon category={{ icon: 'utensils', color_token: 'cat-food', type: 'expense' }} />
+      <CategoryIcon category={{ icon: 'briefcase', color_token: null, type: 'income' }} />
+      <CategoryIcon category={{ icon: 'not-drawn-yet', color_token: null, type: 'transfer' }} />
+    </>,
+  );
+  const [food, salary, unknown] = container.querySelectorAll('span');
+  expect(food).toHaveClass('bg-cat-food');
+  expect(salary).toHaveClass('bg-income-weak');
+  expect(unknown).toHaveClass('bg-transfer-weak');
+  // An icon the web doesn't know yet still draws something.
+  expect(unknown?.querySelector('svg')).not.toBeNull();
 });

@@ -156,7 +156,7 @@ spendnice/
         │       └── profile/         # page.tsx, loading.tsx
         ├── features/                # one folder per feature; import others only via index.ts
         │   ├── auth/                # SignIn, SignUp, CheckEmail, VerifyEmail, ForgotPassword, ResetPassword, SidePanel, VerifyEmailBanner
-        │   ├── transactions/        # AddTransactionMenu, ManualEntryForm, TransactionsCard, EditTransactionDialog
+        │   ├── transactions/        # AddTransactionMenu (its dialog and Undo), ManualEntry (loads what the form needs), ManualEntryForm, labels, TransactionsCard, EditTransactionDialog
         │   ├── imports/             # UploadDropzone, PasswordPrompt, ImportProgress, ReviewTable
         │   ├── wallet/              # PeriodFilter, KpiRow, SpendDonut, CategoryDetail
         │   ├── emergency-fund/      # EmergencyFundCard
@@ -177,6 +177,8 @@ spendnice/
         │   ├── session.ts           # the session cookie's name; useLeaveApp.ts clears everything when it ends
         │   ├── cookies.ts           # rememberChoice(): display choices the server can see (theme, sidebar)
         │   ├── toast.ts             # showToast(); drawn by components/ui/Toast
+        │   ├── dates.ts             # todayIn(timeZone): a form's default date; the API still decides
+        │   ├── useDebounced.ts      # a value once it stops changing, e.g. to suggest as someone types
         │   ├── api/
         │   │   ├── fetcher.ts       # Orval mutator: base URL, credentials, request id, error envelope
         │   │   ├── server.ts        # serverApi(), currentUser(): server-side calls forwarding cookie

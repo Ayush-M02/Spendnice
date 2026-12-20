@@ -68,7 +68,7 @@ Primary keys are UUIDs (`uuid4`, generated in Python). Every user-owned table ha
 | large_expense_paise | bigint | 500000 (₹5,000). Read-only in the API for now |
 | email_monthly / email_weekly / email_product | boolean | true / false / false |
 
-### categories (system data, seeded from the registry)
+### categories (system data, filled from the registry by its migration)
 | Column | Type |
 |---|---|
 | id | text PK (e.g. `food`) |
@@ -79,7 +79,7 @@ Primary keys are UUIDs (`uuid4`, generated in Python). Every user-owned table ha
 | is_essential | boolean |
 | sort_order | smallint |
 
-### accounts
+### accounts (after M2)
 | Column | Type | Notes |
 |---|---|---|
 | id | uuid PK | |
@@ -159,7 +159,7 @@ Created by Procrastinate's own schema migration, applied through an Alembic migr
 
 ## 3. Category registry (`modules/categories/registry.py`)
 
-The only list of categories. The seed, the parsers, the exports and `GET /api/v1/categories` (which the web uses for forms, colours and icons) all read it.
+The only list of categories. The migration that fills the `categories` table holds a copy, and a test keeps the two equal, so a change here needs a migration too. The parsers, the exports and `GET /api/v1/categories` (which the web uses for forms, colours and icons) all read it.
 
 | id | Name | Type | Colour token | Essential |
 |---|---|---|---|---|

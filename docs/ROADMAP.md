@@ -16,8 +16,10 @@ Build in this order. Each milestone ends with `make check` green and a short dem
 - Google sign-in, last. Its buttons stay hidden until the keys are set.
 
 ## M2 — Transactions
-- API: category registry + seed + `GET /categories`; accounts; transactions CRUD, filters, search (pg_trgm), soft delete + restore; attachments; CSV export.
+- API: category registry, a migration that fills the categories table, `GET /categories`; transactions CRUD, filters, search (pg_trgm), soft delete + restore; attachments; CSV export.
 - Web: manual entry dialog, edit dialog, Transactions card (search, filters, sort, pagination), delete with Undo, export.
+
+- Accounts (and the entry form's Account field) wait until after M2 (decided 20 Dec 2026).
 
 ## M2b — Live sync across devices
 - API: `core/live_sync.py` (`notify_user_changed`), `live` module (`WS /live`, Postgres listener), connection rules from `SECURITY.md` §8; signal from transaction and account writes. Tests: cross-user, wrong `Origin`, revoked session, rolled-back write.

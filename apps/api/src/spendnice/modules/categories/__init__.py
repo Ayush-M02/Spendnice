@@ -1,0 +1,11 @@
+"""The category registry and the `categories` table that mirrors it."""
+
+from spendnice.modules.categories.registry import (
+    CATEGORIES,
+    CATEGORIES_BY_ID,
+    Category,
+    TransactionType,
+)
+from spendnice.modules.categories.router import router
+
+__all__ = ["CATEGORIES", "CATEGORIES_BY_ID", "Category", "TransactionType", "router"]

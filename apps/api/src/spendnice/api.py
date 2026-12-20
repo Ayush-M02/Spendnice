@@ -4,7 +4,7 @@ from fastapi import APIRouter
 
 from spendnice.core.error_handlers import ErrorEnvelope
 from spendnice.core.urls import API_PREFIX
-from spendnice.modules import account, auth, preferences, profile, system
+from spendnice.modules import account, auth, categories, preferences, profile, system
 
 API_TITLE = "Spendnice API"
 API_VERSION = "1"
@@ -23,3 +23,4 @@ api_router.include_router(auth.router)
 api_router.include_router(account.router)
 api_router.include_router(profile.router)
 api_router.include_router(preferences.router)
+api_router.include_router(categories.router)

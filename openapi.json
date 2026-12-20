@@ -1057,10 +1057,100 @@
           }
         }
       }
+    },
+    "/api/v1/categories": {
+      "get": {
+        "tags": [
+          "categories"
+        ],
+        "summary": "List Categories",
+        "description": "Return every category in display order: expenses, then income, then transfers.",
+        "operationId": "categories_list",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CategoryDetails"
+                  },
+                  "type": "array",
+                  "title": "Response Categories List"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "CategoryDetails": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "color_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color Token"
+          },
+          "icon": {
+            "type": "string",
+            "title": "Icon"
+          },
+          "is_essential": {
+            "type": "boolean",
+            "title": "Is Essential"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "color_token",
+          "icon",
+          "is_essential"
+        ],
+        "title": "CategoryDetails"
+      },
       "ChangeEmailRequest": {
         "properties": {
           "new_email": {
@@ -1713,6 +1803,15 @@
           "system"
         ],
         "title": "Theme"
+      },
+      "TransactionType": {
+        "type": "string",
+        "enum": [
+          "income",
+          "expense",
+          "transfer"
+        ],
+        "title": "TransactionType"
       },
       "WarnThreshold": {
         "type": "integer",

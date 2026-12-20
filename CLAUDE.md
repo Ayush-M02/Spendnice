@@ -21,7 +21,7 @@ docker compose up -d db minio      # only Postgres + MinIO, for native migration
 make dev                           # whole stack in Docker with live reload; open Caddy on :8080
 make migrate                       # alembic upgrade head
 make migration m="add budgets"     # alembic revision --autogenerate -m "..."
-make seed                          # system categories (+ demo user in development only)
+make seed                          # demo user (development only); categories come from a migration
 make api-client                    # export OpenAPI from the API, regenerate web client with Orval
 make lint                          # ruff + mypy + import-linter (api); eslint + tsc (web)
 make test                          # pytest (api) + vitest (web)

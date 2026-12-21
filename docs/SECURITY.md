@@ -95,6 +95,7 @@ Two kinds: **statements** (PDF, CSV, XLS, XLSX ≤ 10 MB) and **attachments** (J
 | Statement upload | 10 per hour per user, 1 in progress at a time |
 | Attachment upload | 60 per hour per user |
 | Export | 10 per hour per user |
+| Live sync connections | 60 per minute per user, and 10 open at once per user in each API process |
 | Other writes | 120 per minute per user (`WriteLimit` from `modules/auth`) |
 
 Exceeding a limit raises `RateLimitError` (429 with `Retry-After`) and logs `warn`. The client IP comes from Caddy's `X-Forwarded-For`, trusted only from Caddy's address (uvicorn `--forwarded-allow-ips`).
@@ -105,10 +106,10 @@ Exceeding a limit raises `RateLimitError` (429 with `Retry-After`) and logs `war
 - **CSRF:** `SameSite=Lax` cookies, plus `core/csrf.py` middleware rejecting `POST/PUT/PATCH/DELETE` whose `Origin` (or `Sec-Fetch-Site`) is not our own origin. Never change state on `GET`.
 - **WebSocket** (`/api/v1/live`, from M2b): the CSRF middleware does not cover WebSocket handshakes, and browsers do not apply CORS to them. So the endpoint itself must, before accepting:
   - refuse any `Origin` that is not exactly our own;
-  - authenticate the session cookie with the same lookup as `CurrentUser`. Never put a token in the URL;
+  - authenticate the session cookie with the same lookup as `CurrentUser` (`find_session_owner`, which does not count as activity). Never put a token in the URL;
   - rate limit handshakes and cap open sockets per user (`core/limits.py`).
 
-  While open: close the socket when its session is signed out, revoked or expired (signal on revocation, plus a periodic re-check as a backstop). An open socket does not extend the session's idle expiry. Ignore the content of client messages and cap their size. Send only to the session's own user, with a cross-user test.
+  While open: close the socket when its session is signed out, revoked or expired (signal on revocation, plus a periodic re-check as a backstop). An open socket does not extend the session's idle expiry. The pages it refreshes do count, as any load does, so a tab left visible on one device stays signed in while another device makes changes. Ignore the content of client messages and cap their size (1,024 characters; production uvicorn refuses to buffer more than 64 KiB). Close codes: 4401 session ended, 1012 connect again, 1009 message too big. Send only to the session's own user, with a cross-user test.
 - **Headers** set in Caddy for every response: `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, `Cross-Origin-Opener-Policy: same-origin`. API responses also get `Cache-Control: private, no-store`.
 - **CSP** set by Next.js `proxy.ts` with a per-request nonce: `default-src 'self'; script-src 'self' 'nonce-{n}' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {storage host}; connect-src 'self' {sentry host}; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`.
 - Fonts are self-hosted (`next/font`), so no third-party font requests.

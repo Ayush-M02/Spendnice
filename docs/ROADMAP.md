@@ -23,10 +23,10 @@ Build in this order. Each milestone ends with `make check` green and a short dem
 - Accounts (and the entry form's Account field) wait until after M2 (decided 20 Dec 2026).
 
 ## M2b — Live sync across devices
-- API: `core/live_sync.py` (`notify_user_changed`), `live` module (`WS /live`, Postgres listener), connection rules from `SECURITY.md` §8; signal from transaction and account writes. Tests: cross-user, wrong `Origin`, revoked session, rolled-back write.
+- API: `core/live_sync.py` (`notify_user_changed`), `live` module (`WS /live`, Postgres listener), connection rules from `SECURITY.md` §8; signal from transaction, profile, preference, password, email and session writes. Tests: cross-user, wrong `Origin`, revoked session, rolled-back write.
 - Web: one connection in the app shell that refetches on a signal and on reconnect, without losing a half-filled form.
 - Playwright: an expense added in one browser appears in a second one without a reload.
-- Later milestones call `notify_user_changed` from every new write (budgets, emergency fund, import commit).
+- Later milestones call `notify_user_changed` from every new write (budgets, emergency fund, import commit), and add it to `tests/integration/live/test_live.py`.
 
 ## M3 — Wallet View
 - API: `wallet/domain/period.py` and `kpis.py`, `GET /wallet/summary`, category detail; emergency fund endpoints and essentials suggestion.

@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -34,10 +35,13 @@ interface ProfileFormProps {
 }
 
 export function ProfileForm({ user, profile, onClose }: ProfileFormProps) {
+  // As it was when the form opened. A change confirmed on another device arrives while this
+  // is open, and would otherwise look like a wish to change it back.
+  const [email] = useState(user.email);
   const form = useForm({
     resolver: formResolver(
       profileForm.superRefine((values, context) => {
-        if (!isSameEmail(values.new_email, user.email) && !values.current_password) {
+        if (!isSameEmail(values.new_email, email) && !values.current_password) {
           context.addIssue({ code: 'custom', path: ['current_password'], input: '' });
         }
       }),
@@ -47,7 +51,7 @@ export function ProfileForm({ user, profile, onClose }: ProfileFormProps) {
       phone: profile.phone ? formatPhone(profile.phone) : '',
       city: profile.city ?? '',
       household_type: profile.household_type,
-      new_email: user.email,
+      new_email: email,
       current_password: '',
     },
   });
@@ -65,7 +69,7 @@ export function ProfileForm({ user, profile, onClose }: ProfileFormProps) {
   const hasPassword = user.password_changed_on !== null;
   const isChangingEmail = !isSameEmail(
     useWatch({ control: form.control, name: 'new_email' }),
-    user.email,
+    email,
   );
   const problem = changeEmail.problem ?? save.problem;
   return (
@@ -82,7 +86,7 @@ export function ProfileForm({ user, profile, onClose }: ProfileFormProps) {
           if (emailSent && changed.length === 0) finish(true);
           else save.send({ data: changes }, () => finish(emailSent));
         };
-        if (isSameEmail(typed.new_email, user.email)) {
+        if (isSameEmail(typed.new_email, email)) {
           saveProfile(false);
         } else {
           // The email first: a wrong password should stop the whole save.

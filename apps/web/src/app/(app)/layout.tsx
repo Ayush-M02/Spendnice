@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 
 import { BottomTabs } from '@/components/layout/BottomTabs';
+import { LiveSync } from '@/components/layout/LiveSync';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { ThemeSync } from '@/components/layout/ThemeSync';
 import { TopBar } from '@/components/layout/TopBar';
@@ -23,6 +24,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <ThemeSync savedTheme={user.theme} />
+      <LiveSync />
       <Sidebar
         fullName={user.full_name}
         photoUrl={user.photo_url}

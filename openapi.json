@@ -1800,6 +1800,233 @@
         }
       }
     },
+    "/api/v1/wallet/summary": {
+      "get": {
+        "tags": [
+          "wallet"
+        ],
+        "summary": "Get Summary",
+        "description": "Balance, starting amount, expenses and spending by category for a period.",
+        "operationId": "wallet_summary",
+        "parameters": [
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PeriodMode",
+              "default": "month"
+            }
+          },
+          {
+            "name": "m",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Month"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The month. The current one if left out.",
+              "title": "M"
+            },
+            "description": "The month. The current one if left out."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Any day of the week (this week if left out), or a custom period's first day.",
+              "title": "From"
+            },
+            "description": "Any day of the week (this week if left out), or a custom period's first day."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A custom period's last day.",
+              "title": "To"
+            },
+            "description": "A custom period's last day."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletSummary"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/wallet/categories/{category_id}": {
+      "get": {
+        "tags": [
+          "wallet"
+        ],
+        "summary": "Get Category",
+        "description": "One expense category in a period: its share, its change and its newest transactions.",
+        "operationId": "wallet_category",
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Category Id"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PeriodMode",
+              "default": "month"
+            }
+          },
+          {
+            "name": "m",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Month"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The month. The current one if left out.",
+              "title": "M"
+            },
+            "description": "The month. The current one if left out."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Any day of the week (this week if left out), or a custom period's first day.",
+              "title": "From"
+            },
+            "description": "Any day of the week (this week if left out), or a custom period's first day."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A custom period's last day.",
+              "title": "To"
+            },
+            "description": "A custom period's last day."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryDetail"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/exports/transactions.csv": {
       "get": {
         "tags": [
@@ -2002,6 +2229,62 @@
         ],
         "title": "AttachmentDetails"
       },
+      "CategoryDetail": {
+        "properties": {
+          "category_id": {
+            "type": "string",
+            "title": "Category Id"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodDetails"
+          },
+          "amount_paise": {
+            "type": "integer",
+            "title": "Amount Paise"
+          },
+          "share_tenths": {
+            "type": "integer",
+            "title": "Share Tenths"
+          },
+          "change_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Paise"
+          },
+          "compared_with": {
+            "$ref": "#/components/schemas/DateRangeDetails"
+          },
+          "transaction_count": {
+            "type": "integer",
+            "title": "Transaction Count"
+          },
+          "transactions": {
+            "items": {
+              "$ref": "#/components/schemas/TransactionDetails"
+            },
+            "type": "array",
+            "title": "Transactions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_id",
+          "period",
+          "amount_paise",
+          "share_tenths",
+          "change_paise",
+          "compared_with",
+          "transaction_count",
+          "transactions"
+        ],
+        "title": "CategoryDetail"
+      },
       "CategoryDetails": {
         "properties": {
           "id": {
@@ -2049,6 +2332,29 @@
       "CategoryId": {
         "type": "string",
         "maxLength": 20
+      },
+      "CategorySpendDetails": {
+        "properties": {
+          "category_id": {
+            "type": "string",
+            "title": "Category Id"
+          },
+          "amount_paise": {
+            "type": "integer",
+            "title": "Amount Paise"
+          },
+          "share_tenths": {
+            "type": "integer",
+            "title": "Share Tenths"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_id",
+          "amount_paise",
+          "share_tenths"
+        ],
+        "title": "CategorySpendDetails"
       },
       "ChangeEmailRequest": {
         "properties": {
@@ -2100,6 +2406,71 @@
       "City": {
         "type": "string",
         "maxLength": 60
+      },
+      "ComparisonDetails": {
+        "properties": {
+          "date_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Date From"
+          },
+          "date_to": {
+            "type": "string",
+            "format": "date",
+            "title": "Date To"
+          },
+          "starting_amount_change_tenths": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starting Amount Change Tenths"
+          },
+          "total_expenses_change_tenths": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Expenses Change Tenths"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date_from",
+          "date_to",
+          "starting_amount_change_tenths",
+          "total_expenses_change_tenths"
+        ],
+        "title": "ComparisonDetails",
+        "description": "The earlier days compared with. Changes are in tenths of a percent: 125 is up 12.5%.\n\nA change is null when the earlier figure was zero."
+      },
+      "DateRangeDetails": {
+        "properties": {
+          "date_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Date From"
+          },
+          "date_to": {
+            "type": "string",
+            "format": "date",
+            "title": "Date To"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date_from",
+          "date_to"
+        ],
+        "title": "DateRangeDetails"
       },
       "Description": {
         "type": "string",
@@ -2298,6 +2669,43 @@
         ],
         "title": "HouseholdType"
       },
+      "KpiDetails": {
+        "properties": {
+          "starting_amount_paise": {
+            "type": "integer",
+            "title": "Starting Amount Paise"
+          },
+          "income_paise": {
+            "type": "integer",
+            "title": "Income Paise"
+          },
+          "total_expenses_paise": {
+            "type": "integer",
+            "title": "Total Expenses Paise"
+          },
+          "saved_paise": {
+            "type": "integer",
+            "title": "Saved Paise"
+          },
+          "available_balance_paise": {
+            "type": "integer",
+            "title": "Available Balance Paise"
+          },
+          "spend_split": {
+            "$ref": "#/components/schemas/SpendSplitDetails"
+          }
+        },
+        "type": "object",
+        "required": [
+          "starting_amount_paise",
+          "income_paise",
+          "total_expenses_paise",
+          "saved_paise",
+          "available_balance_paise",
+          "spend_split"
+        ],
+        "title": "KpiDetails"
+      },
       "LinkRenewal": {
         "properties": {
           "next_step": {
@@ -2409,6 +2817,13 @@
         "title": "Me",
         "description": "The signed-in user, for the app shell."
       },
+      "Month": {
+        "type": "string",
+        "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+        "examples": [
+          "2026-12"
+        ]
+      },
       "NewPassword": {
         "type": "string",
         "maxLength": 128,
@@ -2432,6 +2847,70 @@
           "cash"
         ],
         "title": "PaymentMethod"
+      },
+      "PeriodDetails": {
+        "properties": {
+          "date_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Date From"
+          },
+          "date_to": {
+            "type": "string",
+            "format": "date",
+            "title": "Date To"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/PeriodMode"
+          },
+          "is_partial": {
+            "type": "boolean",
+            "title": "Is Partial"
+          },
+          "earlier_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earlier From"
+          },
+          "later_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Later From"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date_from",
+          "date_to",
+          "mode",
+          "is_partial",
+          "earlier_from",
+          "later_from"
+        ],
+        "title": "PeriodDetails"
+      },
+      "PeriodMode": {
+        "type": "string",
+        "enum": [
+          "month",
+          "week",
+          "custom"
+        ],
+        "title": "PeriodMode"
       },
       "Phone": {
         "type": "string",
@@ -2765,6 +3244,29 @@
         ],
         "title": "Source"
       },
+      "SpendSplitDetails": {
+        "properties": {
+          "spent_paise": {
+            "type": "integer",
+            "title": "Spent Paise"
+          },
+          "saved_paise": {
+            "type": "integer",
+            "title": "Saved Paise"
+          },
+          "available_paise": {
+            "type": "integer",
+            "title": "Available Paise"
+          }
+        },
+        "type": "object",
+        "required": [
+          "spent_paise",
+          "saved_paise",
+          "available_paise"
+        ],
+        "title": "SpendSplitDetails"
+      },
       "SuggestionDetails": {
         "properties": {
           "description": {
@@ -2971,6 +3473,65 @@
         "type": "object",
         "title": "TransactionUpdate",
         "description": "Only the fields that are sent change."
+      },
+      "WalletSummary": {
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          },
+          "first_transaction_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Transaction Date"
+          },
+          "transactions_recorded": {
+            "type": "integer",
+            "title": "Transactions Recorded"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodDetails"
+          },
+          "kpis": {
+            "$ref": "#/components/schemas/KpiDetails"
+          },
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparisonDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategorySpendDetails"
+            },
+            "type": "array",
+            "title": "Categories"
+          }
+        },
+        "type": "object",
+        "required": [
+          "today",
+          "first_transaction_date",
+          "transactions_recorded",
+          "period",
+          "kpis",
+          "comparison",
+          "categories"
+        ],
+        "title": "WalletSummary"
       },
       "WarnThreshold": {
         "type": "integer",

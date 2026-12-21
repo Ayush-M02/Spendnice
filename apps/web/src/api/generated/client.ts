@@ -33,6 +33,29 @@ export interface AttachmentDetails {
   readonly url: string;
 }
 
+export type PeriodMode = typeof PeriodMode[keyof typeof PeriodMode];
+
+
+export const PeriodMode = {
+  month: 'month',
+  week: 'week',
+  custom: 'custom',
+} as const;
+
+export interface PeriodDetails {
+  date_from: string;
+  date_to: string;
+  mode: PeriodMode;
+  is_partial: boolean;
+  earlier_from: string | null;
+  later_from: string | null;
+}
+
+export interface DateRangeDetails {
+  date_from: string;
+  date_to: string;
+}
+
 export type TransactionType = typeof TransactionType[keyof typeof TransactionType];
 
 
@@ -41,6 +64,48 @@ export const TransactionType = {
   expense: 'expense',
   transfer: 'transfer',
 } as const;
+
+export type PaymentMethod = typeof PaymentMethod[keyof typeof PaymentMethod];
+
+
+export const PaymentMethod = {
+  upi: 'upi',
+  debit_card: 'debit_card',
+  credit_card: 'credit_card',
+  net_banking: 'net_banking',
+  cash: 'cash',
+} as const;
+
+export type Source = typeof Source[keyof typeof Source];
+
+
+export const Source = {
+  manual: 'manual',
+  bank_upload: 'bank_upload',
+} as const;
+
+export interface TransactionDetails {
+  id: string;
+  date: string;
+  description: string;
+  type: TransactionType;
+  category_id: string;
+  amount_paise: number;
+  payment_method: PaymentMethod;
+  source: Source;
+  attachment: AttachmentDetails | null;
+}
+
+export interface CategoryDetail {
+  category_id: string;
+  period: PeriodDetails;
+  amount_paise: number;
+  share_tenths: number;
+  change_paise: number | null;
+  compared_with: DateRangeDetails;
+  transaction_count: number;
+  transactions: TransactionDetails[];
+}
 
 export interface CategoryDetails {
   id: string;
@@ -55,6 +120,12 @@ export interface CategoryDetails {
  * @maxLength 20
  */
 export type CategoryId = string;
+
+export interface CategorySpendDetails {
+  category_id: string;
+  amount_paise: number;
+  share_tenths: number;
+}
 
 /**
  * @maxLength 254
@@ -96,6 +167,18 @@ export type CheckEmail = globalThis.Partial<typeof CheckEmailValue>;
  * @maxLength 60
  */
 export type City = string;
+
+/**
+ * The earlier days compared with. Changes are in tenths of a percent: 125 is up 12.5%.
+ *
+ * A change is null when the earlier figure was zero.
+ */
+export interface ComparisonDetails {
+  date_from: string;
+  date_to: string;
+  starting_amount_change_tenths: number | null;
+  total_expenses_change_tenths: number | null;
+}
 
 /**
  * @minLength 1
@@ -202,6 +285,21 @@ export const HouseholdType = {
   freelancer: 'freelancer',
 } as const;
 
+export interface SpendSplitDetails {
+  spent_paise: number;
+  saved_paise: number;
+  available_paise: number;
+}
+
+export interface KpiDetails {
+  starting_amount_paise: number;
+  income_paise: number;
+  total_expenses_paise: number;
+  saved_paise: number;
+  available_balance_paise: number;
+  spend_split: SpendSplitDetails;
+}
+
 export type NextStep = typeof NextStep[keyof typeof NextStep];
 
 
@@ -258,16 +356,10 @@ export interface Me {
   photo_url: string | null;
 }
 
-export type PaymentMethod = typeof PaymentMethod[keyof typeof PaymentMethod];
-
-
-export const PaymentMethod = {
-  upi: 'upi',
-  debit_card: 'debit_card',
-  credit_card: 'credit_card',
-  net_banking: 'net_banking',
-  cash: 'cash',
-} as const;
+/**
+ * @pattern ^[0-9]{4}-(0[1-9]|1[0-2])$
+ */
+export type Month = string;
 
 /**
  * @pattern ^(\+?91|0)?[ -]*[6-9]([ -]*[0-9]){9}$|^$
@@ -374,14 +466,6 @@ export const SortOrder = {
   smallest: 'smallest',
 } as const;
 
-export type Source = typeof Source[keyof typeof Source];
-
-
-export const Source = {
-  manual: 'manual',
-  bank_upload: 'bank_upload',
-} as const;
-
 export interface SuggestionDetails {
   description: string;
   category_id: string;
@@ -396,18 +480,6 @@ export interface TransactionCreate {
   date: TransactionDate;
   description: Description;
   payment_method?: PaymentMethod;
-}
-
-export interface TransactionDetails {
-  id: string;
-  date: string;
-  description: string;
-  type: TransactionType;
-  category_id: string;
-  amount_paise: number;
-  payment_method: PaymentMethod;
-  source: Source;
-  attachment: AttachmentDetails | null;
 }
 
 export interface TransactionPage {
@@ -435,6 +507,16 @@ export interface TransactionUpdate {
   date?: TransactionDate;
   description?: Description;
   payment_method?: PaymentMethod;
+}
+
+export interface WalletSummary {
+  today: string;
+  first_transaction_date: string | null;
+  transactions_recorded: number;
+  period: PeriodDetails;
+  kpis: KpiDetails;
+  comparison: ComparisonDetails | null;
+  categories: CategorySpendDetails[];
 }
 
 export type AuthGoogleStartParams = {
@@ -469,6 +551,26 @@ export type TransactionsSuggestionsParams = {
    */
   q: string;
   type?: ManualType;
+};
+
+export type WalletSummaryParams = {
+  mode?: PeriodMode;
+  /** The month. The current one if left out. */
+  m?: Month | null;
+  /** Any day of the week (this week if left out), or a custom period's first day. */
+  from?: string | null;
+  /** A custom period's last day. */
+  to?: string | null;
+};
+
+export type WalletCategoryParams = {
+  mode?: PeriodMode;
+  /** The month. The current one if left out. */
+  m?: Month | null;
+  /** Any day of the week (this week if left out), or a custom period's first day. */
+  from?: string | null;
+  /** A custom period's last day. */
+  to?: string | null;
 };
 
 export type ExportsTransactionsCsvParams = {
@@ -3629,6 +3731,258 @@ export function useAttachmentsDownload<TData = Awaited<ReturnType<typeof attachm
   const queryOptions = getAttachmentsDownloadQueryOptions(attachmentId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof attachmentsDownload>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getWalletSummaryUrl = (params?: WalletSummaryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/wallet/summary?${stringifiedParams}` : `/api/v1/wallet/summary`
+}
+
+/**
+ * Balance, starting amount, expenses and spending by category for a period.
+ * @summary Get Summary
+ */
+export const walletSummary = async (params?: WalletSummaryParams, options?: Parameters<typeof apiFetch>[1]): Promise<WalletSummary> => {
+
+  return apiFetch<WalletSummary>(getWalletSummaryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getWalletSummaryQueryKey = (params?: WalletSummaryParams,) => {
+    const queryKey = [
+    `/api/v1/wallet/summary`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof walletSummary>>, ErrorType<ErrorEnvelope>>;
+    }
+
+
+export const getWalletSummaryQueryOptions = <TData = Awaited<ReturnType<typeof walletSummary>>, TError = ErrorType<ErrorEnvelope>>(params?: WalletSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof walletSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getWalletSummaryQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof walletSummary>>> = ({ signal }) => walletSummary(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof walletSummary>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof walletSummary>>, TError> }
+}
+
+export type WalletSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof walletSummary>>>
+export type WalletSummaryQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * Balance, starting amount, expenses and spending by category for a period.
+ * @summary Get Summary
+ */
+export function useWalletSummary<TData = Awaited<ReturnType<typeof walletSummary>>, TError = ErrorType<ErrorEnvelope>>(
+ params: undefined |  WalletSummaryParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof walletSummary>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof walletSummary>>,
+          TError,
+          Awaited<ReturnType<typeof walletSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof walletSummary>>, TError> }
+/**
+ * Balance, starting amount, expenses and spending by category for a period.
+ * @summary Get Summary
+ */
+export function useWalletSummary<TData = Awaited<ReturnType<typeof walletSummary>>, TError = ErrorType<ErrorEnvelope>>(
+ params?: WalletSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof walletSummary>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof walletSummary>>,
+          TError,
+          Awaited<ReturnType<typeof walletSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof walletSummary>>, TError> }
+/**
+ * Balance, starting amount, expenses and spending by category for a period.
+ * @summary Get Summary
+ */
+export function useWalletSummary<TData = Awaited<ReturnType<typeof walletSummary>>, TError = ErrorType<ErrorEnvelope>>(
+ params?: WalletSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof walletSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof walletSummary>>, TError> }
+/**
+ * Balance, starting amount, expenses and spending by category for a period.
+ * @summary Get Summary
+ */
+export function useWalletSummary<TData = Awaited<ReturnType<typeof walletSummary>>, TError = ErrorType<ErrorEnvelope>>(
+ params?: WalletSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof walletSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof walletSummary>>, TError> } {
+
+  const queryOptions = getWalletSummaryQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof walletSummary>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getWalletCategoryUrl = (categoryId: string,
+    params?: WalletCategoryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/wallet/categories/${categoryId}?${stringifiedParams}` : `/api/v1/wallet/categories/${categoryId}`
+}
+
+/**
+ * One expense category in a period: its share, its change and its newest transactions.
+ * @summary Get Category
+ */
+export const walletCategory = async (categoryId: string,
+    params?: WalletCategoryParams, options?: Parameters<typeof apiFetch>[1]): Promise<CategoryDetail> => {
+
+  return apiFetch<CategoryDetail>(getWalletCategoryUrl(categoryId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getWalletCategoryQueryKey = (categoryId: string,
+    params?: WalletCategoryParams,) => {
+    const queryKey = [
+    `/api/v1/wallet/categories/${categoryId}`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof walletCategory>>, ErrorType<ErrorEnvelope>>;
+    }
+
+
+export const getWalletCategoryQueryOptions = <TData = Awaited<ReturnType<typeof walletCategory>>, TError = ErrorType<ErrorEnvelope>>(categoryId: string,
+    params?: WalletCategoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof walletCategory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getWalletCategoryQueryKey(categoryId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof walletCategory>>> = ({ signal }) => walletCategory(categoryId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: categoryId !== null && categoryId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof walletCategory>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof walletCategory>>, TError> }
+}
+
+export type WalletCategoryQueryResult = NonNullable<Awaited<ReturnType<typeof walletCategory>>>
+export type WalletCategoryQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * One expense category in a period: its share, its change and its newest transactions.
+ * @summary Get Category
+ */
+export function useWalletCategory<TData = Awaited<ReturnType<typeof walletCategory>>, TError = ErrorType<ErrorEnvelope>>(
+ categoryId: string,
+    params: undefined |  WalletCategoryParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof walletCategory>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof walletCategory>>,
+          TError,
+          Awaited<ReturnType<typeof walletCategory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof walletCategory>>, TError> }
+/**
+ * One expense category in a period: its share, its change and its newest transactions.
+ * @summary Get Category
+ */
+export function useWalletCategory<TData = Awaited<ReturnType<typeof walletCategory>>, TError = ErrorType<ErrorEnvelope>>(
+ categoryId: string,
+    params?: WalletCategoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof walletCategory>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof walletCategory>>,
+          TError,
+          Awaited<ReturnType<typeof walletCategory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof walletCategory>>, TError> }
+/**
+ * One expense category in a period: its share, its change and its newest transactions.
+ * @summary Get Category
+ */
+export function useWalletCategory<TData = Awaited<ReturnType<typeof walletCategory>>, TError = ErrorType<ErrorEnvelope>>(
+ categoryId: string,
+    params?: WalletCategoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof walletCategory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof walletCategory>>, TError> }
+/**
+ * One expense category in a period: its share, its change and its newest transactions.
+ * @summary Get Category
+ */
+export function useWalletCategory<TData = Awaited<ReturnType<typeof walletCategory>>, TError = ErrorType<ErrorEnvelope>>(
+ categoryId: string,
+    params?: WalletCategoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof walletCategory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof walletCategory>>, TError> } {
+
+  const queryOptions = getWalletCategoryQueryOptions(categoryId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof walletCategory>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

@@ -676,6 +676,113 @@ export const AttachmentsDownloadResponse = zod.void()
 
 
 /**
+ * Balance, starting amount, expenses and spending by category for a period.
+ * @summary Get Summary
+ */
+export const walletSummaryQueryMOneRegExp = new RegExp('^[0-9]{4}-(0[1-9]|1[0-2])$');
+
+
+export const WalletSummaryQueryParams = zod.object({
+  "mode": zod.enum(['month', 'week', 'custom']).optional(),
+  "m": zod.union([zod.string().regex(walletSummaryQueryMOneRegExp),zod.null()]).optional().describe('The month. The current one if left out.'),
+  "from": zod.union([zod.iso.date(),zod.null()]).optional().describe('Any day of the week (this week if left out), or a custom period\'s first day.'),
+  "to": zod.union([zod.iso.date(),zod.null()]).optional().describe('A custom period\'s last day.')
+})
+
+export const WalletSummaryResponse = zod.object({
+  "today": zod.iso.date(),
+  "first_transaction_date": zod.union([zod.iso.date(),zod.null()]),
+  "transactions_recorded": zod.int(),
+  "period": zod.object({
+  "date_from": zod.iso.date(),
+  "date_to": zod.iso.date(),
+  "mode": zod.enum(['month', 'week', 'custom']),
+  "is_partial": zod.boolean(),
+  "earlier_from": zod.union([zod.iso.date(),zod.null()]),
+  "later_from": zod.union([zod.iso.date(),zod.null()])
+}),
+  "kpis": zod.object({
+  "starting_amount_paise": zod.int(),
+  "income_paise": zod.int(),
+  "total_expenses_paise": zod.int(),
+  "saved_paise": zod.int(),
+  "available_balance_paise": zod.int(),
+  "spend_split": zod.object({
+  "spent_paise": zod.int(),
+  "saved_paise": zod.int(),
+  "available_paise": zod.int()
+})
+}),
+  "comparison": zod.union([zod.object({
+  "date_from": zod.iso.date(),
+  "date_to": zod.iso.date(),
+  "starting_amount_change_tenths": zod.union([zod.int(),zod.null()]),
+  "total_expenses_change_tenths": zod.union([zod.int(),zod.null()])
+}).describe('The earlier days compared with. Changes are in tenths of a percent: 125 is up 12.5%.\n\nA change is null when the earlier figure was zero.'),zod.null()]),
+  "categories": zod.array(zod.object({
+  "category_id": zod.string(),
+  "amount_paise": zod.int(),
+  "share_tenths": zod.int()
+}))
+})
+
+
+/**
+ * One expense category in a period: its share, its change and its newest transactions.
+ * @summary Get Category
+ */
+export const WalletCategoryParams = zod.object({
+  "category_id": zod.string()
+})
+
+export const walletCategoryQueryMOneRegExp = new RegExp('^[0-9]{4}-(0[1-9]|1[0-2])$');
+
+
+export const WalletCategoryQueryParams = zod.object({
+  "mode": zod.enum(['month', 'week', 'custom']).optional(),
+  "m": zod.union([zod.string().regex(walletCategoryQueryMOneRegExp),zod.null()]).optional().describe('The month. The current one if left out.'),
+  "from": zod.union([zod.iso.date(),zod.null()]).optional().describe('Any day of the week (this week if left out), or a custom period\'s first day.'),
+  "to": zod.union([zod.iso.date(),zod.null()]).optional().describe('A custom period\'s last day.')
+})
+
+export const WalletCategoryResponse = zod.object({
+  "category_id": zod.string(),
+  "period": zod.object({
+  "date_from": zod.iso.date(),
+  "date_to": zod.iso.date(),
+  "mode": zod.enum(['month', 'week', 'custom']),
+  "is_partial": zod.boolean(),
+  "earlier_from": zod.union([zod.iso.date(),zod.null()]),
+  "later_from": zod.union([zod.iso.date(),zod.null()])
+}),
+  "amount_paise": zod.int(),
+  "share_tenths": zod.int(),
+  "change_paise": zod.union([zod.int(),zod.null()]),
+  "compared_with": zod.object({
+  "date_from": zod.iso.date(),
+  "date_to": zod.iso.date()
+}),
+  "transaction_count": zod.int(),
+  "transactions": zod.array(zod.object({
+  "id": zod.uuid(),
+  "date": zod.iso.date(),
+  "description": zod.string(),
+  "type": zod.enum(['income', 'expense', 'transfer']),
+  "category_id": zod.string(),
+  "amount_paise": zod.int(),
+  "payment_method": zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),
+  "source": zod.enum(['manual', 'bank_upload']),
+  "attachment": zod.union([zod.object({
+  "id": zod.uuid(),
+  "mime_type": zod.string(),
+  "size_bytes": zod.int(),
+  "url": zod.string().describe('Downloads the file through a link that works for 60 seconds.')
+}),zod.null()])
+}))
+})
+
+
+/**
  * Download the transactions matching the list's search, filters and sort, as CSV.
  * @summary Export Transactions Csv
  */

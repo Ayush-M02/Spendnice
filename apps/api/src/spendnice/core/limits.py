@@ -48,6 +48,13 @@ SESSION_LIFETIME_UNREMEMBERED: Final = timedelta(hours=24)
 MAX_FAILED_SIGN_INS: Final = 10
 SIGN_IN_LOCK: Final = timedelta(minutes=15)
 
+# Live sync (SECURITY.md §8)
+MAX_LIVE_SOCKETS_PER_USER: Final = 10  # in one API process
+MAX_LIVE_MESSAGE_CHARS: Final = 1024  # clients have nothing to say
+# How often a quiet socket checks its session and says that it is still there.
+# The web app gives up on a socket after a little over two of these (lib/useLiveSync.ts).
+LIVE_HEARTBEAT_SECONDS: Final = 30
+
 # Emailed links (SECURITY.md §2)
 VERIFY_LINK_LIFETIME: Final = timedelta(hours=24)
 RESET_LINK_LIFETIME: Final = timedelta(hours=1)

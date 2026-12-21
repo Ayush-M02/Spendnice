@@ -38,6 +38,7 @@ uv run python -m spendnice.scripts.export_openapi ../../openapi.json
 - Async all the way: `async def` routes, `AsyncSession`, no blocking I/O in the event loop. CPU-heavy parsing runs in the worker.
 - One DB session per request via the `DbSession` dependency; one transaction per use case (`async with session.begin()` in the service).
 - Use `select()` 2.0 style. No raw SQL strings; if you need SQL, use `text()` with bound parameters and a comment explaining why.
+- Every write a person could see on another device calls `core.live_sync.notify_user_changed(session, user_id)` inside its transaction, and is listed in `tests/integration/live/test_live.py`.
 - Response models always declared (`response_model` or return annotation) so no internal field leaks.
 - Pydantic models: `model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)` for inputs.
 - Raise `AppError` subclasses from `core.errors`; the global handlers turn them into JSON. Do not return error dicts by hand.

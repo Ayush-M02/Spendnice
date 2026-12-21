@@ -6,6 +6,7 @@ from spendnice.core.audit import ClientInfo, record_audit_event
 from spendnice.core.breached_passwords import BreachedPasswords, refuse_breached_password
 from spendnice.core.dates import utc_now
 from spendnice.core.errors import LinkExpiredError
+from spendnice.core.live_sync import notify_user_changed
 from spendnice.core.rate_limit import Limit, RateLimiter
 from spendnice.core.security import hash_password, hash_token
 from spendnice.core.tasks import TaskQueue
@@ -58,6 +59,7 @@ async def verify_email(session: AsyncSession, token: str, *, client: ClientInfo)
         user.email_verified_at = user.email_verified_at or now
         await repository.void_tokens(session, user.id, [TokenPurpose.VERIFY_EMAIL], now=now)
         record_audit_event(session, "auth.email_verified", client=client, user_id=user.id)
+        await notify_user_changed(session, user.id)
 
 
 async def forgot_password(
@@ -113,6 +115,7 @@ async def reset_password(
         await repository.delete_sessions(session, user.id)
         await repository.clear_failures(session, sign_in_attempts_key(hash_key, user.email))
         record_audit_event(session, "auth.password_reset", client=client, user_id=user.id)
+        await notify_user_changed(session, user.id)
     await limiter.clear(SIGN_IN_PER_EMAIL, user.email)
     await queue.defer(send_email, SendEmailArgs(kind=EmailKind.PASSWORD_CHANGED, user_id=user.id))
 

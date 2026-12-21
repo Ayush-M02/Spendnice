@@ -161,11 +161,12 @@ sequenceDiagram
 `alerts/domain/engine.py` takes budgets, month spend, the previous 3 months' over/under history, threshold and `today`, and returns alert states plus final text from `alerts/domain/copy.py` (humorous or serious per preference). The same function feeds `GET /alerts`, the bell count and breach detection after writes.
 
 ### 6.5 Live sync across devices (M2b)
-1. A service that changes user data calls `notify_user_changed(session, user_id)` (`core/live_sync.py`) inside its transaction. Postgres delivers a `NOTIFY` only if that transaction commits, so a rolled-back write never signals. The worker uses the same function.
-2. Each API replica keeps one dedicated `LISTEN` connection (direct to Postgres, not through a transaction-mode pooler) and passes the signal to that user's open sockets.
-3. The socket message is only a "something changed" signal. It never carries amounts, descriptions or ids. The client responds by calling `router.refresh()` and invalidating TanStack queries, so data always comes through the normal, authorised API.
-4. Signals can be missed while a device is offline or the listener reconnects. The client reconnects with backoff and refetches each time it connects; a replica whose listener drops closes its sockets so that clients do this.
-5. Live sync is an extra: if the socket is down, the app still works and shows fresh data on the next load.
+1. A service that changes user data, or ends a session, calls `notify_user_changed(session, user_id)` (`core/live_sync.py`) inside its transaction. Postgres delivers a `NOTIFY` only if that transaction commits, so a rolled-back write never signals. The worker uses the same function.
+2. Each API replica keeps one dedicated `LISTEN` connection (direct to Postgres, not through a transaction-mode pooler) and passes the signal to that user's open sockets (`modules/live`).
+3. A socket sends two words: `changed`, and `alive` every 30 seconds. It never carries amounts, descriptions or ids. On `changed` the client calls `router.refresh()` and invalidates TanStack queries (`useRefreshAll()`), so data always comes through the normal, authorised API. A hidden tab waits and does this once, when it is shown.
+4. Signals can be missed while a device is offline or the listener reconnects. So the first message on every connection is `changed`, sent once the socket can hear signals. The client reconnects with backoff, and also when it has heard nothing for 70 seconds. A replica whose listener drops closes its sockets and refuses new ones until it listens again.
+5. A refused handshake gives the browser no reason, so the client then asks `/auth/me`, and leaves for sign-in if the session has ended.
+6. Live sync is an extra: if the socket is down, the app still works and shows fresh data on the next load.
 
 Security rules for the connection are in `SECURITY.md` §8.
 
@@ -223,3 +224,5 @@ Security rules for the connection are in `SECURITY.md` §8.
 | 21 Dec 2026 | The edit form fills its amount box from `amount_paise` with `formatAmountInput()`, which writes the digits out (`45050` → `450.50`) without dividing; only fields that changed are sent back |
 | 21 Dec 2026 | CSV export is fetched through the generated client, not a plain link, so a refusal (the 10-an-hour limit, an ended session) shows as a message instead of saving the error as a `.csv`. The fetcher returns any non-JSON success as a `File` named from `Content-Disposition` |
 | 21 Dec 2026 | Undo for a deleted transaction runs from the mutation hook's own callbacks, which outlive the list: deleting the last transaction swaps the card for the empty state, and Undo must still work |
+| 21 Dec 2026 | Live sync has one signal, "changed", for data and sessions alike: each socket checks its session before passing it on, which also ends sockets that were signed out. A device hears its own writes too and refreshes twice; telling them apart would mean sending ids |
+| 21 Dec 2026 | A socket belongs to the session token it opened with, not the session: changing the password swaps the token in case it was stolen, so sockets opened with the old one end. The person's own device reconnects with its new cookie |

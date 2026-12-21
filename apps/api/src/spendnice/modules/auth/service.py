@@ -11,6 +11,7 @@ from spendnice.core.crypto import keyed_hash
 from spendnice.core.dates import utc_now
 from spendnice.core.db import SessionFactory
 from spendnice.core.errors import ErrorCode, RateLimitError, UnauthorizedError
+from spendnice.core.live_sync import notify_user_changed
 from spendnice.core.rate_limit import Limit, RateLimiter
 from spendnice.core.security import check_password, hash_token, new_token
 from spendnice.core.tasks import TaskQueue
@@ -22,7 +23,7 @@ from spendnice.modules.auth.domain.session_rules import (
     needs_touch,
     session_lifetime,
 )
-from spendnice.modules.auth.models import UserSession
+from spendnice.modules.auth.models import User, UserSession
 from spendnice.modules.auth.schemas import SignedInUser, SignInRequest
 from spendnice.modules.auth.tasks import SendEmailArgs, send_email
 
@@ -77,6 +78,7 @@ async def mark_email_verified(session: AsyncSession, user_id: uuid.UUID) -> None
     user = await repository.lock_user(session, user_id)
     if user is not None:
         user.email_verified_at = user.email_verified_at or utc_now()
+        await notify_user_changed(session, user_id)
 
 
 async def find_user_id(session: AsyncSession, email: str) -> uuid.UUID | None:
@@ -153,7 +155,9 @@ async def start_session(
     token, lifetime = new_token(), session_lifetime(keep_signed_in=keep_signed_in)
     # A new session id for every sign-in, so a planted cookie cannot be carried over.
     if replaced_token is not None:
-        await repository.delete_session(session, hash_token(replaced_token))
+        replaced_user = await repository.delete_session(session, hash_token(replaced_token))
+        if replaced_user is not None:
+            await notify_user_changed(session, replaced_user)
     session.add(
         UserSession(
             user_id=user_id,
@@ -188,13 +192,10 @@ async def authenticate(session: AsyncSession, token: str | None) -> SignedInUser
         raise UnauthorizedError("no session cookie")
     now = utc_now()
     async with session.begin():
-        found = await repository.find_session(session, hash_token(token))
+        found = await _find_valid_session(session, token, now=now)
         if found is None:
-            raise UnauthorizedError("unknown session")
+            raise UnauthorizedError("session unknown or no longer valid")
         row, user = found
-        times = SessionTimes(row.created_at, row.last_seen_at, row.expires_at)
-        if not is_session_valid(times, password_changed_at=user.password_changed_at, now=now):
-            raise UnauthorizedError("session no longer valid")
         if needs_touch(row.last_seen_at, now=now):
             await repository.touch_session(session, user.id, row.id, now=now)
     return SignedInUser(
@@ -206,6 +207,29 @@ async def authenticate(session: AsyncSession, token: str | None) -> SignedInUser
     )
 
 
+async def find_session_owner(
+    session_factory: SessionFactory, token: str | None
+) -> uuid.UUID | None:
+    """Return whose working session a token belongs to, without counting as activity."""
+    if token is None:
+        return None
+    async with session_factory() as session, session.begin():
+        found = await _find_valid_session(session, token, now=utc_now())
+        return found[1].id if found else None
+
+
+async def _find_valid_session(
+    session: AsyncSession, token: str, *, now: datetime
+) -> tuple[UserSession, User] | None:
+    found = await repository.find_session(session, hash_token(token))
+    if found is None:
+        return None
+    row, user = found
+    times = SessionTimes(row.created_at, row.last_seen_at, row.expires_at)
+    is_valid = is_session_valid(times, password_changed_at=user.password_changed_at, now=now)
+    return found if is_valid else None
+
+
 async def sign_out(session: AsyncSession, token: str | None, *, client: ClientInfo) -> None:
     """End the session if there is one."""
     if token is None:
@@ -214,6 +238,7 @@ async def sign_out(session: AsyncSession, token: str | None, *, client: ClientIn
         user_id = await repository.delete_session(session, hash_token(token))
         if user_id is not None:
             record_audit_event(session, "auth.sign_out", client=client, user_id=user_id)
+            await notify_user_changed(session, user_id)
 
 
 async def purge_dead_rows(session_factory: SessionFactory, *, now: datetime) -> Purged:

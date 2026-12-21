@@ -11,6 +11,7 @@ from spendnice.core.dates import format_date
 from spendnice.core.errors import NotFoundError
 from spendnice.core.file_types import ATTACHMENT_TYPES, EXTENSIONS, MIME_TYPES, require_file_type
 from spendnice.core.limits import MAX_ATTACHMENT_BYTES
+from spendnice.core.live_sync import notify_user_changed
 from spendnice.core.logging import get_logger
 from spendnice.core.storage import Storage, delete_unused
 from spendnice.core.uploads import received_file
@@ -48,6 +49,7 @@ async def attach_receipt(
             old_key = await repository.swap_attachment(session, user_id, transaction, new)
             await session.flush()
             details = TransactionDetails.model_validate(transaction)
+            await notify_user_changed(session, user_id)
     except BaseException:
         await delete_unused(storage, key, event=_NOT_DELETED)
         raise
@@ -63,6 +65,8 @@ async def remove_receipt(
     async with session.begin():
         transaction = await find_live(session, user_id, transaction_id)
         old_key = await repository.swap_attachment(session, user_id, transaction, None)
+        if old_key is not None:
+            await notify_user_changed(session, user_id)
     if old_key is not None:
         log.info("transactions.receipt_removed", transaction_id=str(transaction_id))
     await delete_unused(storage, old_key, event=_NOT_DELETED)

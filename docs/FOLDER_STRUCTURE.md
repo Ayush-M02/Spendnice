@@ -64,7 +64,7 @@ spendnice/
 │   │   │   ├── email_template.py    # the one email layout, HTML and text
 │   │   │   ├── audit.py             # audit_events table, record_audit_event(), Client dependency
 │   │   │   ├── breached_passwords.py  # Have I Been Pwned lookup
-│   │   │   ├── live_sync.py         # notify_user_changed(): Postgres NOTIFY inside the write's transaction (M2b)
+│   │   │   ├── live_sync.py         # notify_user_changed(): Postgres NOTIFY inside the write's transaction
 │   │   │   ├── validators.py        # shared input types: Email, FullName, passwords; later INR amounts, date range
 │   │   │   └── tasks.py             # task_with_context: args validation, log context, retries
 │   │   ├── db/
@@ -110,7 +110,7 @@ spendnice/
 │   │   │   │   ├── banks/           # generic.py, hdfc.py, icici.py, sbi.py adapters
 │   │   │   │   └── domain/          # classify_type.py, categorise.py, dedupe.py (descriptions use transactions' normaliser)
 │   │   │   ├── exports/             # CSV of transactions; full data export in M6
-│   │   │   ├── live/                # WS /live: open sockets and the Postgres listener (M2b, no tables)
+│   │   │   ├── live/                # WS /live: open sockets and the Postgres listener (no tables)
 │   │   │   ├── account/             # sign-up, /auth/me, delete my account, export my data
 │   │   │   └── system/              # /health, /health/ready, /config (public, no tables)
 │   │   ├── worker/
@@ -167,7 +167,7 @@ spendnice/
         ├── components/
         │   ├── ui/                  # design-system primitives (see DESIGN_SYSTEM.md)
         │   ├── charts/              # Donut, BarChart
-        │   ├── layout/              # Sidebar, TopBar, BottomTabs, PageHeader, PageSkeleton, ThemeButton, ThemeSync, ErrorCard, Providers
+        │   ├── layout/              # Sidebar, TopBar, BottomTabs, PageHeader, PageSkeleton, ThemeButton, ThemeSync, LiveSync, ErrorCard, Providers
         │   └── category/            # CategoryIcon, CategoryTag (from the /categories response)
         ├── lib/
         │   ├── env.ts               # Zod-validated env
@@ -187,7 +187,8 @@ spendnice/
         │   │   ├── formMutation.ts  # useFormMutation(): the same for a form, with its banner
         │   │   ├── form.ts          # formResolver(): generated schemas with the API's messages
         │   │   └── errors.ts        # ApiError type, applyFieldErrors()
-        │   ├── live-sync.ts         # useLiveSync(): one WebSocket, refetch on signal and reconnect (M2b)
+        │   ├── useLiveSync.ts       # one WebSocket, refetch on signal and reconnect
+        │   ├── useRefreshAll.ts     # load everything on screen again, after a save or a signal
         │   ├── logger.ts            # pino (server only), same fields and redaction list as the API
         │   └── report-error.ts      # Sentry wrapper
         └── styles/

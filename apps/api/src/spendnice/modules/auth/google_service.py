@@ -15,6 +15,7 @@ from spendnice.core.audit import ClientInfo, record_audit_event
 from spendnice.core.crypto import DecryptionError, KeyRing
 from spendnice.core.dates import utc_now
 from spendnice.core.google import GoogleIdentity, GoogleOidc, GoogleSignInError
+from spendnice.core.live_sync import notify_user_changed
 from spendnice.core.logging import get_logger
 from spendnice.modules.auth import repository
 from spendnice.modules.auth.models import TokenPurpose
@@ -103,5 +104,6 @@ async def link_google_identity(
     user.google_sub = identity.sub
     # For a verified account, a different address waiting for confirmation is unaffected.
     record_audit_event(session, "auth.google_linked", client=client, user_id=user.id)
+    await notify_user_changed(session, user.id)
     log.info("auth.google_linked")
     return user.id

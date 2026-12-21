@@ -36,4 +36,4 @@ COPY alembic.ini ./
 COPY alembic ./alembic
 USER app
 EXPOSE 8000
-CMD ["uvicorn", "spendnice.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+CMD ["uvicorn", "spendnice.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--ws-max-size", "65536"]

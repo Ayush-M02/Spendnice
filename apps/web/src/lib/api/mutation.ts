@@ -1,11 +1,10 @@
 'use client';
 
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 
 import { showToast } from '@/lib/toast';
 import { useLeaveApp } from '@/lib/useLeaveApp';
+import { useRefreshAll } from '@/lib/useRefreshAll';
 
 import type { ApiError } from './errors';
 
@@ -45,8 +44,7 @@ export function useApiMutation<THook extends GeneratedMutation>(
     MutationData<THook>,
     MutationVariables<THook>
   >;
-  const router = useRouter();
-  const queryClient = useQueryClient();
+  const refreshAll = useRefreshAll();
   const leaveApp = useLeaveApp();
 
   return useMutation({
@@ -58,9 +56,7 @@ export function useApiMutation<THook extends GeneratedMutation>(
           showToast({ variant: 'success', title });
         }
         onSuccess?.(data);
-        // Server components and cached queries both show data this may have changed.
-        router.refresh();
-        await queryClient.invalidateQueries();
+        await refreshAll();
       },
       onError: (error) => {
         if (error.code === 'UNAUTHENTICATED') {

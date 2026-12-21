@@ -13,6 +13,7 @@ from spendnice.core.errors import (
     UnauthorizedError,
     ValidationError,
 )
+from spendnice.core.live_sync import notify_user_changed
 from spendnice.core.rate_limit import Limit, RateLimiter
 from spendnice.core.tasks import TaskQueue
 from spendnice.modules.auth import repository
@@ -50,6 +51,7 @@ async def request_email_change(
         # Only the newest request may finish, so no older link can move the account.
         await repository.void_tokens(session, user.id, [TokenPurpose.CHANGE_EMAIL], now=utc_now())
         record_audit_event(session, "auth.email_change_requested", client=client, user_id=user.id)
+        await notify_user_changed(session, user.id)
     # The notice first, so it reaches the old address even if the link is used at once.
     # The worker decides between a link and a note that the address is taken.
     for kind in (EmailKind.EMAIL_CHANGE_REQUESTED, EmailKind.CHANGE_EMAIL):
@@ -74,6 +76,7 @@ async def confirm_email_change(session: AsyncSession, token: str, *, client: Cli
             # Older verify and reset links went to the old address.
             await repository.void_tokens(session, user.id, list(TokenPurpose), now=now)
             record_audit_event(session, "auth.email_changed", client=client, user_id=user.id)
+            await notify_user_changed(session, user.id)
     except IntegrityError as exc:
         # Someone else took the address in the same instant.
         raise ConflictError("email taken while confirming", code=ErrorCode.EMAIL_TAKEN) from exc

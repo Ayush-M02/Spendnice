@@ -81,9 +81,15 @@ def _tame_libraries() -> None:
         logger.propagate = True
     # Our access log replaces uvicorn's, which would record raw paths and query strings.
     logging.getLogger("uvicorn.access").disabled = True
+    # Likewise for WebSocket handshakes, which uvicorn logs with the address and raw path.
+    logging.getLogger("uvicorn.error").addFilter(_is_not_websocket_access)
     # httpx and the AWS libraries log full URLs; Procrastinate logs job arguments.
     for name in ("procrastinate", "httpx", "botocore", "aiobotocore", "boto3", "urllib3"):
         logging.getLogger(name).setLevel(logging.WARNING)
+
+
+def _is_not_websocket_access(record: logging.LogRecord) -> bool:
+    return not str(record.msg).startswith('%s - "WebSocket %s"')
 
 
 def redact_sensitive(_: WrappedLogger, __: str, event_dict: EventDict) -> EventDict:

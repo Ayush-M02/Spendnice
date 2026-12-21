@@ -103,6 +103,8 @@ Only for one of these reasons:
 | **Clean up** a resource | `try: ... finally: await storage.delete(key)` for statements; temp files with `with` / `TemporaryDirectory` |
 | **Isolate** one item in a batch | One bad statement row becomes `status=review`; the rest continue |
 | **Best-effort side effect** that must not fail the main action | Sending an email after commit: catch `Exception`, log `error`, continue |
+| **Notice that the other side left** | `WebSocketDisconnect` while sending to a live socket: closing a tab is not an error |
+| **Keep a background loop going** | The live sync listener catches connection errors, logs `warn` and connects again |
 | **Enforce a timeout** | `async with asyncio.timeout(60):` around parsing; `TimeoutError` → `StatementImportError` |
 
 Do not:

@@ -25,6 +25,7 @@ from spendnice.core.middleware import (
 from spendnice.core.rate_limit import RateLimiter
 from spendnice.core.storage import Storage
 from spendnice.core.tasks import TaskQueue
+from spendnice.modules import live
 from spendnice.worker.factory import build_task_app
 
 # Keep in step with the Caddyfile, which applies the same caps first.
@@ -43,12 +44,16 @@ def create_app(settings: Settings) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         database = Database(str(settings.database_url))
         task_app = build_task_app(settings)
+        live_hub = live.LiveHub()
         try:
             async with (
                 Storage.connect(settings) as storage,
                 task_app.open_async(),
                 httpx.AsyncClient() as http_client,
+                live.running_listener(str(settings.database_url), live_hub),
             ):
+                app.state.app_origin = settings.app_origin
+                app.state.live_hub = live_hub
                 app.state.database = database
                 app.state.session_factory = database.session_factory
                 app.state.rate_limiter = RateLimiter(database.session_factory, settings.hash_key)

@@ -155,7 +155,7 @@ sequenceDiagram
 - Cancel sets `cancelled`; the worker checks status between stages and stops.
 
 ### 6.3 Wallet View
-`app/(app)/wallet/page.tsx` (server component) reads the period from search params and calls `GET /api/v1/wallet/summary` via `serverApi()`. The API runs aggregate SQL (sums by type and category with indexes on `(user_id, date)`), passes them to `wallet/domain/kpis.py`, and returns ready-to-draw values in paise. The web formats and draws; it does no maths.
+`app/(app)/wallet/page.tsx` (server component) reads the period from search params and calls `GET /api/v1/wallet/summary` via `serverApi()`. The API runs one aggregate query (sums by type and category for the period, the previous one and everything before each), passes the sums to `wallet/domain/`, and returns ready-to-draw values in paise, with the dates that the arrows lead to. The web formats and draws; it does no maths.
 
 ### 6.4 Budget alerts
 `alerts/domain/engine.py` takes budgets, month spend, the previous 3 months' over/under history, threshold and `today`, and returns alert states plus final text from `alerts/domain/copy.py` (humorous or serious per preference). The same function feeds `GET /alerts`, the bell count and breach detection after writes.
@@ -226,3 +226,5 @@ Security rules for the connection are in `SECURITY.md` §8.
 | 21 Dec 2026 | Undo for a deleted transaction runs from the mutation hook's own callbacks, which outlive the list: deleting the last transaction swaps the card for the empty state, and Undo must still work |
 | 21 Dec 2026 | Live sync has one signal, "changed", for data and sessions alike: each socket checks its session before passing it on, which also ends sockets that were signed out. A device hears its own writes too and refreshes twice; telling them apart would mean sending ids |
 | 21 Dec 2026 | A socket belongs to the session token it opened with, not the session: changing the password swaps the token in case it was stolen, so sockets opened with the old one end. The person's own device reconnects with its new cookie |
+| 21 Dec 2026 | A month or week that is not over is compared with the same days of the one before, never with all of it, so the first days of a month do not look like a fall in spending (`DATA_MODEL.md` §4.1) |
+| 21 Dec 2026 | `GET /wallet/summary` returns dates, flags and tenths of a percent, not labels: the web already formats dates in `format.ts`, and the arrows' dates come from the API so the web works out no dates |

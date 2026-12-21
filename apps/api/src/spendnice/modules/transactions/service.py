@@ -116,13 +116,20 @@ async def list_transactions(
     session: AsyncSession, user_id: uuid.UUID, filters: TransactionFilters
 ) -> TransactionPage:
     """Return one page of the user's transactions that match the filters."""
+    async with session.begin():
+        return await find_page(session, user_id, filters)
+
+
+async def find_page(
+    session: AsyncSession, user_id: uuid.UUID, filters: TransactionFilters
+) -> TransactionPage:
+    """Return one page of matching transactions, inside the caller's database transaction."""
     term = normalise_description(filters.q) if filters.q else None
     if filters.q and not term:
         # Only a reference number or separators, which descriptions never keep: nothing matches.
         return TransactionPage(items=[], total=0, page=filters.page, page_size=filters.page_size)
-    async with session.begin():
-        rows, total = await repository.list_transactions(session, user_id, filters, term=term)
-        items = [TransactionDetails.model_validate(row) for row in rows]
+    rows, total = await repository.list_transactions(session, user_id, filters, term=term)
+    items = [TransactionDetails.model_validate(row) for row in rows]
     return TransactionPage(items=items, total=total, page=filters.page, page_size=filters.page_size)
 
 

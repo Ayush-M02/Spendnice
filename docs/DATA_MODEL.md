@@ -194,7 +194,11 @@ Notation: `Σ` over the user's non-deleted transactions. `inc`, `exp` = sums of 
 - `month`: first day to last day of the month, `to` capped at today.
 - `week`: Monday to Sunday, `to` capped at today.
 - `custom`: `from`–`to` as chosen.
-- Previous period: same length immediately before (`month` → previous calendar month).
+- No period may lie wholly before 01 Sep 2026 or start after today. `custom` is refused if `from` is before 01 Sep 2026 or `to` is after today; its From input also starts at the first transaction date, which the API returns.
+- Previous period, comparing like with like:
+  - `month`: the previous calendar month. While the month is not over, only the same days of it: 01–11 Dec with 01–11 Nov (up to its last day if it is shorter).
+  - `week`: the week before. While the week is not over, only the same weekdays.
+  - `custom`: as many days, ending the day before `from`.
 
 ### 4.2 Wallet KPIs — `wallet/domain/kpis.py`
 ```
@@ -203,6 +207,8 @@ totalExpenses      = exp(from..to)
 availableBalance   = startingAmount + inc(from..to) − exp(from..to) − sav(from..to)
 spendSplit         = { spent: exp, saved: sav, available: max(0, availableBalance) }
 ```
+Changes and shares are whole tenths of a percent, rounded half up (`125` is 12.5%): `change = (now − earlier) / |earlier|`, null when `earlier` is 0. There is no comparison at all when the first transaction is after the previous period.
+
 Transfers other than `xsave` (own accounts, card bills, cash withdrawals) move money between the user's own pots and do not change these numbers.
 
 ### 4.3 Budget for a period — `budgets/domain/amount.py`

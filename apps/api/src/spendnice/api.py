@@ -14,6 +14,7 @@ from spendnice.modules import (
     profile,
     system,
     transactions,
+    wallet,
 )
 
 API_TITLE = "Spendnice API"
@@ -36,5 +37,6 @@ api_router.include_router(preferences.router)
 api_router.include_router(categories.router)
 api_router.include_router(transactions.router)
 api_router.include_router(transactions.attachments_router)
+api_router.include_router(wallet.router)
 api_router.include_router(exports.router)
 api_router.include_router(live.router)

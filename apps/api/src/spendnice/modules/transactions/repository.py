@@ -3,11 +3,13 @@
 import datetime as dt
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import ColumnElement, delete, distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from spendnice.core.money import Paise
 from spendnice.modules.categories import TransactionType
 from spendnice.modules.transactions.models import Attachment, Transaction
 from spendnice.modules.transactions.schemas import (
@@ -24,6 +26,19 @@ _ORDER = {
     SortOrder.LARGEST: (Transaction.amount_paise.desc(), *_NEWEST),
     SortOrder.SMALLEST: (Transaction.amount_paise, *_NEWEST),
 }
+
+
+@dataclass(frozen=True, slots=True)
+class CategoryTotals:
+    """One category's live transactions, added up over each of the date ranges asked for."""
+
+    type: TransactionType
+    category_id: str
+    # Over all time, whatever the ranges.
+    count: int
+    first_date: dt.date
+    # In the order of the ranges.
+    sums: tuple[Paise, ...]
 
 
 def _live(user_id: uuid.UUID) -> list[ColumnElement[bool]]:
@@ -130,6 +145,34 @@ async def count_transactions(session: AsyncSession, user_id: uuid.UUID) -> tuple
         )
     ).one()
     return row[0], row[1]
+
+
+async def sum_by_category(
+    session: AsyncSession, user_id: uuid.UUID, ranges: Sequence[tuple[dt.date, dt.date]]
+) -> list[CategoryTotals]:
+    """Add up each category the user has used, over date ranges that include both their days."""
+    sums = [
+        func.coalesce(
+            func.sum(Transaction.amount_paise).filter(Transaction.date.between(first, last)), 0
+        )
+        for first, last in ranges
+    ]
+    rows = await session.execute(
+        select(
+            Transaction.type,
+            Transaction.category_id,
+            func.count(),
+            func.min(Transaction.date),
+            *sums,
+        )
+        .where(*_live(user_id))
+        .group_by(Transaction.type, Transaction.category_id)
+    )
+    # Postgres adds bigints up as `numeric`, which arrives as an exact Decimal.
+    return [
+        CategoryTotals(type_, category_id, count, first_date, tuple(int(total) for total in totals))
+        for type_, category_id, count, first_date, *totals in rows
+    ]
 
 
 async def has_transactions(session: AsyncSession, user_id: uuid.UUID) -> bool:

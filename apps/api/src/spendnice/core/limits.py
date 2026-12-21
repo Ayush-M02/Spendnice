@@ -13,6 +13,8 @@ DELETED_TRANSACTION_RETENTION: Final = timedelta(days=30)
 TRANSACTIONS_PAGE_SIZE: Final = 10
 MAX_SEARCH_CHARS: Final = 100
 MAX_SUGGESTIONS: Final = 8
+# How many of a category's transactions show beside the donut.
+CATEGORY_DETAIL_TRANSACTIONS: Final = 5
 
 # Upload sizes (SECURITY.md §5)
 MAX_STATEMENT_BYTES: Final = 10 * MIB

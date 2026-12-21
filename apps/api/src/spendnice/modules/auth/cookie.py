@@ -2,7 +2,8 @@
 
 from datetime import timedelta
 
-from fastapi import Request, Response
+from fastapi import Response
+from starlette.requests import HTTPConnection
 
 # The __Host- prefix makes browsers insist on Secure, Path=/ and no Domain.
 SESSION_COOKIE = "__Host-sn_session"
@@ -11,9 +12,9 @@ GOOGLE_FLOW_COOKIE = "__Host-sn_google"
 GOOGLE_FLOW_LIFETIME = timedelta(minutes=10)
 
 
-def read_session_cookie(request: Request) -> str | None:
-    """Return the session token the browser sent."""
-    return request.cookies.get(SESSION_COOKIE)
+def read_session_cookie(connection: HTTPConnection) -> str | None:
+    """Return the session token the browser sent, with a request or to open a WebSocket."""
+    return connection.cookies.get(SESSION_COOKIE)
 
 
 def set_session_cookie(response: Response, token: str, *, max_age: timedelta | None) -> None:

@@ -13,6 +13,7 @@ from spendnice.modules.auth.schemas import CheckEmail, SignedInUser
 from spendnice.modules.auth.service import (
     SignUpOutcome,
     create_user,
+    find_session_owner,
     find_user_id,
     mark_email_verified,
     purge_dead_rows,
@@ -30,6 +31,7 @@ __all__ = [
     "WriteLimit",
     "clear_google_flow_cookie",
     "create_user",
+    "find_session_owner",
     "find_user_id",
     "link_google_identity",
     "mark_email_verified",

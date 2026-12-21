@@ -10,6 +10,7 @@ from spendnice.core.audit import ClientInfo, record_audit_event
 from spendnice.core.breached_passwords import BreachedPasswords, refuse_breached_password
 from spendnice.core.dates import utc_now
 from spendnice.core.errors import FieldMessage, UnauthorizedError, ValidationError
+from spendnice.core.live_sync import notify_user_changed
 from spendnice.core.rate_limit import Limit, RateLimiter
 from spendnice.core.security import check_password, hash_password, hash_token, new_token
 from spendnice.core.tasks import TaskQueue
@@ -82,5 +83,6 @@ async def change_password(
         # Its link is void, so the change it was waiting for cannot happen.
         user.pending_email = None
         record_audit_event(session, "auth.password_changed", client=client, user_id=user.id)
+        await notify_user_changed(session, user.id)
     await queue.defer(send_email, SendEmailArgs(kind=EmailKind.PASSWORD_CHANGED, user_id=user.id))
     return token, expires_at - now if keep_signed_in else None

@@ -12,6 +12,7 @@ from spendnice.core.dates import utc_now
 from spendnice.core.db import SessionFactory
 from spendnice.core.errors import NotFoundError, ValidationError
 from spendnice.core.limits import DELETED_TRANSACTION_RETENTION, MAX_SUGGESTIONS
+from spendnice.core.live_sync import notify_user_changed
 from spendnice.core.logging import get_logger
 from spendnice.core.money import Paise
 from spendnice.core.storage import Storage, delete_unused
@@ -71,6 +72,7 @@ async def create_transaction(
         transaction = _add(session, user_id, entry, source=Source.MANUAL, today=today)
         await session.flush()
         details = TransactionDetails.model_validate(transaction)
+        await notify_user_changed(session, user_id)
     log.info("transaction.created", transaction_id=str(details.id))
     return details
 
@@ -82,6 +84,7 @@ async def record_transactions(
     today = await profile.today_for_user(session, user_id)
     for entry in entries:
         _add(session, user_id, entry, source=source, today=today)
+    await notify_user_changed(session, user_id)
 
 
 def _add(
@@ -150,6 +153,8 @@ async def update_transaction(
             setattr(transaction, field, value)
         await session.flush()
         details = TransactionDetails.model_validate(transaction)
+        if changes:
+            await notify_user_changed(session, user_id)
     log.info("transaction.updated", transaction_id=str(transaction_id), fields=sorted(changes))
     return details
 
@@ -167,6 +172,7 @@ async def delete_transaction(
             await _find(session, user_id, transaction_id, deleted=True)
             return
         transaction.deleted_at = utc_now()
+        await notify_user_changed(session, user_id)
     log.info("transaction.deleted", transaction_id=str(transaction_id))
 
 
@@ -182,6 +188,7 @@ async def restore_transaction(
             transaction = await find_live(session, user_id, transaction_id)
         else:
             transaction.deleted_at = None
+            await notify_user_changed(session, user_id)
             log.info("transaction.restored", transaction_id=str(transaction_id))
         await session.flush()
         return TransactionDetails.model_validate(transaction)

@@ -5,6 +5,7 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from spendnice.core.errors import NotFoundError
+from spendnice.core.live_sync import notify_user_changed
 from spendnice.core.logging import get_logger
 from spendnice.modules.preferences import repository
 from spendnice.modules.preferences.schemas import PreferencesDetails, PreferencesUpdate
@@ -31,6 +32,7 @@ async def update_preferences(
     async with session.begin():
         if changes:
             await repository.update_preferences(session, user_id, changes)
+            await notify_user_changed(session, user_id)
         details = await _read(session, user_id)
     log.info("preferences.updated", fields=sorted(changes))
     return details

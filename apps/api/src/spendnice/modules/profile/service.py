@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from spendnice.core.dates import local_date, today_for
 from spendnice.core.errors import NotFoundError
 from spendnice.core.limits import MAX_PROFILE_PHOTO_BYTES
+from spendnice.core.live_sync import notify_user_changed
 from spendnice.core.logging import get_logger
 from spendnice.core.storage import Storage, delete_unused
 from spendnice.core.uploads import received_file
@@ -52,6 +53,7 @@ async def update_profile(
     async with session.begin():
         if changes:
             await repository.update_profile(session, user_id, changes)
+            await notify_user_changed(session, user_id)
         details = await _read(session, user_id)
     log.info("profile.updated", fields=sorted(changes))
     return details
@@ -68,6 +70,7 @@ async def replace_photo(
     await storage.put_private(key, io.BytesIO(photo), content_type=PHOTO_CONTENT_TYPE)
     async with session.begin():
         old_key = await repository.swap_photo(session, user_id, key)
+        await notify_user_changed(session, user_id)
         details = await _read(session, user_id)
     log.info("profile.photo_changed")
     await delete_unused(storage, old_key, event="profile.old_photo_not_deleted")
@@ -78,6 +81,8 @@ async def remove_photo(session: AsyncSession, storage: Storage, user_id: uuid.UU
     """Delete the photo, if there is one. Safe to repeat."""
     async with session.begin():
         old_key = await repository.swap_photo(session, user_id, None)
+        if old_key is not None:
+            await notify_user_changed(session, user_id)
     if old_key is not None:
         log.info("profile.photo_removed")
     await delete_unused(storage, old_key, event="profile.old_photo_not_deleted")

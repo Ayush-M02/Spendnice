@@ -133,6 +133,21 @@ it('catches up once when a hidden tab is shown', async () => {
   expect(FakeSocket.opened).toHaveLength(2);
 });
 
+it('leaves the page alone when the browser will not open a socket', async () => {
+  vi.stubGlobal(
+    'WebSocket',
+    class {
+      constructor() {
+        throw new DOMException('blocked', 'SecurityError');
+      }
+    },
+  );
+  expect(start).not.toThrow();
+  vi.stubGlobal('WebSocket', FakeSocket);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(FakeSocket.opened).toHaveLength(1);
+});
+
 it('closes for good when the app is left', async () => {
   const { unmount } = start();
   const socket = FakeSocket.latest;

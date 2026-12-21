@@ -26,7 +26,7 @@ Build in this order. Each milestone ends with `make check` green and a short dem
 - API: `core/live_sync.py` (`notify_user_changed`), `live` module (`WS /live`, Postgres listener), connection rules from `SECURITY.md` §8; signal from transaction, profile, preference, password, email and session writes. Tests: cross-user, wrong `Origin`, revoked session, rolled-back write.
 - Web: one connection in the app shell that refetches on a signal and on reconnect, without losing a half-filled form.
 - Playwright: an expense added in one browser appears in a second one without a reload.
-- Later milestones call `notify_user_changed` from every new write (budgets, emergency fund, import commit), and add it to `tests/integration/live/test_live.py`.
+- Built 21 Dec 2026. Later milestones call `notify_user_changed` from every new write (budgets, emergency fund, import commit), and add it to `tests/integration/live/test_live.py`.
 
 ## M3 — Wallet View
 - API: `wallet/domain/period.py` and `kpis.py`, `GET /wallet/summary`, category detail; emergency fund endpoints and essentials suggestion.

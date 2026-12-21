@@ -56,9 +56,23 @@ function connect(onChange: () => void, onRefused: () => void): () => void {
     else onChange();
   };
 
+  const tryLater = () => {
+    // Spread out, so that a restarted server does not meet everyone at once.
+    const wait = Math.min(FIRST_RETRY_MS * 2 ** failures, LONGEST_RETRY_MS);
+    failures += 1;
+    retry = setTimeout(openIfVisible, wait * (0.5 + Math.random() / 2));
+  };
+
   const open = () => {
     clearTimeout(retry);
-    const current = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/v1/live`);
+    let current: WebSocket;
+    try {
+      current = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/v1/live`);
+    } catch {
+      // Some browsers throw when a policy blocks it. The page must work without live sync.
+      tryLater();
+      return;
+    }
     socket = current;
     let wasAccepted = false;
     const end = () => {
@@ -67,10 +81,7 @@ function connect(onChange: () => void, onRefused: () => void): () => void {
       clearTimeout(silence);
       current.close();
       if (!wasAccepted) onRefused();
-      // Spread out, so that a restarted server does not meet everyone at once.
-      const wait = Math.min(FIRST_RETRY_MS * 2 ** failures, LONGEST_RETRY_MS);
-      failures += 1;
-      retry = setTimeout(openIfVisible, wait * (0.5 + Math.random() / 2));
+      tryLater();
     };
     const expectMore = () => {
       clearTimeout(silence);

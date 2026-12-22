@@ -4,6 +4,10 @@ const MINUS = '−';
 const EN_DASH = '–';
 const PAISE_PER_RUPEE = 100;
 const BYTES_PER_MB = 1024 * 1024;
+const MONTH_NAMES = [
+  ...['January', 'February', 'March', 'April', 'May', 'June'],
+  ...['July', 'August', 'September', 'October', 'November', 'December'],
+];
 const MONTHS = [
   ...['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
   ...['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
@@ -68,6 +72,25 @@ export function formatRange(fromIso: string, toIso: string): string {
   return `${from} ${EN_DASH} ${formatDate(toIso)}`;
 }
 
+/** `2026-12-01` → `December 2026`. Any day of the month gives its month. */
+export function formatMonth(isoDate: string): string {
+  const { monthNumber, year } = parseIsoDate(isoDate);
+  return `${MONTH_NAMES[monthNumber - 1]} ${year}`;
+}
+
+/**
+ * Tenths of a percent, as the API sends shares and changes: `125` → `12.5%`, `-5` → `−0.5%`.
+ * Built from the digits, so nothing is divided.
+ */
+export function formatTenths(tenths: number): string {
+  if (!Number.isSafeInteger(tenths)) {
+    throw new RangeError('Expected whole tenths of a percent');
+  }
+  const digits = String(Math.abs(tenths)).padStart(2, '0');
+  const percent = `${wholeNumber.format(Number(digits.slice(0, -1)))}.${digits.slice(-1)}%`;
+  return tenths < 0 ? `${MINUS}${percent}` : percent;
+}
+
 /** `9876543210` → `98765 43210` */
 export function formatPhone(digits: string): string {
   return `${digits.slice(0, 5)} ${digits.slice(5)}`;
@@ -96,5 +119,5 @@ function parseIsoDate(isoDate: string) {
   if (!year || !month || !day) {
     throw new RangeError('Expected a date such as 2026-12-11');
   }
-  return { day, month, year };
+  return { day, month, monthNumber: Number(monthNumber), year };
 }

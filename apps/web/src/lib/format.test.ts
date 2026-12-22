@@ -8,8 +8,10 @@ import {
   formatDateShort,
   formatFileSize,
   formatINR,
+  formatMonth,
   formatPhone,
   formatRange,
+  formatTenths,
   initials,
 } from './format';
 
@@ -82,4 +84,29 @@ it('writes an amount the way it would be typed, without rounding', () => {
 
 it('groups counts the Indian way', () => {
   expect(formatCount(125000)).toBe('1,25,000');
+});
+
+describe('formatMonth', () => {
+  it('names the month of any of its days', () => {
+    expect(formatMonth('2026-12-01')).toBe('December 2026');
+    expect(formatMonth('2027-01-31')).toBe('January 2027');
+  });
+});
+
+describe('formatTenths', () => {
+  it.each([
+    [125, '12.5%'],
+    [0, '0.0%'],
+    [5, '0.5%'],
+    [1000, '100.0%'],
+    [123456, '12,345.6%'],
+    [-5, '−0.5%'],
+    [-1000, '−100.0%'],
+  ])('formats %i tenths as %s', (tenths, text) => {
+    expect(formatTenths(tenths)).toBe(text);
+  });
+
+  it('refuses parts of a tenth', () => {
+    expect(() => formatTenths(12.5)).toThrow(RangeError);
+  });
 });

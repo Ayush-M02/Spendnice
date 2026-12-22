@@ -49,7 +49,7 @@ Under Available balance: a thin bar split into spent / saved / available.
 ### 4.3 Where your money went (category donut)
 - Donut of expenses by category for the period, slices in category colours with white category icons inside slices that are large enough.
 - No list of categories beside the chart: a slice's category name and amount appear in the hole only while it is pointed at (or focused with the keyboard). Otherwise the hole shows total spending.
-- Click, tap or Enter on a slice selects it and shows a detail panel: category name, amount, share of spend, change vs previous period, and its newest transactions in the period.
+- Click, tap or Enter on a slice selects it and shows a detail panel: category name, amount, share of spend, change vs previous period, and its newest transactions in the period. **See all N in history** opens the Transactions card below, filtered to that category.
 - Legend lists categories with amounts. Empty state when no expenses in the period.
 
 ### 4.4 Emergency fund calculator (compact)

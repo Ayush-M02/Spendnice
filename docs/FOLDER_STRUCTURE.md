@@ -156,7 +156,7 @@ spendnice/
         │       └── profile/         # page.tsx, loading.tsx
         ├── features/                # one folder per feature; import others only via index.ts
         │   ├── auth/                # SignIn, SignUp, CheckEmail, VerifyEmail, ForgotPassword, ResetPassword, SidePanel, VerifyEmailBanner
-        │   ├── transactions/        # AddTransactionMenu (the one Add dialog and its Undo), opener.ts (opens it from anywhere), AddTransactionButton, EntryData (what the forms need), TransactionFields (shared by add and edit), ManualEntry, ManualEntryForm, TransactionsCard, EditTransactionDialog, labels
+        │   ├── transactions/        # AddTransactionMenu (the one Add dialog and its Undo), opener.ts (opens it from anywhere), shower.ts (opens the Transactions card filtered to a category, from anywhere), AddTransactionButton, EntryData (what the forms need), TransactionFields (shared by add and edit), ManualEntry, ManualEntryForm, TransactionsCard, EditTransactionDialog, labels
         │   ├── imports/             # UploadDropzone, PasswordPrompt, ImportProgress, ReviewTable
         │   ├── wallet/              # PeriodFilter, BalanceBand (the KPIs), SpendSplitBar, ChangeChip, SpendDonut, CategoryPanel, WalletSkeleton, labels
         │   ├── emergency-fund/      # EmergencyFundCard

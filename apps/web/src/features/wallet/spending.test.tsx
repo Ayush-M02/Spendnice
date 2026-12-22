@@ -7,6 +7,9 @@ import { Providers } from '@/components/layout/Providers';
 
 import { SpendDonut } from '.';
 
+const shown = vi.hoisted(() => vi.fn());
+vi.mock('@/features/transactions', () => ({ showTransactions: shown }));
+
 const category = (id: string, name: string, icon: string, color: string): CategoryDetails => ({
   id,
   name,
@@ -141,6 +144,8 @@ describe('SpendDonut', () => {
     expect(within(panel).getByText('Chai stall')).toBeVisible();
     expect(within(panel).getByText('−₹60')).toBeVisible();
     expect(within(panel).getByText('Showing the newest 1 of 7.')).toBeVisible();
+    await userEvent.click(within(panel).getByRole('button', { name: 'See all 7 in history' }));
+    expect(shown).toHaveBeenCalledWith('food');
     const url = new URL(String(fetchMock.mock.calls[0]?.[0]), 'http://x');
     expect(url.pathname).toMatch(/\/wallet\/categories\/food$/);
     expect(Object.fromEntries(url.searchParams)).toEqual({ mode: 'month', m: '2026-11' });
@@ -155,32 +160,6 @@ describe('SpendDonut', () => {
     renderCard([]);
     expect(screen.getByText('No spending in this period')).toBeVisible();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
-  });
-
-  it('opens a category for the exact period, and closes back to its row', async () => {
-    renderCard();
-    const food = screen.getByRole('button', { name: /^Food & Dining/ });
-    await userEvent.click(food);
-    expect(food).toHaveAttribute('aria-pressed', 'true');
-    const panel = await screen.findByRole('region', { name: 'Food & Dining details' });
-    expect(
-      await within(panel).findByText(
-        '₹2,490 across 7 transactions, 17.2% of spending. Up ₹300 on October 2026.',
-      ),
-    ).toBeVisible();
-    expect(within(panel).getByText('Chai stall')).toBeVisible();
-    expect(within(panel).getByText('−₹60')).toBeVisible();
-    expect(within(panel).getByText('Showing the newest 1 of 7.')).toBeVisible();
-    const url = new URL(String(fetchMock.mock.calls[0]?.[0]), 'http://x');
-    expect(url.pathname).toMatch(/\/wallet\/categories\/food$/);
-    expect(Object.fromEntries(url.searchParams)).toEqual({ mode: 'month', m: '2026-11' });
-    // The hole names the chosen category.
-    expect(screen.getAllByText('Food & Dining').length).toBeGreaterThan(1);
-
-    await userEvent.click(within(panel).getByRole('button', { name: 'Close category details' }));
-    expect(screen.queryByRole('region', { name: 'Food & Dining details' })).not.toBeInTheDocument();
-    expect(food).toHaveFocus();
-    expect(food).toHaveAttribute('aria-pressed', 'false');
   });
 
   it.each([

@@ -14,7 +14,7 @@ import {
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import type {
   CategoryDetails,
@@ -48,6 +48,8 @@ import { useDebounced } from '@/lib/useDebounced';
 import { useLeaveApp } from '@/lib/useLeaveApp';
 
 import { useCategories } from './EntryData';
+import type { ShowRequest } from './shower';
+import { onShowTransactions } from './shower';
 import { EditTransactionDialog } from './EditTransactionDialog';
 import { PAYMENT_METHOD_LABELS, SOURCE_LABELS, TYPE_LABELS } from './labels';
 
@@ -95,51 +97,75 @@ interface TransactionsCardProps {
 /** Search, filter, page through, edit, delete and export transactions (PRODUCT_SPEC §4.5). */
 export function TransactionsCard({ recorded, dateFrom, dateTo }: TransactionsCardProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [request, setRequest] = useState<ShowRequest | null>(null);
   const bodyId = useId();
+  const place = useRef<HTMLDivElement>(null);
+  // Another part of the page can send someone here, filtered to one category.
+  useEffect(
+    () =>
+      onShowTransactions((next) => {
+        setRequest(next);
+        setIsOpen(true);
+        requestAnimationFrame(() => place.current?.focus());
+      }),
+    [],
+  );
   return (
-    <Card
-      title="Transactions"
-      actions={
-        <div className="flex items-center gap-3">
-          {recorded !== undefined && (
-            <span className="text-small text-ink-2">{formatCount(recorded)} recorded</span>
+    <div ref={place} tabIndex={-1} className="scroll-mt-20 outline-none">
+      <Card
+        title="Transactions"
+        actions={
+          <div className="flex items-center gap-3">
+            {recorded !== undefined && (
+              <span className="text-small text-ink-2">{formatCount(recorded)} recorded in all</span>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-expanded={isOpen}
+              aria-controls={bodyId}
+              icon={
+                isOpen ? (
+                  <ChevronUp aria-hidden className="size-4" />
+                ) : (
+                  <ChevronDown aria-hidden className="size-4" />
+                )
+              }
+              onClick={() => setIsOpen((open) => !open)}
+            >
+              {isOpen ? 'Hide transactions' : 'Show transactions'}
+            </Button>
+          </div>
+        }
+      >
+        <div id={bodyId}>
+          {isOpen && (
+            <TransactionsBrowser
+              // A new request starts the list afresh, filtered to its category.
+              key={request?.seq ?? 0}
+              {...(request && { categoryId: request.categoryId })}
+              {...(dateFrom !== undefined && { dateFrom })}
+              {...(dateTo !== undefined && { dateTo })}
+            />
           )}
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-expanded={isOpen}
-            aria-controls={bodyId}
-            icon={
-              isOpen ? (
-                <ChevronUp aria-hidden className="size-4" />
-              ) : (
-                <ChevronDown aria-hidden className="size-4" />
-              )
-            }
-            onClick={() => setIsOpen((open) => !open)}
-          >
-            {isOpen ? 'Hide transactions' : 'Show transactions'}
-          </Button>
         </div>
-      }
-    >
-      <div id={bodyId}>
-        {isOpen && (
-          <TransactionsBrowser
-            {...(dateFrom !== undefined && { dateFrom })}
-            {...(dateTo !== undefined && { dateTo })}
-          />
-        )}
-      </div>
-    </Card>
+      </Card>
+    </div>
   );
 }
 
-function TransactionsBrowser({ dateFrom, dateTo }: Omit<TransactionsCardProps, 'recorded'>) {
+interface TransactionsBrowserProps extends Omit<TransactionsCardProps, 'recorded'> {
+  /** Starts filtered to this category. */
+  categoryId?: string;
+}
+
+function TransactionsBrowser({ dateFrom, dateTo, categoryId }: TransactionsBrowserProps) {
   const searchBox = useRef<HTMLInputElement>(null);
   const table = useRef<HTMLTableElement>(null);
   const [search, setSearch] = useState('');
-  const [filters, setFilters] = useState(NO_FILTERS);
+  const [filters, setFilters] = useState<Filters>(
+    categoryId ? { ...NO_FILTERS, category_id: categoryId } : NO_FILTERS,
+  );
   const [sort, setSort] = useState<SortOrder>('newest');
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<TransactionDetails | null>(null);

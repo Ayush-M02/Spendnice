@@ -8,6 +8,8 @@ export interface DonutSlice {
   /** An SVG fill class from the category registry, such as `fill-cat-food`. */
   fill: string;
   icon: LucideIcon;
+  /** Shown when a pointer rests on the slice: its name and figures, already formatted. */
+  title: string;
 }
 
 interface DonutProps {
@@ -50,7 +52,7 @@ export function Donut({ slices, label, selectedId, onSelect, centre }: DonutProp
       className="aspect-square w-full max-w-60"
     >
       {arcs.map((part) => {
-        const { id, fill, icon: Icon } = part.data;
+        const { id, fill, icon: Icon, title } = part.data;
         const dimmed = selectedId !== null && selectedId !== id;
         const [x, y] = shape.centroid(part);
         return (
@@ -59,6 +61,7 @@ export function Donut({ slices, label, selectedId, onSelect, centre }: DonutProp
             onClick={() => onSelect(id)}
             className={`cursor-pointer transition-opacity motion-reduce:transition-none ${dimmed ? 'opacity-35' : ''}`}
           >
+            <title>{title}</title>
             <path d={shape(part) ?? ''} className={`${fill} stroke-surface`} strokeWidth={1.5} />
             {part.endAngle - part.startAngle >= ICON_MIN_ANGLE && (
               <Icon

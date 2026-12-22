@@ -101,8 +101,7 @@ function Figures({ detail, period }: { detail: CategoryDetail; period: PeriodDet
       </table>
       {count > detail.transactions.length && (
         <p className="text-small text-ink-2">
-          The newest {formatCount(detail.transactions.length)} of {formatCount(count)}. Transactions
-          below lists them all.
+          Showing the newest {formatCount(detail.transactions.length)} of {formatCount(count)}.
         </p>
       )}
     </>

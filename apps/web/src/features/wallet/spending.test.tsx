@@ -100,6 +100,9 @@ describe('SpendDonut', () => {
     );
     expect(fills).toEqual(['fill-cat-rent stroke-surface', 'fill-cat-food stroke-surface']);
     expect(screen.getByText('All spending')).toBeInTheDocument();
+    expect(document.querySelector('svg[role=img] title')).toHaveTextContent(
+      'Rent & Housing: ₹12,000, 82.8%',
+    );
   });
 
   it('opens a category from its slice, and a second tap closes it', async () => {
@@ -131,7 +134,7 @@ describe('SpendDonut', () => {
     ).toBeVisible();
     expect(within(panel).getByText('Chai stall')).toBeVisible();
     expect(within(panel).getByText('−₹60')).toBeVisible();
-    expect(within(panel).getByText(/The newest 1 of 7/)).toBeVisible();
+    expect(within(panel).getByText('Showing the newest 1 of 7.')).toBeVisible();
     const url = new URL(String(fetchMock.mock.calls[0]?.[0]), 'http://x');
     expect(url.pathname).toMatch(/\/wallet\/categories\/food$/);
     expect(Object.fromEntries(url.searchParams)).toEqual({ mode: 'month', m: '2026-11' });

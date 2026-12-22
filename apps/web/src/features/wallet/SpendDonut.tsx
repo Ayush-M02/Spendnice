@@ -67,6 +67,7 @@ export function SpendDonut({ spending, categories, totalPaise, period }: SpendDo
                   value: row.amount_paise,
                   fill: categoryFill(row.category.color_token),
                   icon: categoryIcon(row.category.icon),
+                  title: `${row.category.name}: ${formatINR(row.amount_paise)}, ${formatTenths(row.share_tenths)}`,
                 }))}
                 selectedId={selected?.category_id ?? null}
                 onSelect={toggle}

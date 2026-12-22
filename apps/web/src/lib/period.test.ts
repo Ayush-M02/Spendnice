@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { periodHref, periodParams, stepHref } from './period';
+import { paramsOf, periodHref, periodParams, stepHref } from './period';
 
 describe('periodParams', () => {
   it('keeps the period keys that hold something', () => {
@@ -33,5 +33,20 @@ describe('stepHref', () => {
   it('names a month by its first day, and a week by its Monday', () => {
     expect(stepHref('month', '2026-11-01')).toBe('/wallet?mode=month&m=2026-11');
     expect(stepHref('week', '2026-12-14')).toBe('/wallet?mode=week&from=2026-12-14');
+  });
+});
+
+describe('paramsOf', () => {
+  const base = { is_partial: false, earlier_from: null, later_from: null };
+  it('names the exact period the API resolved', () => {
+    expect(
+      paramsOf({ ...base, mode: 'month', date_from: '2026-12-01', date_to: '2026-12-31' }),
+    ).toEqual({ mode: 'month', m: '2026-12' });
+    expect(
+      paramsOf({ ...base, mode: 'week', date_from: '2026-12-14', date_to: '2026-12-20' }),
+    ).toEqual({ mode: 'week', from: '2026-12-14' });
+    expect(
+      paramsOf({ ...base, mode: 'custom', date_from: '2026-12-02', date_to: '2026-12-09' }),
+    ).toEqual({ mode: 'custom', from: '2026-12-02', to: '2026-12-09' });
   });
 });

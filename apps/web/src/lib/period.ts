@@ -2,7 +2,7 @@
 
 import type { Route } from 'next';
 
-import type { PeriodMode, WalletSummaryParams } from '@/api';
+import type { PeriodDetails, PeriodMode, WalletSummaryParams } from '@/api';
 
 export type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -39,4 +39,14 @@ export function stepHref(mode: Exclude<PeriodMode, 'custom'>, firstDay: string):
   return mode === 'month'
     ? periodHref({ mode, m: firstDay.slice(0, 'YYYY-MM'.length) })
     : periodHref({ mode, from: firstDay });
+}
+
+/**
+ * The parameters that name exactly the period the API resolved, so later requests ask for the
+ * same days even after midnight turns "this month" into the next.
+ */
+export function paramsOf(period: PeriodDetails): WalletSummaryParams {
+  if (period.mode === 'month') return { mode: 'month', m: period.date_from.slice(0, 7) };
+  if (period.mode === 'week') return { mode: 'week', from: period.date_from };
+  return { mode: 'custom', from: period.date_from, to: period.date_to };
 }

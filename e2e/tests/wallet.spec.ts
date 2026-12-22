@@ -120,3 +120,62 @@ test("an address the API refuses opens the current month", async ({ page }) => {
     page.getByRole("heading", { name: /^Welcome back/ }),
   ).toBeVisible();
 });
+
+test("a category opens from the list with the keyboard, and closes back to it", async ({
+  page,
+}) => {
+  const problems = watchForProblems(page);
+  await page.goto("/wallet");
+  const { today } = await summaryFor(page);
+  // An expense in this month, so the category is in the chart.
+  const added = await page.evaluate(async (date) => {
+    const response = await fetch("/api/v1/transactions", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        amount: "180",
+        category_id: "trans",
+        description: "Auto",
+        date,
+      }),
+    });
+    return response.status;
+  }, today);
+  expect(added).toBe(201);
+  await page.reload();
+
+  const row = page
+    .getByRole("list", { name: "Spending by category" })
+    .getByRole("button", { name: /^Transportation/ });
+  await row.focus();
+  await page.keyboard.press("Enter");
+  await expect(row).toHaveAttribute("aria-pressed", "true");
+  const panel = page.getByRole("region", { name: "Transportation details" });
+  // Retried: other tests write to the same account meanwhile.
+  await expect(async () => {
+    const detail = await page.evaluate(
+      async (month) => {
+        const response = await fetch(
+          `/api/v1/wallet/categories/trans?mode=month&m=${month}`,
+        );
+        return (await response.json()) as {
+          amount_paise: number;
+          transaction_count: number;
+        };
+      },
+      today.slice(0, 7),
+    );
+    const count = detail.transaction_count;
+    await expect(panel).toContainText(
+      `${rupees(detail.amount_paise)} across ${count} transaction${count === 1 ? "" : "s"}`,
+      { timeout: 1_000 },
+    );
+  }).toPass({ timeout: 15_000 });
+  await expect(panel.getByText("Auto").first()).toBeVisible();
+  await expectNoSidewaysScroll(page);
+
+  await panel.getByRole("button", { name: "Close category details" }).click();
+  await expect(panel).toBeHidden();
+  await expect(row).toBeFocused();
+  expect(problems).toEqual([]);
+});

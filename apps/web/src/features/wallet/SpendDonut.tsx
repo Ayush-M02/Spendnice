@@ -1,7 +1,7 @@
 'use client';
 
 import { PieChart } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { CategoryDetails, CategorySpendDetails, PeriodDetails } from '@/api';
 import { Donut } from '@/components/charts/Donut';
@@ -28,7 +28,6 @@ export function SpendDonut({ spending, categories, totalPaise, period }: SpendDo
   const [chosen, setChosen] = useState<string | null>(null);
   const [pointed, setPointed] = useState<string | null>(null);
   const slices = useRef(new Map<string, SVGGElement>());
-  const panelId = useId();
   const byId = new Map(categories.map((category) => [category.id, category]));
   const named = spending.flatMap((spend) => {
     const category = byId.get(spend.category_id);
@@ -85,7 +84,7 @@ export function SpendDonut({ spending, categories, totalPaise, period }: SpendDo
               }
             />
           </div>
-          <div id={panelId} aria-live="polite">
+          <div>
             {selected && (
               <CategoryPanel
                 key={selected.category_id}

@@ -122,7 +122,7 @@ Build each once; features compose them.
 | `Skeleton` | Matches the shape of the content it replaces; still under reduced motion |
 | `Meter` | Pill progress bar; colour by state |
 | `InfoTip` | KPI explanations behind an info button (the design's tooltip). A Radix Popover, so it opens on tap, click or Enter |
-| `Donut` (`components/charts`) | Category slices, white icons in large slices, selectable, keyboard focusable, `aria-label` with totals |
+| `Donut` (`components/charts`) | Category slices in registry order, white icons in large slices. No list beside it: the hole shows the pointed-at or focused slice's name and amount, else the total. Each slice is a focusable `aria-pressed` button named with its category, amount and share, inside a `role="group"` labelled with the total; click, tap, Enter or Space selects it |
 | `BarChart` | Budget vs actual grouped bars (`plan` vs `brand`, over months in `expense`) |
 
 ## 5. Content and tone
@@ -139,7 +139,7 @@ Build each once; features compose them.
 - State is never shown by colour alone (sign, icon or text).
 - All interactive elements reachable by keyboard with a visible `brand` focus ring (2px, offset 2px).
 - Touch targets at least 44 × 44px on phones.
-- Charts: `role="img"`, an `aria-label` summary, and the same data available in a list or table.
+- Charts: `role="img"`, an `aria-label` summary, and the same data available in a list or table. The Wallet donut instead makes each slice a labelled button, so its data is reachable without a list (decided 22 Dec 2026).
 - Respect `prefers-reduced-motion` (no animated chart transitions).
 
 ## 7. Theme

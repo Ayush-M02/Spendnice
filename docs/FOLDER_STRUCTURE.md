@@ -158,7 +158,7 @@ spendnice/
         │   ├── auth/                # SignIn, SignUp, CheckEmail, VerifyEmail, ForgotPassword, ResetPassword, SidePanel, VerifyEmailBanner
         │   ├── transactions/        # AddTransactionMenu (the one Add dialog and its Undo), opener.ts (opens it from anywhere), AddTransactionButton, EntryData (what the forms need), TransactionFields (shared by add and edit), ManualEntry, ManualEntryForm, TransactionsCard, EditTransactionDialog, labels
         │   ├── imports/             # UploadDropzone, PasswordPrompt, ImportProgress, ReviewTable
-        │   ├── wallet/              # PeriodFilter, BalanceBand (the KPIs), SpendSplitBar, ChangeChip, WalletSkeleton, labels; then SpendDonut, CategoryDetail
+        │   ├── wallet/              # PeriodFilter, BalanceBand (the KPIs), SpendSplitBar, ChangeChip, SpendDonut, CategoryPanel, WalletSkeleton, labels
         │   ├── emergency-fund/      # EmergencyFundCard
         │   ├── budgets/             # OverallBudgetForm, CategoryBudgetsTable, BudgetVsActual
         │   ├── alerts/              # AlertCard, AlertBell, BreachToast

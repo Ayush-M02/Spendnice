@@ -47,19 +47,31 @@ const ICONS: Record<string, LucideIcon> = {
   'arrow-left-right': ArrowLeftRight,
 };
 
-// Written out so Tailwind sees every class. Keys are the API's colour tokens.
-const FILLS: Record<string, string> = {
-  'cat-rent': 'bg-cat-rent',
-  'cat-food': 'bg-cat-food',
-  'cat-groc': 'bg-cat-groc',
-  'cat-shop': 'bg-cat-shop',
-  'cat-trans': 'bg-cat-trans',
-  'cat-util': 'bg-cat-util',
-  'cat-ent': 'bg-cat-ent',
-  'cat-health': 'bg-cat-health',
-  'cat-edu': 'bg-cat-edu',
-  'cat-oth': 'bg-cat-oth',
+// Written out so Tailwind sees every class. Keys are the API's colour tokens: `bg` for an
+// icon's circle, `fill` for a chart's slice.
+const COLOURS: Record<string, { bg: string; fill: string }> = {
+  'cat-rent': { bg: 'bg-cat-rent', fill: 'fill-cat-rent' },
+  'cat-food': { bg: 'bg-cat-food', fill: 'fill-cat-food' },
+  'cat-groc': { bg: 'bg-cat-groc', fill: 'fill-cat-groc' },
+  'cat-shop': { bg: 'bg-cat-shop', fill: 'fill-cat-shop' },
+  'cat-trans': { bg: 'bg-cat-trans', fill: 'fill-cat-trans' },
+  'cat-util': { bg: 'bg-cat-util', fill: 'fill-cat-util' },
+  'cat-ent': { bg: 'bg-cat-ent', fill: 'fill-cat-ent' },
+  'cat-health': { bg: 'bg-cat-health', fill: 'fill-cat-health' },
+  'cat-edu': { bg: 'bg-cat-edu', fill: 'fill-cat-edu' },
+  'cat-oth': { bg: 'bg-cat-oth', fill: 'fill-cat-oth' },
 };
+
+/** The drawing for a category's icon name. */
+export function categoryIcon(name: string): LucideIcon {
+  return ICONS[name] ?? Tag;
+}
+
+/** The SVG fill class for a category's colour token, as charts draw it. */
+export function categoryFill(token: string | null): string {
+  return (token && COLOURS[token]?.fill) || 'fill-cat-oth';
+}
+
 const BY_TYPE = {
   expense: 'bg-surface-2 text-ink-2',
   income: 'bg-income-weak text-income',
@@ -74,7 +86,7 @@ interface CategoryIconProps {
 /** A category's icon in its colour: expenses in their own fill, income and transfers by type. */
 export function CategoryIcon({ category, size = 'md' }: CategoryIconProps) {
   const Icon = ICONS[category.icon] ?? Tag;
-  const fill = category.color_token ? FILLS[category.color_token] : undefined;
+  const fill = category.color_token ? COLOURS[category.color_token]?.bg : undefined;
   const colours = fill ? `${fill} text-surface` : BY_TYPE[category.type];
   const box = size === 'sm' ? 'size-7' : 'size-9';
   return (

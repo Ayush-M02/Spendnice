@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 
 import type { WalletSummary, WalletSummaryParams } from '@/api';
-import { walletSummary } from '@/api';
+import { categoriesList, walletSummary } from '@/api';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { AddTransactionButton, TransactionsCard } from '@/features/transactions';
@@ -13,6 +13,7 @@ import {
   PeriodFilter,
   periodDays,
   periodLabel,
+  SpendDonut,
   WalletSkeleton,
 } from '@/features/wallet';
 import { ApiError } from '@/lib/api/errors';
@@ -36,7 +37,8 @@ export default async function WalletPage({ searchParams }: PageProps<'/wallet'>)
 }
 
 async function WalletView({ title, params }: { title: string; params: WalletSummaryParams }) {
-  const summary = await loadSummary(params);
+  // The categories give the chart its names, colours and icons, so it renders complete.
+  const [summary, categories] = await Promise.all([loadSummary(params), serverApi(categoriesList)]);
   const { period } = summary;
   return (
     <div className="flex flex-col gap-6">
@@ -62,6 +64,12 @@ async function WalletView({ title, params }: { title: string; params: WalletSumm
       {summary.first_transaction_date ? (
         <>
           <BalanceBand summary={summary} />
+          <SpendDonut
+            spending={summary.categories}
+            categories={categories}
+            totalPaise={summary.kpis.total_expenses_paise}
+            period={period}
+          />
           <TransactionsCard
             key={`${period.date_from}/${period.date_to}`}
             recorded={summary.transactions_recorded}

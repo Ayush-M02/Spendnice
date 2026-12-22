@@ -1,6 +1,6 @@
 /** Words for a period, built from the dates the API sends. */
 
-import type { ComparisonDetails, PeriodDetails } from '@/api';
+import type { DateRangeDetails, PeriodDetails } from '@/api';
 import { formatDate, formatDateShort, formatMonth, formatRange } from '@/lib/format';
 
 /** "December 2026", "Week of 07 Dec 2026" or "Custom range". */
@@ -25,7 +25,7 @@ export function periodDays(period: PeriodDetails): string {
 }
 
 /** The earlier days a change is measured against: "November 2026" or a range. */
-export function comparedWith(period: PeriodDetails, comparison: ComparisonDetails): string {
+export function comparedWith(period: PeriodDetails, comparison: DateRangeDetails): string {
   return period.mode === 'month' && !period.is_partial
     ? formatMonth(comparison.date_from)
     : formatRange(comparison.date_from, comparison.date_to);

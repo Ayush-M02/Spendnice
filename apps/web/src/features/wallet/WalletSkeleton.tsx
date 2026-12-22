@@ -28,6 +28,17 @@ export function WalletSkeleton({ title }: WalletSkeletonProps) {
           </div>
         ))}
       </div>
+      <div className="flex flex-col gap-5 rounded-lg bg-surface p-5 shadow-card">
+        <Skeleton className="h-6 w-56" />
+        <div className="grid items-center gap-5 sm:grid-cols-[minmax(10rem,15rem)_minmax(0,1fr)]">
+          <Skeleton className="mx-auto aspect-square w-full max-w-60 rounded-pill" />
+          <div className="flex flex-col gap-3">
+            {[0, 1, 2, 3, 4].map((row) => (
+              <Skeleton key={row} className="h-8" />
+            ))}
+          </div>
+        </div>
+      </div>
       <Skeleton className="h-20 rounded-lg" />
     </div>
   );

@@ -1,1 +1,1 @@
-export { PageSkeleton as default } from '@/components/layout/PageSkeleton';
+export { WalletSkeleton as default } from '@/features/wallet';

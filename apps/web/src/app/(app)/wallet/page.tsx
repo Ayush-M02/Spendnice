@@ -1,23 +1,74 @@
 import { Wallet } from 'lucide-react';
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import { Suspense } from 'react';
 
-import { transactionsStats } from '@/api';
+import type { WalletSummary, WalletSummaryParams } from '@/api';
+import { walletSummary } from '@/api';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { AddTransactionButton, TransactionsCard } from '@/features/transactions';
+import {
+  BalanceBand,
+  PeriodFilter,
+  periodDays,
+  periodLabel,
+  WalletSkeleton,
+} from '@/features/wallet';
+import { ApiError } from '@/lib/api/errors';
 import { currentUser, serverApi } from '@/lib/api/server';
 import { firstName } from '@/lib/format';
+import { periodHref, periodParams } from '@/lib/period';
 
 export const metadata: Metadata = { title: 'Wallet View' };
 
-/** Transactions for now. M3 adds the period, KPIs, donut and emergency fund. */
-export default async function WalletPage() {
-  const [user, stats] = await Promise.all([currentUser(), serverApi(transactionsStats)]);
+export default async function WalletPage({ searchParams }: PageProps<'/wallet'>) {
+  const params = periodParams(await searchParams);
+  const user = await currentUser();
+  const title = `Welcome back, ${firstName(user.full_name)}`;
+  // Keyed by the period, so a new one shows skeletons. A refresh after a save keeps the key,
+  // so the figures update in place.
   return (
-    <>
-      <PageHeader title={`Welcome back, ${firstName(user.full_name)}`} />
-      {stats.transactions_recorded > 0 ? (
-        <TransactionsCard recorded={stats.transactions_recorded} />
+    <Suspense key={periodHref(params)} fallback={<WalletSkeleton title={title} />}>
+      <WalletView title={title} params={params} />
+    </Suspense>
+  );
+}
+
+async function WalletView({ title, params }: { title: string; params: WalletSummaryParams }) {
+  const summary = await loadSummary(params);
+  const { period } = summary;
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={title}
+        action={
+          summary.first_transaction_date && (
+            <PeriodFilter
+              period={period}
+              today={summary.today}
+              firstTransactionDate={summary.first_transaction_date}
+            />
+          )
+        }
+      >
+        {summary.first_transaction_date && (
+          <>
+            Showing <b className="font-semibold text-ink">{periodLabel(period)}</b> ·{' '}
+            {periodDays(period)}
+          </>
+        )}
+      </PageHeader>
+      {summary.first_transaction_date ? (
+        <>
+          <BalanceBand summary={summary} />
+          <TransactionsCard
+            key={`${period.date_from}/${period.date_to}`}
+            recorded={summary.transactions_recorded}
+            dateFrom={period.date_from}
+            dateTo={period.date_to}
+          />
+        </>
       ) : (
         <EmptyState
           icon={<Wallet aria-hidden className="size-7" />}
@@ -32,6 +83,17 @@ export default async function WalletPage() {
           </ol>
         </EmptyState>
       )}
-    </>
+    </div>
   );
+}
+
+/** A period the API refuses, such as an old link or a hand-edited one, leads to this month. */
+async function loadSummary(params: WalletSummaryParams): Promise<WalletSummary> {
+  try {
+    return await serverApi((options) => walletSummary(params, options));
+  } catch (error) {
+    const refused = error instanceof ApiError && error.code === 'VALIDATION_FAILED';
+    if (!refused || Object.keys(params).length === 0) throw error;
+  }
+  redirect('/wallet');
 }

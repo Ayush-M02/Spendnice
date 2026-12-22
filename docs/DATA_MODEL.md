@@ -125,7 +125,7 @@ A receipt is the `attachments` row that points at its transaction (`attachments.
 `id`, `user_id`, `category_id` (expense categories only), `amount_paise > 0`, unique `(user_id, category_id)`.
 
 ### emergency_funds
-`user_id` PK, `essentials_paise`, `target_months` (check in 3, 6, 9, 12; default 6), `current_savings_paise`, `monthly_contribution_paise`, `updated_at`.
+`user_id` PK, `essentials_paise`, `target_months` (check in 3, 6, 9, 12; default 6), `current_savings_paise`, `monthly_contribution_paise` (amounts ≥ 0, up to ₹10,00,00,000), `updated_at`. The row is created on the first save; until then `GET /emergency-fund` returns the defaults (₹0, 6 months, ₹0, ₹0).
 
 ### imports
 | Column | Type | Notes |
@@ -252,6 +252,8 @@ status        = coverage ≥ months ? 'fully_covered' : coverage ≥ 3 ? 'buildi
 suggestEssentials = round to nearest ₹500 of (Σ expenses in essential categories over the last 3 full months / 3)
 ```
 Example: essentials ₹25,000, saved ₹50,000, 6 months, ₹5,000/month → target ₹1,50,000, coverage 2.0, still needed ₹1,00,000, 20 months.
+
+The API sends coverage as whole tenths **rounded down** (`coverage_tenths`, 20 = 2.0), so the card never reads "6.0 of 6 months covered" while the chip still says Building well; the status compares the exact amounts. It sends the goal as `goal_month` (the first day of that month), null when reached or never; the web shows "Reached", the month, or "—". The suggestion covers the three whole calendar months before the current one; half of ₹500 rounds up.
 
 ### 4.7 Duplicate key — `imports/domain/dedupe.py`
 A row is a possible duplicate if an existing non-deleted transaction (or an earlier row in the same file) has the same `bank_reference`, or the same `date`, `amount_paise`, `type` and `description_norm`.

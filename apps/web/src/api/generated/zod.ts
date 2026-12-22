@@ -783,6 +783,75 @@ export const WalletCategoryResponse = zod.object({
 
 
 /**
+ * The calculator's inputs (the defaults until first saved) and their result.
+ * @summary Get Fund
+ */
+export const EmergencyFundGetResponse = zod.object({
+  "essentials_paise": zod.int(),
+  "target_months": zod.int(),
+  "current_savings_paise": zod.int(),
+  "monthly_contribution_paise": zod.int(),
+  "result": zod.object({
+  "target_paise": zod.int(),
+  "coverage_tenths": zod.int(),
+  "still_needed_paise": zod.int(),
+  "months_to_goal": zod.union([zod.int(),zod.null()]),
+  "goal_month": zod.union([zod.iso.date(),zod.null()]),
+  "status": zod.enum(['fully_covered', 'building_well', 'below_3_months'])
+})
+}).describe('The saved inputs, or the defaults if nothing is saved yet, and their result.')
+
+
+/**
+ * Save all four inputs and return their result. The card saves as the person types.
+ * @summary Save Fund
+ */
+export const emergencyFundSaveBodyEssentialsMin = 1;
+export const emergencyFundSaveBodyEssentialsMax = 20;
+
+export const emergencyFundSaveBodyCurrentSavingsMin = 1;
+export const emergencyFundSaveBodyCurrentSavingsMax = 20;
+
+export const emergencyFundSaveBodyMonthlyContributionMin = 1;
+export const emergencyFundSaveBodyMonthlyContributionMax = 20;
+
+
+
+export const EmergencyFundSaveBody = zod.object({
+  "essentials": zod.string().min(emergencyFundSaveBodyEssentialsMin).max(emergencyFundSaveBodyEssentialsMax),
+  "target_months": zod.union([zod.literal(3),zod.literal(6),zod.literal(9),zod.literal(12)]),
+  "current_savings": zod.string().min(emergencyFundSaveBodyCurrentSavingsMin).max(emergencyFundSaveBodyCurrentSavingsMax),
+  "monthly_contribution": zod.string().min(emergencyFundSaveBodyMonthlyContributionMin).max(emergencyFundSaveBodyMonthlyContributionMax)
+}).describe('All four inputs, as typed: rupee text such as "25,000". Zero is allowed.')
+
+export const EmergencyFundSaveResponse = zod.object({
+  "essentials_paise": zod.int(),
+  "target_months": zod.int(),
+  "current_savings_paise": zod.int(),
+  "monthly_contribution_paise": zod.int(),
+  "result": zod.object({
+  "target_paise": zod.int(),
+  "coverage_tenths": zod.int(),
+  "still_needed_paise": zod.int(),
+  "months_to_goal": zod.union([zod.int(),zod.null()]),
+  "goal_month": zod.union([zod.iso.date(),zod.null()]),
+  "status": zod.enum(['fully_covered', 'building_well', 'below_3_months'])
+})
+}).describe('The saved inputs, or the defaults if nothing is saved yet, and their result.')
+
+
+/**
+ * For "Use my average": a month of essential spending over the last 3 whole months.
+ * @summary Suggest
+ */
+export const EmergencyFundSuggestedEssentialsResponse = zod.object({
+  "essentials_paise": zod.int(),
+  "date_from": zod.iso.date(),
+  "date_to": zod.iso.date()
+}).describe('The average a month of essential spending, to the nearest ₹500. Zero without any.')
+
+
+/**
  * Download the transactions matching the list's search, filters and sort, as CSV.
  * @summary Export Transactions Csv
  */

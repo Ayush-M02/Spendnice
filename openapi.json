@@ -2027,6 +2027,140 @@
         }
       }
     },
+    "/api/v1/emergency-fund": {
+      "get": {
+        "tags": [
+          "emergency fund"
+        ],
+        "summary": "Get Fund",
+        "description": "The calculator's inputs (the defaults until first saved) and their result.",
+        "operationId": "emergency_fund_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmergencyFundDetails"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "emergency fund"
+        ],
+        "summary": "Save Fund",
+        "description": "Save all four inputs and return their result. The card saves as the person types.",
+        "operationId": "emergency_fund_save",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmergencyFundUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmergencyFundDetails"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/emergency-fund/suggested-essentials": {
+      "get": {
+        "tags": [
+          "emergency fund"
+        ],
+        "summary": "Suggest",
+        "description": "For \"Use my average\": a month of essential spending over the last 3 whole months.",
+        "operationId": "emergency_fund_suggested_essentials",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestedEssentials"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/exports/transactions.csv": {
       "get": {
         "tags": [
@@ -2495,6 +2629,65 @@
         ],
         "title": "EmailRequest"
       },
+      "EmergencyFundDetails": {
+        "properties": {
+          "essentials_paise": {
+            "type": "integer",
+            "title": "Essentials Paise"
+          },
+          "target_months": {
+            "type": "integer",
+            "title": "Target Months"
+          },
+          "current_savings_paise": {
+            "type": "integer",
+            "title": "Current Savings Paise"
+          },
+          "monthly_contribution_paise": {
+            "type": "integer",
+            "title": "Monthly Contribution Paise"
+          },
+          "result": {
+            "$ref": "#/components/schemas/FundResultDetails"
+          }
+        },
+        "type": "object",
+        "required": [
+          "essentials_paise",
+          "target_months",
+          "current_savings_paise",
+          "monthly_contribution_paise",
+          "result"
+        ],
+        "title": "EmergencyFundDetails",
+        "description": "The saved inputs, or the defaults if nothing is saved yet, and their result."
+      },
+      "EmergencyFundUpdate": {
+        "properties": {
+          "essentials": {
+            "$ref": "#/components/schemas/SavingsAmount"
+          },
+          "target_months": {
+            "$ref": "#/components/schemas/TargetMonths"
+          },
+          "current_savings": {
+            "$ref": "#/components/schemas/SavingsAmount"
+          },
+          "monthly_contribution": {
+            "$ref": "#/components/schemas/SavingsAmount"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "essentials",
+          "target_months",
+          "current_savings",
+          "monthly_contribution"
+        ],
+        "title": "EmergencyFundUpdate",
+        "description": "All four inputs, as typed: rupee text such as \"25,000\". Zero is allowed."
+      },
       "ErrorBody": {
         "properties": {
           "code": {
@@ -2643,6 +2836,67 @@
         "type": "string",
         "maxLength": 80,
         "minLength": 1
+      },
+      "FundResultDetails": {
+        "properties": {
+          "target_paise": {
+            "type": "integer",
+            "title": "Target Paise"
+          },
+          "coverage_tenths": {
+            "type": "integer",
+            "title": "Coverage Tenths"
+          },
+          "still_needed_paise": {
+            "type": "integer",
+            "title": "Still Needed Paise"
+          },
+          "months_to_goal": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Months To Goal"
+          },
+          "goal_month": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Month"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FundStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "target_paise",
+          "coverage_tenths",
+          "still_needed_paise",
+          "months_to_goal",
+          "goal_month",
+          "status"
+        ],
+        "title": "FundResultDetails"
+      },
+      "FundStatus": {
+        "type": "string",
+        "enum": [
+          "fully_covered",
+          "building_well",
+          "below_3_months"
+        ],
+        "title": "FundStatus"
       },
       "HealthStatus": {
         "properties": {
@@ -3183,6 +3437,14 @@
           "450.50"
         ]
       },
+      "SavingsAmount": {
+        "type": "string",
+        "maxLength": 20,
+        "minLength": 1,
+        "examples": [
+          "25,000"
+        ]
+      },
       "SignInRequest": {
         "properties": {
           "email": {
@@ -3267,6 +3529,32 @@
         ],
         "title": "SpendSplitDetails"
       },
+      "SuggestedEssentials": {
+        "properties": {
+          "essentials_paise": {
+            "type": "integer",
+            "title": "Essentials Paise"
+          },
+          "date_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Date From"
+          },
+          "date_to": {
+            "type": "string",
+            "format": "date",
+            "title": "Date To"
+          }
+        },
+        "type": "object",
+        "required": [
+          "essentials_paise",
+          "date_from",
+          "date_to"
+        ],
+        "title": "SuggestedEssentials",
+        "description": "The average a month of essential spending, to the nearest ₹500. Zero without any."
+      },
       "SuggestionDetails": {
         "properties": {
           "description": {
@@ -3284,6 +3572,15 @@
           "category_id"
         ],
         "title": "SuggestionDetails"
+      },
+      "TargetMonths": {
+        "type": "integer",
+        "enum": [
+          3,
+          6,
+          9,
+          12
+        ]
       },
       "Theme": {
         "type": "string",

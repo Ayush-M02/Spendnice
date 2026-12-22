@@ -109,6 +109,19 @@ describe('BalanceBand', () => {
     );
     expect(screen.getByText('vs November 2026: no data')).toBeVisible();
   });
+
+  it('shows no arrow when nothing changed', () => {
+    render(
+      <BalanceBand
+        summary={{
+          ...summary,
+          comparison: { ...summary.comparison!, starting_amount_change_tenths: 0 },
+        }}
+      />,
+    );
+    expect(screen.getByText('No change')).toBeVisible();
+    expect(screen.queryByText('Up')).not.toBeInTheDocument();
+  });
 });
 
 describe('PeriodFilter', () => {

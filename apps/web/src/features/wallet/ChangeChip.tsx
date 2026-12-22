@@ -20,7 +20,15 @@ export function ChangeChip({ tenths, upIsGood, against }: ChangeChipProps) {
   if (tenths === null) {
     return <p className="text-small text-ink-2">{against}: no data</p>;
   }
-  const isUp = tenths >= 0;
+  if (tenths === 0) {
+    return (
+      <p className="flex flex-wrap items-center gap-2 text-small text-ink-2">
+        <Chip variant="neutral">No change</Chip>
+        {against}
+      </p>
+    );
+  }
+  const isUp = tenths > 0;
   const Arrow = isUp ? ArrowUp : ArrowDown;
   const variant =
     Math.abs(tenths) < FLAT_TENTHS ? 'neutral' : isUp === upIsGood ? 'income' : 'expense';

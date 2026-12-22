@@ -35,7 +35,7 @@ export function BalanceBand({ summary }: BalanceBandProps) {
       <KpiCard
         label="Starting amount"
         value={formatINR(kpis.starting_amount_paise)}
-        explanation={`Money carried into ${from}, from everything recorded before it. Emergency fund and investments are tracked separately.`}
+        explanation={`Money across your bank accounts and cash on ${from}, before this period's transactions. Emergency fund and investments are tracked separately.`}
       >
         {comparison ? (
           <ChangeChip
@@ -50,7 +50,7 @@ export function BalanceBand({ summary }: BalanceBandProps) {
       <KpiCard
         label="Total expenses"
         value={formatINR(kpis.total_expenses_paise)}
-        explanation="Transfers between your own accounts and card bill payments are not counted."
+        explanation={`Everything you spent from ${from} to ${formatDate(period.date_to)}. Transfers between your own accounts and card bill payments are not counted.`}
       >
         {comparison ? (
           <ChangeChip

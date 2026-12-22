@@ -8,6 +8,7 @@ from spendnice.modules import (
     account,
     auth,
     categories,
+    emergency_fund,
     exports,
     live,
     preferences,
@@ -38,5 +39,6 @@ api_router.include_router(categories.router)
 api_router.include_router(transactions.router)
 api_router.include_router(transactions.attachments_router)
 api_router.include_router(wallet.router)
+api_router.include_router(emergency_fund.router)
 api_router.include_router(exports.router)
 api_router.include_router(live.router)

@@ -1,11 +1,11 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import type { TransactionDetails } from '@/api';
 import { Providers } from '@/components/layout/Providers';
 
-import { TransactionsCard } from '.';
+import { showTransactions, TransactionsCard } from '.';
 import { failure, fakeApi, saved } from './testing';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }) }));
@@ -52,12 +52,44 @@ async function showCard() {
       <TransactionsCard recorded={1250} />
     </Providers>,
   );
-  expect(screen.getByText('1,250 recorded')).toBeVisible();
+  expect(screen.getByText('1,250 recorded in all')).toBeVisible();
   expect(screen.queryByRole('table')).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Show transactions' }));
   await screen.findByRole('table');
   return view;
 }
+it('opens filtered to a category when another part of the page asks', async () => {
+  render(
+    <Providers>
+      <TransactionsCard recorded={3} dateFrom="2026-11-01" dateTo="2026-11-30" />
+    </Providers>,
+  );
+  act(() => showTransactions('food'));
+  await screen.findByRole('table');
+  expect(screen.getByRole('button', { name: 'Hide transactions' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  expect(reads('/transactions')).toEqual([
+    {
+      category_id: 'food',
+      date_from: '2026-11-01',
+      date_to: '2026-11-30',
+      sort: 'newest',
+      page: '1',
+    },
+  ]);
+  await waitFor(() =>
+    expect(screen.getByText('Transactions').closest('[tabindex="-1"]')).toHaveFocus(),
+  );
+
+  // Asking again starts the list afresh, with the new category.
+  act(() => showTransactions('groceries'));
+  await waitFor(() =>
+    expect(reads('/transactions').at(-1)).toMatchObject({ category_id: 'groceries' }),
+  );
+});
+
 const row = (description: string) =>
   screen.getByRole('cell', { name: new RegExp(`^${description}`) }).closest('tr') as HTMLElement;
 

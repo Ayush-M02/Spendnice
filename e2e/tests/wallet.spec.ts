@@ -164,5 +164,14 @@ test('a category shows on its slice and opens with the keyboard', async ({ page 
   await panel.getByRole('button', { name: 'Close category details' }).click();
   await expect(panel).toBeHidden();
   await expect(row).toBeFocused();
+
+  // The full list, filtered to the category.
+  await row.press('Enter');
+  await panel.getByRole('button', { name: /^See (all \d+|it) in history$/ }).click();
+  await expect(page.getByRole('button', { name: 'Hide transactions' })).toBeVisible();
+  const table = page.getByRole('table');
+  await expect(table.getByText('Auto').first()).toBeVisible();
+  await expect(table.getByText('Transportation').first()).toBeVisible();
+  await expect(table.getByText('Food & Dining')).toHaveCount(0);
   expect(problems).toEqual([]);
 });

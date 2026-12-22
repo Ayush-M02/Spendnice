@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 
 import type { CategoryDetail, CategoryDetails, PeriodDetails } from '@/api';
 import { useWalletCategory } from '@/api';
+import { showTransactions } from '@/features/transactions';
 import { CategoryIcon } from '@/components/category/CategoryIcon';
 import { Banner } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
@@ -99,11 +100,16 @@ function Figures({ detail, period }: { detail: CategoryDetail; period: PeriodDet
           ))}
         </tbody>
       </table>
-      {count > detail.transactions.length && (
-        <p className="text-small text-ink-2">
-          Showing the newest {formatCount(detail.transactions.length)} of {formatCount(count)}.
-        </p>
-      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant="secondary" size="sm" onClick={() => showTransactions(detail.category_id)}>
+          {count === 1 ? 'See it in history' : `See all ${formatCount(count)} in history`}
+        </Button>
+        {count > detail.transactions.length && (
+          <p className="text-small text-ink-2">
+            Showing the newest {formatCount(detail.transactions.length)} of {formatCount(count)}.
+          </p>
+        )}
+      </div>
     </>
   );
 }

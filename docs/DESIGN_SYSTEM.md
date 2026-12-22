@@ -122,7 +122,7 @@ Build each once; features compose them.
 | `Skeleton` | Matches the shape of the content it replaces; still under reduced motion |
 | `Meter` | Pill progress bar; colour by state |
 | `InfoTip` | KPI explanations behind an info button (the design's tooltip). A Radix Popover, so it opens on tap, click or Enter |
-| `Donut` (`components/charts`) | Category slices, white icons in large slices, selectable, keyboard focusable, `aria-label` with totals |
+| `Donut` (`components/charts`) | Category slices in registry order, white icons in large slices, the selected figure in the hole, `aria-label` with totals. Slices answer click and tap; keyboard and screen-reader users choose from the list beside it (`aria-pressed` buttons), since an SVG with `role="img"` hides its parts |
 | `BarChart` | Budget vs actual grouped bars (`plan` vs `brand`, over months in `expense`) |
 
 ## 5. Content and tone

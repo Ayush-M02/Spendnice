@@ -159,7 +159,7 @@ spendnice/
         │   ├── transactions/        # AddTransactionMenu (the one Add dialog and its Undo), opener.ts (opens it from anywhere), AddTransactionButton, EntryData (what the forms need), TransactionFields (shared by add and edit), ManualEntry, ManualEntryForm, TransactionsCard, EditTransactionDialog, labels
         │   ├── imports/             # UploadDropzone, PasswordPrompt, ImportProgress, ReviewTable
         │   ├── wallet/              # PeriodFilter, BalanceBand (the KPIs), SpendSplitBar, ChangeChip, SpendDonut, CategoryPanel, WalletSkeleton, labels
-        │   ├── emergency-fund/      # EmergencyFundCard
+        │   ├── emergency-fund/      # EmergencyFundCard (four inputs that save themselves, and the result), MonthsMeter
         │   ├── budgets/             # OverallBudgetForm, CategoryBudgetsTable, BudgetVsActual
         │   ├── alerts/              # AlertCard, AlertBell, BreachToast
         │   ├── settings/            # Settings and its sections; each choice saves itself

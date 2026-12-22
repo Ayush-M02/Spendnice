@@ -120,7 +120,7 @@ Build each once; features compose them.
 | `Banner` | Inline message for errors (upload), info ("Nothing has been saved yet.") |
 | `EmptyState` | Icon, title, one line, primary action |
 | `Skeleton` | Matches the shape of the content it replaces; still under reduced motion |
-| `Meter` | Pill progress bar; colour by state |
+| `Meter` | Pill progress bar; colour by state. The emergency fund's segmented months meter (one segment per target month) is `MonthsMeter` in its feature |
 | `InfoTip` | KPI explanations behind an info button (the design's tooltip). A Radix Popover, so it opens on tap, click or Enter |
 | `Donut` (`components/charts`) | Category slices in registry order, white icons in large slices. No list beside it: the hole shows the pointed-at or focused slice's name and amount, else the total. Each slice is a focusable `aria-pressed` button named with its category, amount and share, inside a `role="group"` labelled with the total; click, tap, Enter or Space selects it |
 | `BarChart` | Budget vs actual grouped bars (`plan` vs `brand`, over months in `expense`) |

@@ -234,3 +234,4 @@ Security rules for the connection are in `SECURITY.md` §8.
 | 22 Dec 2026 | The spend split bar is an SVG stretched over the period's paise (`viewBox` width = their sum), so it needs neither inline styles nor division |
 | 22 Dec 2026 | The donut is drawn with **d3-shape** (`pie` with `sort(null)`, `arc`), the chart library chosen above, added in M3. Its angles divide paise, which is drawing geometry only: every amount and percentage a person reads comes from the API |
 | 22 Dec 2026 | The category detail panel asks for the period the summary resolved (`paramsOf(period)`), not the page's address, so both name the same days even across midnight |
+| 22 Dec 2026 | The donut has no list of categories beside it (the user's choice): a category's name and amount show in the hole only on hover or keyboard focus. To keep it usable without a mouse, each slice is a focusable button named with its figures, rather than the chart being one image |

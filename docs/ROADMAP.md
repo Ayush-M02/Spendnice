@@ -31,7 +31,7 @@ Build in this order. Each milestone ends with `make check` green and a short dem
 ## M3 — Wallet View
 - API: `wallet/domain/period.py` and `kpis.py`, `GET /wallet/summary`, category detail; emergency fund endpoints and essentials suggestion.
 - Web: period filter (URL state), KPI row and split bar, category donut with icons and detail panel, emergency fund card (auto-save), empty state, skeletons.
-- Built in five PRs: wallet API, emergency fund API, period filter with the KPIs (22 Dec 2026), donut with its detail panel (22 Dec 2026), emergency fund card. The empty state's **Upload a statement** button waits for M5.
+- Built in five PRs: wallet API, emergency fund API, period filter with the KPIs (22 Dec 2026), donut with its detail panel (22 Dec 2026), emergency fund card (22 Dec 2026), plus a follow-up for **See all in history**. M3 is complete once these are merged. The empty state's **Upload a statement** button waits for M5.
 
 ## M4 — Budget
 - API: budget settings, category budgets, budget vs actual, alert engine + copy (humorous and serious), breach detection returned from writes.

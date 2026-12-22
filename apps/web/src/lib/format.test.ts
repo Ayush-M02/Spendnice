@@ -9,6 +9,8 @@ import {
   formatFileSize,
   formatINR,
   formatMonth,
+  formatMonthShort,
+  formatOneDecimal,
   formatPhone,
   formatRange,
   formatTenths,
@@ -90,6 +92,22 @@ describe('formatMonth', () => {
   it('names the month of any of its days', () => {
     expect(formatMonth('2026-12-01')).toBe('December 2026');
     expect(formatMonth('2027-01-31')).toBe('January 2027');
+  });
+});
+
+describe('formatOneDecimal and formatMonthShort', () => {
+  it.each([
+    [20, '2.0'],
+    [0, '0.0'],
+    [7, '0.7'],
+    [123, '12.3'],
+    [-5, '−0.5'],
+  ])('writes %i tenths as %s', (tenths, text) => {
+    expect(formatOneDecimal(tenths)).toBe(text);
+  });
+
+  it('names a month briefly', () => {
+    expect(formatMonthShort('2028-08-01')).toBe('Aug 2028');
   });
 });
 

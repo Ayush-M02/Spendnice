@@ -60,7 +60,7 @@ Under Available balance: a thin bar split into spent / saved / available.
   - Monthly contribution (₹)
 - Result: "{coverage} of {months} months covered" with a segmented progress bar (one segment per month), and three figures: **Target**, **Still needed**, **Goal reached** (month name, "Reached", or "—").
 - Status chip: **Fully covered** (coverage ≥ target months, green), **Building well** (≥ 3 months, brand), **Below 3 months** (warning).
-- Inputs save automatically (debounced 600 ms) per user.
+- Inputs save automatically per user: 600 ms after typing stops, or at once when a field is left, so moving to another period or page keeps what was typed. A save that fails says **Not saved** and is tried again on the next change or when a field is left.
 
 ### 4.5 Transactions card
 - Collapsed by default with a **Show transactions** button. Expanded: search (description), filters (type, category, payment method, source, date range within the period), sort by date or amount, 10 rows per page.

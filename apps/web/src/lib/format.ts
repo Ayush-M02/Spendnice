@@ -79,16 +79,27 @@ export function formatMonth(isoDate: string): string {
 }
 
 /**
- * Tenths of a percent, as the API sends shares and changes: `125` → `12.5%`, `-5` → `−0.5%`.
+ * Whole tenths as a number to one decimal place: `20` → `2.0`, `-5` → `−0.5`.
  * Built from the digits, so nothing is divided.
  */
-export function formatTenths(tenths: number): string {
+export function formatOneDecimal(tenths: number): string {
   if (!Number.isSafeInteger(tenths)) {
-    throw new RangeError('Expected whole tenths of a percent');
+    throw new RangeError('Expected whole tenths');
   }
   const digits = String(Math.abs(tenths)).padStart(2, '0');
-  const percent = `${wholeNumber.format(Number(digits.slice(0, -1)))}.${digits.slice(-1)}%`;
-  return tenths < 0 ? `${MINUS}${percent}` : percent;
+  const number = `${wholeNumber.format(Number(digits.slice(0, -1)))}.${digits.slice(-1)}`;
+  return tenths < 0 ? `${MINUS}${number}` : number;
+}
+
+/** Tenths of a percent, as the API sends shares and changes: `125` → `12.5%`, `-5` → `−0.5%`. */
+export function formatTenths(tenths: number): string {
+  return `${formatOneDecimal(tenths)}%`;
+}
+
+/** `2028-08-01` → `Aug 2028`. Any day of the month gives its month. */
+export function formatMonthShort(isoDate: string): string {
+  const { monthNumber, year } = parseIsoDate(isoDate);
+  return `${MONTHS[monthNumber - 1]} ${year}`;
 }
 
 /** `9876543210` → `98765 43210` */

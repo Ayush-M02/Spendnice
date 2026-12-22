@@ -81,38 +81,74 @@ const renderCard = (rows = spending) =>
   );
 
 describe('SpendDonut', () => {
-  it('draws the slices in the order of the list, which holds the same figures', () => {
+  const slice = (name: RegExp) => screen.getByRole('button', { name });
+
+  it('draws a slice per category, in order, each named with its figures', () => {
     renderCard();
+    const chart = screen.getByRole('group', { name: 'Spending by category, ₹14,490 in all' });
     expect(
-      screen.getByRole('img', {
-        name: 'Spending by category, ₹14,490 in all: Rent & Housing ₹12,000, Food & Dining ₹2,490',
-      }),
-    ).toBeInTheDocument();
-    const rows = within(screen.getByRole('list', { name: 'Spending by category' })).getAllByRole(
-      'button',
-    );
-    expect(rows.map((row) => row.textContent)).toEqual([
-      'Rent & Housing₹12,00082.8%',
-      'Food & Dining₹2,49017.2%',
+      within(chart)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual([
+      'Rent & Housing, ₹12,000, 82.8% of spending',
+      'Food & Dining, ₹2,490, 17.2% of spending',
     ]);
-    const fills = [...document.querySelectorAll('svg[role=img] > g > path')].map((path) =>
-      path.getAttribute('class'),
-    );
-    expect(fills).toEqual(['fill-cat-rent stroke-surface', 'fill-cat-food stroke-surface']);
+    const fills = [...chart.querySelectorAll('g > path')].map((path) => path.getAttribute('class'));
+    expect(fills.map((fill) => fill?.split(' ')[0])).toEqual(['fill-cat-rent', 'fill-cat-food']);
+    // No list of the figures: they appear in the hole only when a slice is pointed at.
+    expect(screen.queryByRole('list', { name: 'Spending by category' })).not.toBeInTheDocument();
     expect(screen.getByText('All spending')).toBeInTheDocument();
-    expect(document.querySelector('svg[role=img] title')).toHaveTextContent(
-      'Rent & Housing: ₹12,000, 82.8%',
-    );
+    expect(screen.queryByText('Food & Dining')).not.toBeInTheDocument();
+  });
+
+  it('shows a category in the hole while it is pointed at', async () => {
+    renderCard();
+    await userEvent.hover(slice(/^Food & Dining/));
+    expect(screen.getByText('Food & Dining')).toBeInTheDocument();
+    expect(screen.getByText('₹2,490')).toBeInTheDocument();
+    await userEvent.unhover(slice(/^Food & Dining/));
+    expect(screen.queryByText('Food & Dining')).not.toBeInTheDocument();
+    expect(screen.getByText('₹14,490')).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('opens a category from its slice, and a second tap closes it', async () => {
     renderCard();
-    const slice = document.querySelector('svg[role=img] path.fill-cat-food')!;
-    await userEvent.click(slice);
+    await userEvent.click(slice(/^Food & Dining/));
     expect(await screen.findByRole('region', { name: 'Food & Dining details' })).toBeVisible();
-    expect(document.querySelector('path.fill-cat-rent')?.parentElement).toHaveClass('opacity-35');
-    await userEvent.click(slice);
+    expect(slice(/^Rent/)).toHaveClass('opacity-35');
+    await userEvent.click(slice(/^Food & Dining/));
     expect(screen.queryByRole('region', { name: 'Food & Dining details' })).not.toBeInTheDocument();
+  });
+
+  it('opens a category with the keyboard for the exact period, and closes back to its slice', async () => {
+    renderCard();
+    await userEvent.tab();
+    await userEvent.tab();
+    const food = slice(/^Food & Dining/);
+    expect(food).toHaveFocus();
+    // Focus shows it in the hole, as pointing does.
+    expect(screen.getByText('Food & Dining')).toBeInTheDocument();
+    await userEvent.keyboard('{Enter}');
+    expect(food).toHaveAttribute('aria-pressed', 'true');
+    const panel = await screen.findByRole('region', { name: 'Food & Dining details' });
+    expect(
+      await within(panel).findByText(
+        '₹2,490 across 7 transactions, 17.2% of spending. Up ₹300 on October 2026.',
+      ),
+    ).toBeVisible();
+    expect(within(panel).getByText('Chai stall')).toBeVisible();
+    expect(within(panel).getByText('−₹60')).toBeVisible();
+    expect(within(panel).getByText('Showing the newest 1 of 7.')).toBeVisible();
+    const url = new URL(String(fetchMock.mock.calls[0]?.[0]), 'http://x');
+    expect(url.pathname).toMatch(/\/wallet\/categories\/food$/);
+    expect(Object.fromEntries(url.searchParams)).toEqual({ mode: 'month', m: '2026-11' });
+
+    await userEvent.click(within(panel).getByRole('button', { name: 'Close category details' }));
+    expect(screen.queryByRole('region', { name: 'Food & Dining details' })).not.toBeInTheDocument();
+    expect(food).toHaveFocus();
+    expect(food).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('says when nothing was spent', () => {

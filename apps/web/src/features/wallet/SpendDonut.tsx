@@ -5,7 +5,7 @@ import { useId, useRef, useState } from 'react';
 
 import type { CategoryDetails, CategorySpendDetails, PeriodDetails } from '@/api';
 import { Donut } from '@/components/charts/Donut';
-import { CategoryIcon, categoryFill, categoryIcon } from '@/components/category/CategoryIcon';
+import { categoryFill, categoryIcon } from '@/components/category/CategoryIcon';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { formatINR, formatTenths } from '@/lib/format';
@@ -20,10 +20,14 @@ interface SpendDonutProps {
   period: PeriodDetails;
 }
 
-/** Where your money went (§4.3): the donut, the same figures as a list, and one category's detail. */
+/**
+ * Where your money went (§4.3). A category's name and amount appear in the hole only while it
+ * is pointed at (or focused, or chosen); choosing it opens its detail below.
+ */
 export function SpendDonut({ spending, categories, totalPaise, period }: SpendDonutProps) {
   const [chosen, setChosen] = useState<string | null>(null);
-  const rows = useRef(new Map<string, HTMLButtonElement>());
+  const [pointed, setPointed] = useState<string | null>(null);
+  const slices = useRef(new Map<string, SVGGElement>());
   const panelId = useId();
   const byId = new Map(categories.map((category) => [category.id, category]));
   const named = spending.flatMap((spend) => {
@@ -32,9 +36,10 @@ export function SpendDonut({ spending, categories, totalPaise, period }: SpendDo
   });
   // A refresh can take the chosen category away, for example after a delete.
   const selected = named.find((row) => row.category_id === chosen) ?? null;
+  const shown = named.find((row) => row.category_id === pointed) ?? selected;
   const toggle = (id: string) => setChosen((current) => (current === id ? null : id));
   const close = () => {
-    if (selected) rows.current.get(selected.category_id)?.focus();
+    if (selected) slices.current.get(selected.category_id)?.focus();
     setChosen(null);
   };
 
@@ -43,7 +48,7 @@ export function SpendDonut({ spending, categories, totalPaise, period }: SpendDo
       title="Where your money went"
       actions={
         named.length > 0 && (
-          <span className="text-small text-ink-2">Tap a slice or a category for details</span>
+          <span className="text-small text-ink-2">Point at or tap a slice for details</span>
         )
       }
     >
@@ -56,54 +61,31 @@ export function SpendDonut({ spending, categories, totalPaise, period }: SpendDo
         </EmptyState>
       ) : (
         <div className="flex flex-col gap-5">
-          <div className="grid items-center gap-5 sm:grid-cols-[minmax(10rem,15rem)_minmax(0,1fr)]">
-            <div className="flex justify-center">
-              <Donut
-                label={`Spending by category, ${formatINR(totalPaise)} in all: ${named
-                  .map((row) => `${row.category.name} ${formatINR(row.amount_paise)}`)
-                  .join(', ')}`}
-                slices={named.map((row) => ({
-                  id: row.category_id,
-                  value: row.amount_paise,
-                  fill: categoryFill(row.category.color_token),
-                  icon: categoryIcon(row.category.icon),
-                  title: `${row.category.name}: ${formatINR(row.amount_paise)}, ${formatTenths(row.share_tenths)}`,
-                }))}
-                selectedId={selected?.category_id ?? null}
-                onSelect={toggle}
-                centre={
-                  selected
-                    ? { value: formatINR(selected.amount_paise), caption: selected.category.name }
-                    : { value: formatINR(totalPaise), caption: 'All spending' }
-                }
-              />
-            </div>
-            <ul aria-label="Spending by category" className="flex flex-col">
-              {named.map((row) => (
-                <li key={row.category_id}>
-                  <button
-                    type="button"
-                    ref={(button) => {
-                      if (button) rows.current.set(row.category_id, button);
-                      else rows.current.delete(row.category_id);
-                    }}
-                    aria-pressed={row.category_id === selected?.category_id}
-                    aria-controls={panelId}
-                    onClick={() => toggle(row.category_id)}
-                    className="grid min-h-11 w-full grid-cols-[auto_minmax(0,1fr)_auto_3.5rem] items-center gap-3 rounded-sm px-2 text-left hover:bg-hover aria-pressed:bg-brand-weak"
-                  >
-                    <CategoryIcon category={row.category} size="sm" />
-                    <span className="truncate">{row.category.name}</span>
-                    <span className="tabular-nums">{formatINR(row.amount_paise)}</span>
-                    <span className="text-right text-small text-ink-2 tabular-nums">
-                      {formatTenths(row.share_tenths)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+          <div className="flex justify-center">
+            <Donut
+              label={`Spending by category, ${formatINR(totalPaise)} in all`}
+              slices={named.map((row) => ({
+                id: row.category_id,
+                value: row.amount_paise,
+                fill: categoryFill(row.category.color_token),
+                icon: categoryIcon(row.category.icon),
+                label: `${row.category.name}, ${formatINR(row.amount_paise)}, ${formatTenths(row.share_tenths)} of spending`,
+              }))}
+              selectedId={selected?.category_id ?? null}
+              onSelect={toggle}
+              onPoint={setPointed}
+              sliceRef={(id, element) => {
+                if (element) slices.current.set(id, element);
+                else slices.current.delete(id);
+              }}
+              centre={
+                shown
+                  ? { value: formatINR(shown.amount_paise), caption: shown.category.name }
+                  : { value: formatINR(totalPaise), caption: 'All spending' }
+              }
+            />
           </div>
-          <div id={panelId}>
+          <div id={panelId} aria-live="polite">
             {selected && (
               <CategoryPanel
                 key={selected.category_id}

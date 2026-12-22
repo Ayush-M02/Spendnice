@@ -16,6 +16,7 @@ from spendnice.core.limits import (
     MAX_EMAIL_CHARS,
     MAX_FULL_NAME_CHARS,
     MAX_PASSWORD_CHARS,
+    MAX_SAVINGS_PAISE,
     MAX_TRANSACTION_PAISE,
     MIN_PASSWORD_CHARS,
 )
@@ -86,6 +87,14 @@ def _city(value: str) -> str | None:
 
 
 def _amount(value: object) -> Paise:
+    return _rupees(value, minimum=1, maximum=MAX_TRANSACTION_PAISE)
+
+
+def _savings(value: object) -> Paise:
+    return _rupees(value, minimum=0, maximum=MAX_SAVINGS_PAISE)
+
+
+def _rupees(value: object, *, minimum: Paise, maximum: Paise) -> Paise:
     # Only text: a bare number would leave it unclear whether it means rupees or paise.
     if not isinstance(value, str):
         raise ValueError(FieldMessage.AMOUNT_INVALID)
@@ -96,9 +105,9 @@ def _amount(value: object) -> Paise:
         paise = parse_inr(value)
     except ValueError as exc:
         raise ValueError(FieldMessage.AMOUNT_INVALID) from exc
-    if paise <= 0:
+    if paise < minimum:
         raise ValueError(FieldMessage.AMOUNT_NOT_POSITIVE)
-    if paise > MAX_TRANSACTION_PAISE:
+    if paise > maximum:
         raise ValueError(FieldMessage.AMOUNT_TOO_LARGE)
     return paise
 
@@ -195,6 +204,12 @@ type RupeeAmount = Annotated[
     Paise,
     BeforeValidator(_amount),
     WithJsonSchema({"type": "string", "minLength": 1, "maxLength": 20, "examples": ["450.50"]}),
+]
+# The same, for amounts that may be zero, such as savings.
+type SavingsAmount = Annotated[
+    Paise,
+    BeforeValidator(_savings),
+    WithJsonSchema({"type": "string", "minLength": 1, "maxLength": 20, "examples": ["25,000"]}),
 ]
 type Description = Annotated[
     str,

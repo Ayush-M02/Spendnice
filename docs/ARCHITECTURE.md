@@ -229,3 +229,4 @@ Security rules for the connection are in `SECURITY.md` §8.
 | 21 Dec 2026 | A month or week that is not over is compared with the same days of the one before, never with all of it, so the first days of a month do not look like a fall in spending (`DATA_MODEL.md` §4.1) |
 | 21 Dec 2026 | `GET /wallet/summary` returns dates, flags and tenths of a percent, not labels: the web already formats dates in `format.ts`, and the arrows' dates come from the API so the web works out no dates |
 | 22 Dec 2026 | The emergency fund is saved with `PUT` of all four inputs, since the card auto-saves its whole state. Amounts may be zero (`SavingsAmount`). Saving the values already saved neither writes nor signals other devices, so auto-save repeats stay quiet |
+| 22 Dec 2026 | pip-audit ignores Pillow CVE-2026-137940 until 05 Jan 2027: no fixed release exists yet. The exception ends by itself, so CI fails again if it is forgotten (`SECURITY.md` §11) |

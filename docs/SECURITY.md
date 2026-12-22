@@ -133,6 +133,7 @@ Exceeding a limit raises `RateLimitError` (429 with `Retry-After`) and logs `war
 
 - Lockfiles committed (`uv.lock`, `pnpm-lock.yaml`); CI installs with `uv sync --locked` and `pnpm install --frozen-lockfile`.
 - `pip-audit` and `pnpm audit --prod` in CI; fail on high or critical. Renovate or Dependabot weekly.
+- An advisory with no fixed release may be ignored only in `ci.yml`, by its id, with a reason and an end date after which CI fails again. Now: Pillow CVE-2026-137940, until 05 Jan 2027 (decided 22 Dec 2026).
 - Justify every new dependency in the PR. Prefer the libraries already chosen in `ARCHITECTURE.md`.
 - Pin GitHub Actions to commit SHAs; enable secret scanning and push protection.
 - Containers: slim official base images (`python:3.13-slim`, `node:lts-slim`), non-root user, read-only filesystem except `/tmp`.

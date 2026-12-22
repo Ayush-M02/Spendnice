@@ -26,7 +26,13 @@ jobs:
       - run: make lint-api
       # Includes `alembic check` and a full downgrade and upgrade.
       - run: make test-api
-      - run: uv run pip-audit --skip-editable
+      - name: pip-audit
+        run: |
+          # Pillow 13.0.0 (profile photos): CVE-2026-137940 has no fixed release yet (22 Dec 2026).
+          # Ignored for 14 days. From 05 Jan 2027 the audit fails again: upgrade Pillow, or renew this.
+          ignore=()
+          if [[ "$(date -u +%F)" < "2027-01-05" ]]; then ignore=(--ignore-vuln CVE-2026-137940); fi
+          uv run pip-audit --skip-editable "${ignore[@]}"
         working-directory: apps/api
 
   web:

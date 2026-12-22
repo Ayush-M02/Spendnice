@@ -18,7 +18,7 @@ Build in this order. Each milestone ends with `make check` green and a short dem
 ## M2 — Transactions
 - API: category registry, a migration that fills the categories table, `GET /categories`; transactions CRUD, filters, search (pg_trgm), soft delete + restore; attachments; CSV export.
 - Web: manual entry dialog, edit dialog, Transactions card (search, filters, sort, pagination), delete with Undo, export.
-- Until M3 adds the period filter, Wallet View shows the Transactions card (or the empty state with **Add a transaction**), listing every transaction. The card already takes a date range for M3. Profile shows transactions recorded and months tracked.
+- Until M3 added the period filter, Wallet View showed the Transactions card (or the empty state with **Add a transaction**) listing every transaction. Since M3 the card lists the chosen period's. Profile shows transactions recorded and months tracked.
 
 - Accounts (and the entry form's Account field) wait until after M2 (decided 20 Dec 2026).
 
@@ -31,6 +31,7 @@ Build in this order. Each milestone ends with `make check` green and a short dem
 ## M3 — Wallet View
 - API: `wallet/domain/period.py` and `kpis.py`, `GET /wallet/summary`, category detail; emergency fund endpoints and essentials suggestion.
 - Web: period filter (URL state), KPI row and split bar, category donut with icons and detail panel, emergency fund card (auto-save), empty state, skeletons.
+- Built in five PRs: wallet API, emergency fund API, period filter with the KPIs (22 Dec 2026), donut with its detail panel, emergency fund card. The empty state's **Upload a statement** button waits for M5.
 
 ## M4 — Budget
 - API: budget settings, category budgets, budget vs actual, alert engine + copy (humorous and serious), breach detection returned from writes.

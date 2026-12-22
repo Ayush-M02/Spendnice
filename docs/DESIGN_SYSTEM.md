@@ -101,7 +101,7 @@ Build each once; features compose them.
 |---|---|
 | `Button` | Variants `primary` (brand), `secondary`, `ghost`, `danger`; sizes `sm`, `md`; pill; `loading` state disables and shows spinner; icon slot. `ButtonLink` is a link that looks the same |
 | `Card` | `surface`, `radius-lg`, `shadow-card`, header with title + actions |
-| `KpiCard` | Label, value (`figure`), optional delta (signed, coloured, with arrow), info tooltip |
+| `KpiCard` | Label, value (`figure`, or `figure-xl` for the hero), info tooltip; the delta or bar goes under it. It has no card of its own: Wallet View puts three in one band |
 | `Amount` | Takes paise (from the API) + type; renders sign, colour and `formatINR`. The only way to show money |
 | `Chip` / `Badge` | Variants `brand`, `income`, `expense`, `warning`, `transfer`, `neutral`; always text, optional icon |
 | `TypeTag` | Income (down arrow, green), Expense (up arrow, red), Transfer (arrows, slate) |
@@ -119,9 +119,9 @@ Build each once; features compose them.
 | `Toast` | `success`, `error`, `warning`, `info`; optional action (Undo); bottom-centre on phones |
 | `Banner` | Inline message for errors (upload), info ("Nothing has been saved yet.") |
 | `EmptyState` | Icon, title, one line, primary action |
-| `Skeleton` | Matches the shape of the content it replaces |
+| `Skeleton` | Matches the shape of the content it replaces; still under reduced motion |
 | `Meter` | Pill progress bar; colour by state |
-| `Tooltip` | KPI explanations; works on tap |
+| `InfoTip` | KPI explanations behind an info button (the design's tooltip). A Radix Popover, so it opens on tap, click or Enter |
 | `Donut` (`components/charts`) | Category slices, white icons in large slices, selectable, keyboard focusable, `aria-label` with totals |
 | `BarChart` | Budget vs actual grouped bars (`plan` vs `brand`, over months in `expense`) |
 

@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from spendnice.core.validators import SavingsAmount
-from spendnice.modules.emergency_fund.domain.calc import FundStatus
+from spendnice.modules.emergency_fund.domain.calc import FundGoal, FundStatus
 
 type TargetMonths = Literal[3, 6, 9, 12]
 
@@ -31,8 +31,10 @@ class FundResultDetails(BaseModel):
     still_needed_paise: int
     # Null when there is no monthly contribution and the goal is not reached.
     months_to_goal: int | None
-    # First day of the month the goal is reached. Null once reached (show "Reached") or
-    # when it never will be (show "—").
+    # "Goal reached" shows "Reached", the month, or "—" (no essentials, no contribution, or
+    # too far away to name).
+    goal: FundGoal
+    # The first day of the month the goal is reached. Set only when `goal` is "month".
     goal_month: dt.date | None
     status: FundStatus
 

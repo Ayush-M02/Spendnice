@@ -796,6 +796,7 @@ export const EmergencyFundGetResponse = zod.object({
   "coverage_tenths": zod.int(),
   "still_needed_paise": zod.int(),
   "months_to_goal": zod.union([zod.int(),zod.null()]),
+  "goal": zod.enum(['reached', 'month', 'never']).describe('What "Goal reached" shows: "Reached", a month, or "—".'),
   "goal_month": zod.union([zod.iso.date(),zod.null()]),
   "status": zod.enum(['fully_covered', 'building_well', 'below_3_months'])
 })
@@ -834,6 +835,7 @@ export const EmergencyFundSaveResponse = zod.object({
   "coverage_tenths": zod.int(),
   "still_needed_paise": zod.int(),
   "months_to_goal": zod.union([zod.int(),zod.null()]),
+  "goal": zod.enum(['reached', 'month', 'never']).describe('What "Goal reached" shows: "Reached", a month, or "—".'),
   "goal_month": zod.union([zod.iso.date(),zod.null()]),
   "status": zod.enum(['fully_covered', 'building_well', 'below_3_months'])
 })

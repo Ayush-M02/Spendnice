@@ -7,6 +7,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from spendnice.modules.emergency_fund.domain.calc import (
+    FundGoal,
     FundInputs,
     FundResult,
     FundStatus,
@@ -32,6 +33,7 @@ def test_the_example_in_the_data_model() -> None:
         coverage_tenths=20,
         still_needed_paise=1_00_000 * RUPEE,
         months_to_goal=20,
+        goal=FundGoal.MONTH,
         goal_month=date(2028, 8, 1),
         status=FundStatus.BELOW_3_MONTHS,
     )
@@ -63,26 +65,27 @@ def test_status_follows_the_months_covered(saved: int, status: FundStatus) -> No
 
 def test_a_reached_goal_needs_nothing_more() -> None:
     reached = result(10_000, 3, 45_000, 0)
-    assert (reached.still_needed_paise, reached.months_to_goal, reached.goal_month) == (0, 0, None)
+    assert (reached.still_needed_paise, reached.months_to_goal) == (0, 0)
+    assert (reached.goal, reached.goal_month) == (FundGoal.REACHED, None)
 
 
 def test_without_a_contribution_the_goal_is_never_reached() -> None:
-    assert (result(10_000, 6, 0, 0).months_to_goal, result(10_000, 6, 0, 0).goal_month) == (
-        None,
-        None,
-    )
+    never = result(10_000, 6, 0, 0)
+    assert (never.months_to_goal, never.goal, never.goal_month) == (None, FundGoal.NEVER, None)
 
 
 def test_the_defaults_show_nothing_covered() -> None:
+    # Nothing to cover is not a goal reached: the card shows "—", not "Reached".
     empty = result(0, 6, 0, 0)
-    assert empty == FundResult(0, 0, 0, 0, None, FundStatus.BELOW_3_MONTHS)
-    assert result(0, 6, 50_000, 0).coverage_tenths == 0
+    assert empty == FundResult(0, 0, 0, 0, FundGoal.NEVER, None, FundStatus.BELOW_3_MONTHS)
+    savings_only = result(0, 6, 50_000, 0)
+    assert (savings_only.coverage_tenths, savings_only.goal) == (0, FundGoal.NEVER)
 
 
 def test_a_goal_too_far_away_has_no_month() -> None:
     far = fund_result(FundInputs(10**11, 12, 0, 1), today=TODAY)
     assert far.months_to_goal == 12 * 10**11
-    assert far.goal_month is None
+    assert (far.goal, far.goal_month) == (FundGoal.NEVER, None)
 
 
 def test_the_goal_month_crosses_years() -> None:
@@ -101,6 +104,7 @@ def test_the_contributions_always_reach_the_target(
 ) -> None:
     out = fund_result(FundInputs(essentials, months, saved, monthly), today=TODAY)
     assert out.still_needed_paise == max(0, out.target_paise - saved)
+    assert (out.goal is FundGoal.MONTH) == (out.goal_month is not None)
     if out.months_to_goal:
         assert saved + out.months_to_goal * monthly >= out.target_paise
         assert saved + (out.months_to_goal - 1) * monthly < out.target_paise

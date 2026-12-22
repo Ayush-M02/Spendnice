@@ -56,7 +56,7 @@ async def save_fund(
     )
     async with session.begin():
         today = await profile.today_for_user(session, user_id)
-        changed = await repository.find_inputs(session, user_id) != inputs
+        changed = await repository.find_inputs(session, user_id, lock=True) != inputs
         if changed:
             await repository.save_inputs(session, user_id, inputs)
             await notify_user_changed(session, user_id)

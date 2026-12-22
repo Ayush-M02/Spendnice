@@ -190,6 +190,18 @@ export interface EmailRequest {
   email: Email;
 }
 
+/**
+ * What "Goal reached" shows: "Reached", a month, or "—".
+ */
+export type FundGoal = typeof FundGoal[keyof typeof FundGoal];
+
+
+export const FundGoal = {
+  reached: 'reached',
+  month: 'month',
+  never: 'never',
+} as const;
+
 export type FundStatus = typeof FundStatus[keyof typeof FundStatus];
 
 
@@ -204,6 +216,7 @@ export interface FundResultDetails {
   coverage_tenths: number;
   still_needed_paise: number;
   months_to_goal: number | null;
+  goal: FundGoal;
   goal_month: string | null;
   status: FundStatus;
 }

@@ -2837,6 +2837,16 @@
         "maxLength": 80,
         "minLength": 1
       },
+      "FundGoal": {
+        "type": "string",
+        "enum": [
+          "reached",
+          "month",
+          "never"
+        ],
+        "title": "FundGoal",
+        "description": "What \"Goal reached\" shows: \"Reached\", a month, or \"—\"."
+      },
       "FundResultDetails": {
         "properties": {
           "target_paise": {
@@ -2862,6 +2872,9 @@
             ],
             "title": "Months To Goal"
           },
+          "goal": {
+            "$ref": "#/components/schemas/FundGoal"
+          },
           "goal_month": {
             "anyOf": [
               {
@@ -2884,6 +2897,7 @@
           "coverage_tenths",
           "still_needed_paise",
           "months_to_goal",
+          "goal",
           "goal_month",
           "status"
         ],

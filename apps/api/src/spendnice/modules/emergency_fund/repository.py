@@ -10,10 +10,12 @@ from spendnice.modules.emergency_fund.domain.calc import FundInputs
 from spendnice.modules.emergency_fund.models import EmergencyFund
 
 
-async def find_inputs(session: AsyncSession, user_id: uuid.UUID) -> FundInputs | None:
-    row = await session.scalar(
-        select(EmergencyFund).where(EmergencyFund.user_id == user_id).with_for_update()
-    )
+async def find_inputs(
+    session: AsyncSession, user_id: uuid.UUID, *, lock: bool = False
+) -> FundInputs | None:
+    """Return the saved inputs. `lock` holds the row until the caller's transaction ends."""
+    query = select(EmergencyFund).where(EmergencyFund.user_id == user_id)
+    row = await session.scalar(query.with_for_update() if lock else query)
     if row is None:
         return None
     return FundInputs(

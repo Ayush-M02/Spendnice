@@ -247,13 +247,13 @@ target        = essentials × months
 coverage      = essentials > 0 ? saved / essentials : 0        // shown to 1 decimal
 stillNeeded   = max(0, target − saved)
 monthsToGoal  = stillNeeded = 0 ? 0 : (monthly > 0 ? ceil(stillNeeded / monthly) : null)
-goalReached   = stillNeeded = 0 ? "Reached" : monthsToGoal ? monthName(currentMonth + monthsToGoal) : "—"
+goalReached   = essentials > 0 and stillNeeded = 0 ? "Reached" : monthsToGoal ? monthName(currentMonth + monthsToGoal) : "—"
 status        = coverage ≥ months ? 'fully_covered' : coverage ≥ 3 ? 'building_well' : 'below_3_months'
 suggestEssentials = round to nearest ₹500 of (Σ expenses in essential categories over the last 3 full months / 3)
 ```
 Example: essentials ₹25,000, saved ₹50,000, 6 months, ₹5,000/month → target ₹1,50,000, coverage 2.0, still needed ₹1,00,000, 20 months.
 
-The API sends coverage as whole tenths **rounded down** (`coverage_tenths`, 20 = 2.0), so the card never reads "6.0 of 6 months covered" while the chip still says Building well; the status compares the exact amounts. It sends the goal as `goal_month` (the first day of that month), null when reached or never; the web shows "Reached", the month, or "—". The suggestion covers the three whole calendar months before the current one; half of ₹500 rounds up.
+The API sends coverage as whole tenths **rounded down** (`coverage_tenths`, 20 = 2.0), so the card never reads "6.0 of 6 months covered" while the chip still says Building well; the status compares the exact amounts. It sends the goal as `goal` (`reached`, `month` or `never`) with `goal_month` (the first day of that month) only for `month`; the web shows "Reached", the month, or "—". With no essentials there is nothing to cover, so a new user sees "—", not "Reached"; a month past year 9999 is `never` too. The suggestion covers the three whole calendar months before the current one; half of ₹500 rounds up.
 
 ### 4.7 Duplicate key — `imports/domain/dedupe.py`
 A row is a possible duplicate if an existing non-deleted transaction (or an earlier row in the same file) has the same `bank_reference`, or the same `date`, `amount_paise`, `type` and `description_norm`.

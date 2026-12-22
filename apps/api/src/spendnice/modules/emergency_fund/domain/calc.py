@@ -18,6 +18,14 @@ class FundStatus(StrEnum):
     BELOW_3_MONTHS = "below_3_months"
 
 
+class FundGoal(StrEnum):
+    """What "Goal reached" shows: "Reached", a month, or "—"."""
+
+    REACHED = "reached"
+    MONTH = "month"
+    NEVER = "never"
+
+
 @dataclass(frozen=True, slots=True)
 class FundInputs:
     essentials_paise: Paise
@@ -37,7 +45,8 @@ class FundResult:
     still_needed_paise: Paise
     # None when nothing is put away each month, so the goal is never reached.
     months_to_goal: int | None
-    # The month the goal is reached (its first day). None if reached already, or never.
+    goal: FundGoal
+    # The first day of the month the goal is reached; only when `goal` is MONTH.
     goal_month: dt.date | None
     status: FundStatus
 
@@ -51,13 +60,18 @@ def fund_result(inputs: FundInputs, *, today: dt.date) -> FundResult:
     if still_needed:
         monthly = inputs.monthly_contribution_paise
         months = -(-still_needed // monthly) if monthly else None
+    goal_month = _months_after(today, months) if months else None
+    goal = FundGoal.MONTH if goal_month else FundGoal.NEVER
+    if still_needed == 0 and essentials:
+        goal = FundGoal.REACHED
     return FundResult(
         target_paise=target,
         # Rounded down, so it never shows 6.0 of 6 months before the target is met.
         coverage_tenths=saved * 10 // essentials if essentials else 0,
         still_needed_paise=still_needed,
         months_to_goal=months,
-        goal_month=_months_after(today, months) if months else None,
+        goal=goal,
+        goal_month=goal_month,
         status=_status(inputs),
     )
 

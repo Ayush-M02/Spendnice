@@ -6,6 +6,9 @@ import { FieldMessage } from '@/api';
 
 type Issue = z.core.$ZodRawIssue;
 
+const savingsAmount = (issue: Issue) =>
+  issue.code === 'too_small' ? FieldMessage.AMOUNT_MISSING : FieldMessage.AMOUNT_INVALID;
+
 const newPassword = (issue: Issue) =>
   issue.code === 'too_big' ? FieldMessage.PASSWORD_TOO_LONG : FieldMessage.PASSWORD_TOO_SHORT;
 
@@ -31,6 +34,10 @@ const MESSAGES: Record<string, (issue: Issue) => FieldMessage> = {
   date: () => FieldMessage.DATE_MISSING,
   description: (issue) =>
     issue.code === 'too_big' ? FieldMessage.DESCRIPTION_TOO_LONG : FieldMessage.DESCRIPTION_MISSING,
+  // Emergency fund. The API checks the amounts themselves.
+  essentials: savingsAmount,
+  current_savings: savingsAmount,
+  monthly_contribution: savingsAmount,
 };
 
 /** Validate a form with a generated schema: `useForm({ resolver: formResolver(schemas.X) })`. */

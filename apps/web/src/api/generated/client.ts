@@ -191,6 +191,74 @@ export interface EmailRequest {
 }
 
 /**
+ * What "Goal reached" shows: "Reached", a month, or "—".
+ */
+export type FundGoal = typeof FundGoal[keyof typeof FundGoal];
+
+
+export const FundGoal = {
+  reached: 'reached',
+  month: 'month',
+  never: 'never',
+} as const;
+
+export type FundStatus = typeof FundStatus[keyof typeof FundStatus];
+
+
+export const FundStatus = {
+  fully_covered: 'fully_covered',
+  building_well: 'building_well',
+  below_3_months: 'below_3_months',
+} as const;
+
+export interface FundResultDetails {
+  target_paise: number;
+  coverage_tenths: number;
+  still_needed_paise: number;
+  months_to_goal: number | null;
+  goal: FundGoal;
+  goal_month: string | null;
+  status: FundStatus;
+}
+
+/**
+ * The saved inputs, or the defaults if nothing is saved yet, and their result.
+ */
+export interface EmergencyFundDetails {
+  essentials_paise: number;
+  target_months: number;
+  current_savings_paise: number;
+  monthly_contribution_paise: number;
+  result: FundResultDetails;
+}
+
+/**
+ * @minLength 1
+ * @maxLength 20
+ */
+export type SavingsAmount = string;
+
+export type TargetMonths = typeof TargetMonths[keyof typeof TargetMonths];
+
+
+export const TargetMonths = {
+  NUMBER_3: 3,
+  NUMBER_6: 6,
+  NUMBER_9: 9,
+  NUMBER_12: 12,
+} as const;
+
+/**
+ * All four inputs, as typed: rupee text such as "25,000". Zero is allowed.
+ */
+export interface EmergencyFundUpdate {
+  essentials: SavingsAmount;
+  target_months: TargetMonths;
+  current_savings: SavingsAmount;
+  monthly_contribution: SavingsAmount;
+}
+
+/**
  * Text shown beside a form field. The web forms get it through the generated client.
  */
 export type FieldMessage = typeof FieldMessage[keyof typeof FieldMessage];
@@ -465,6 +533,15 @@ export const SortOrder = {
   largest: 'largest',
   smallest: 'smallest',
 } as const;
+
+/**
+ * The average a month of essential spending, to the nearest ₹500. Zero without any.
+ */
+export interface SuggestedEssentials {
+  essentials_paise: number;
+  date_from: string;
+  date_to: string;
+}
 
 export interface SuggestionDetails {
   description: string;
@@ -3983,6 +4060,312 @@ export function useWalletCategory<TData = Awaited<ReturnType<typeof walletCatego
   const queryOptions = getWalletCategoryQueryOptions(categoryId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof walletCategory>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getEmergencyFundGetUrl = () => {
+
+
+
+
+  return `/api/v1/emergency-fund`
+}
+
+/**
+ * The calculator's inputs (the defaults until first saved) and their result.
+ * @summary Get Fund
+ */
+export const emergencyFundGet = async ( options?: Parameters<typeof apiFetch>[1]): Promise<EmergencyFundDetails> => {
+
+  return apiFetch<EmergencyFundDetails>(getEmergencyFundGetUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getEmergencyFundGetQueryKey = () => {
+    const queryKey = [
+    `/api/v1/emergency-fund`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof emergencyFundGet>>, ErrorType<ErrorEnvelope>>;
+    }
+
+
+export const getEmergencyFundGetQueryOptions = <TData = Awaited<ReturnType<typeof emergencyFundGet>>, TError = ErrorType<ErrorEnvelope>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof emergencyFundGet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getEmergencyFundGetQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof emergencyFundGet>>> = ({ signal }) => emergencyFundGet({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof emergencyFundGet>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof emergencyFundGet>>, TError> }
+}
+
+export type EmergencyFundGetQueryResult = NonNullable<Awaited<ReturnType<typeof emergencyFundGet>>>
+export type EmergencyFundGetQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * The calculator's inputs (the defaults until first saved) and their result.
+ * @summary Get Fund
+ */
+export function useEmergencyFundGet<TData = Awaited<ReturnType<typeof emergencyFundGet>>, TError = ErrorType<ErrorEnvelope>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof emergencyFundGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof emergencyFundGet>>,
+          TError,
+          Awaited<ReturnType<typeof emergencyFundGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof emergencyFundGet>>, TError> }
+/**
+ * The calculator's inputs (the defaults until first saved) and their result.
+ * @summary Get Fund
+ */
+export function useEmergencyFundGet<TData = Awaited<ReturnType<typeof emergencyFundGet>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof emergencyFundGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof emergencyFundGet>>,
+          TError,
+          Awaited<ReturnType<typeof emergencyFundGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof emergencyFundGet>>, TError> }
+/**
+ * The calculator's inputs (the defaults until first saved) and their result.
+ * @summary Get Fund
+ */
+export function useEmergencyFundGet<TData = Awaited<ReturnType<typeof emergencyFundGet>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof emergencyFundGet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof emergencyFundGet>>, TError> }
+/**
+ * The calculator's inputs (the defaults until first saved) and their result.
+ * @summary Get Fund
+ */
+export function useEmergencyFundGet<TData = Awaited<ReturnType<typeof emergencyFundGet>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof emergencyFundGet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof emergencyFundGet>>, TError> } {
+
+  const queryOptions = getEmergencyFundGetQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof emergencyFundGet>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getEmergencyFundSaveUrl = () => {
+
+
+
+
+  return `/api/v1/emergency-fund`
+}
+
+/**
+ * Save all four inputs and return their result. The card saves as the person types.
+ * @summary Save Fund
+ */
+export const emergencyFundSave = async (emergencyFundUpdate: EmergencyFundUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<EmergencyFundDetails> => {
+
+  return apiFetch<EmergencyFundDetails>(getEmergencyFundSaveUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(emergencyFundUpdate)
+  }
+);}
+
+
+
+
+
+export const getEmergencyFundSaveMutationKey = () => ['emergencyFundSave'] as const;
+
+export const getEmergencyFundSaveMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof emergencyFundSave>>, TError,EmergencyFundSaveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof emergencyFundSave>>, TError,EmergencyFundSaveMutationVariables, TContext> => {
+
+const mutationKey = getEmergencyFundSaveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof emergencyFundSave>>, EmergencyFundSaveMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  emergencyFundSave(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EmergencyFundSaveMutationResult = NonNullable<Awaited<ReturnType<typeof emergencyFundSave>>>
+    export type EmergencyFundSaveMutationBody = EmergencyFundUpdate
+    export type EmergencyFundSaveMutationError = ErrorType<ErrorEnvelope>
+    export type EmergencyFundSaveMutationVariables = {data: EmergencyFundUpdate}
+
+    /**
+ * Save all four inputs and return their result. The card saves as the person types.
+ * @summary Save Fund
+ */
+export const useEmergencyFundSave = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof emergencyFundSave>>, TError,EmergencyFundSaveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof emergencyFundSave>>,
+        TError,
+        EmergencyFundSaveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEmergencyFundSaveMutationOptions(options), queryClient);
+    }
+
+export const getEmergencyFundSuggestedEssentialsUrl = () => {
+
+
+
+
+  return `/api/v1/emergency-fund/suggested-essentials`
+}
+
+/**
+ * For "Use my average": a month of essential spending over the last 3 whole months.
+ * @summary Suggest
+ */
+export const emergencyFundSuggestedEssentials = async ( options?: Parameters<typeof apiFetch>[1]): Promise<SuggestedEssentials> => {
+
+  return apiFetch<SuggestedEssentials>(getEmergencyFundSuggestedEssentialsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getEmergencyFundSuggestedEssentialsQueryKey = () => {
+    const queryKey = [
+    `/api/v1/emergency-fund/suggested-essentials`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>, ErrorType<ErrorEnvelope>>;
+    }
+
+
+export const getEmergencyFundSuggestedEssentialsQueryOptions = <TData = Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>, TError = ErrorType<ErrorEnvelope>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getEmergencyFundSuggestedEssentialsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>> = ({ signal }) => emergencyFundSuggestedEssentials({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>, TError> }
+}
+
+export type EmergencyFundSuggestedEssentialsQueryResult = NonNullable<Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>>
+export type EmergencyFundSuggestedEssentialsQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * For "Use my average": a month of essential spending over the last 3 whole months.
+ * @summary Suggest
+ */
+export function useEmergencyFundSuggestedEssentials<TData = Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>, TError = ErrorType<ErrorEnvelope>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>,
+          TError,
+          Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>, TError> }
+/**
+ * For "Use my average": a month of essential spending over the last 3 whole months.
+ * @summary Suggest
+ */
+export function useEmergencyFundSuggestedEssentials<TData = Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>,
+          TError,
+          Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>, TError> }
+/**
+ * For "Use my average": a month of essential spending over the last 3 whole months.
+ * @summary Suggest
+ */
+export function useEmergencyFundSuggestedEssentials<TData = Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>, TError> }
+/**
+ * For "Use my average": a month of essential spending over the last 3 whole months.
+ * @summary Suggest
+ */
+export function useEmergencyFundSuggestedEssentials<TData = Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>, TError> } {
+
+  const queryOptions = getEmergencyFundSuggestedEssentialsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof emergencyFundSuggestedEssentials>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

@@ -5,6 +5,7 @@ from spendnice.core.rate_limit import RateLimitWindow
 from spendnice.db.base import Base
 from spendnice.modules.auth.models import AuthToken, SignInAttempts, User, UserSession
 from spendnice.modules.categories.models import CategoryRow
+from spendnice.modules.emergency_fund.models import EmergencyFund
 from spendnice.modules.preferences.models import Preferences
 from spendnice.modules.profile.models import Profile
 from spendnice.modules.transactions.models import Attachment, Transaction
@@ -15,6 +16,7 @@ __all__ = [
     "AuthToken",
     "Base",
     "CategoryRow",
+    "EmergencyFund",
     "Preferences",
     "Profile",
     "RateLimitWindow",

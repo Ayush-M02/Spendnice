@@ -8,6 +8,8 @@ MIB: Final = 1024 * 1024
 EARLIEST_TRANSACTION_DATE: Final = date(2026, 9, 1)
 MAX_TRANSACTION_PAISE: Final = 1_00_00_000 * 100  # ₹1,00,00,000
 MAX_DESCRIPTION_CHARS: Final = 140
+# Emergency fund inputs: essentials, savings and the monthly contribution.
+MAX_SAVINGS_PAISE: Final = 10_00_00_000 * 100  # ₹10,00,00,000
 # Deleted transactions can be restored (Undo) until the daily purge, this long after.
 DELETED_TRANSACTION_RETENTION: Final = timedelta(days=30)
 TRANSACTIONS_PAGE_SIZE: Final = 10

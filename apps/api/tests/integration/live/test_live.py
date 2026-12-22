@@ -329,6 +329,26 @@ async def test_every_account_write_signals_once(
     await expect_signals(client, ananya, steps, signalled)
 
 
+async def test_every_emergency_fund_write_signals_once(
+    client: AsyncClient, ananya: uuid.UUID, signalled: list[str]
+) -> None:
+    fund = {
+        "essentials": "25,000",
+        "target_months": 6,
+        "current_savings": "50,000",
+        "monthly_contribution": "5,000",
+    }
+    steps: list[tuple[str, str, dict[str, Any], int]] = [
+        ("PUT", "/api/v1/emergency-fund", {"json": fund}, 1),
+        # Auto-save sends the same values again; other devices need not refresh.
+        ("PUT", "/api/v1/emergency-fund", {"json": fund}, 0),
+        ("PUT", "/api/v1/emergency-fund", {"json": fund | {"target_months": 9}}, 1),
+        ("GET", "/api/v1/emergency-fund", {}, 0),
+        ("GET", "/api/v1/emergency-fund/suggested-essentials", {}, 0),
+    ]
+    await expect_signals(client, ananya, steps, signalled)
+
+
 async def test_every_emailed_link_signals(
     client: AsyncClient, ananya: uuid.UUID, outbox: Outbox, signalled: list[str]
 ) -> None:

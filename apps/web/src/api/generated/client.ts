@@ -25,12 +25,112 @@ import type {
 
 import { apiFetch } from '../../lib/api/fetcher';
 import type { ErrorType } from '../../lib/api/fetcher';
+export interface AllocationDetails {
+  allocated_paise: number;
+  remaining_paise: number | null;
+  is_over_allocated: boolean;
+}
+
 export interface AttachmentDetails {
   id: string;
   mime_type: string;
   size_bytes: number;
   /** Downloads the file through a link that works for 60 seconds. */
   readonly url: string;
+}
+
+export interface MonthDetails {
+  month: string;
+  date_to: string;
+  is_partial: boolean;
+  earlier_month: string | null;
+  later_month: string | null;
+}
+
+export type BudgetPeriod = typeof BudgetPeriod[keyof typeof BudgetPeriod];
+
+
+export const BudgetPeriod = {
+  monthly: 'monthly',
+  weekly: 'weekly',
+} as const;
+
+/**
+ * What is saved. Without an overall budget, its amount and start date are null.
+ */
+export interface BudgetSettingsDetails {
+  overall_amount_paise: number | null;
+  overall_period: BudgetPeriod;
+  overall_start_date: string | null;
+  category_period: BudgetPeriod;
+}
+
+export interface UsageDetails {
+  budget_paise: number;
+  spent_paise: number;
+  left_paise: number;
+  used_percent: number;
+  is_over: boolean;
+}
+
+export interface CategoryBudgetDetails {
+  category_id: string;
+  amount_paise: number;
+  usage: UsageDetails;
+}
+
+export interface SpendingAverage {
+  category_id: string;
+  average_paise: number;
+}
+
+/**
+ * Average spending a month on each expense category, for "You spent about ₹X a month".
+ */
+export interface SpendingAverages {
+  date_from: string;
+  date_to: string;
+  categories: SpendingAverage[];
+}
+
+/**
+ * Everything the Budget page's two tabs show for one month.
+ */
+export interface BudgetOverview {
+  month: MonthDetails;
+  settings: BudgetSettingsDetails;
+  spent_paise: number;
+  overall: UsageDetails | null;
+  categories: CategoryBudgetDetails[];
+  allocation: AllocationDetails;
+  averages: SpendingAverages | null;
+}
+
+export interface MonthVsActual {
+  month: string;
+  is_partial: boolean;
+  spent_paise: number;
+  overall: UsageDetails | null;
+}
+
+export interface BudgetVsActual {
+  months: MonthVsActual[];
+  categories: CategoryBudgetDetails[];
+}
+
+export interface CategoryBudgetSaved {
+  category_id: string;
+  amount_paise: number;
+}
+
+/**
+ * @minLength 1
+ * @maxLength 20
+ */
+export type RupeeAmount = string;
+
+export interface CategoryBudgetUpdate {
+  amount: RupeeAmount;
 }
 
 export type PeriodMode = typeof PeriodMode[keyof typeof PeriodMode];
@@ -120,6 +220,13 @@ export interface CategoryDetails {
  * @maxLength 20
  */
 export type CategoryId = string;
+
+/**
+ * The period every category budget's amount is for. Changing it keeps the amounts.
+ */
+export interface CategoryPeriodUpdate {
+  period: BudgetPeriod;
+}
 
 export interface CategorySpendDetails {
   category_id: string;
@@ -429,6 +536,17 @@ export interface Me {
  */
 export type Month = string;
 
+export type TransactionDate = string;
+
+/**
+ * The amount is rupee text such as "40,000", more than ₹0.
+ */
+export interface OverallBudgetUpdate {
+  amount: RupeeAmount;
+  period: BudgetPeriod;
+  start_date: TransactionDate;
+}
+
 /**
  * @pattern ^(\+?91|0)?[ -]*[6-9]([ -]*[0-9]){9}$|^$
  */
@@ -506,12 +624,6 @@ export interface ResetPasswordRequest {
   password: NewPassword;
 }
 
-/**
- * @minLength 1
- * @maxLength 20
- */
-export type RupeeAmount = string;
-
 export interface SignInRequest {
   email: Email;
   password: ExistingPassword;
@@ -547,8 +659,6 @@ export interface SuggestionDetails {
   description: string;
   category_id: string;
 }
-
-export type TransactionDate = string;
 
 export interface TransactionCreate {
   type?: ManualType;
@@ -648,6 +758,16 @@ export type WalletCategoryParams = {
   from?: string | null;
   /** A custom period's last day. */
   to?: string | null;
+};
+
+export type BudgetsGetParams = {
+  /** The month. The current one if left out. */
+  month?: Month | null;
+};
+
+export type BudgetsVsActualParams = {
+  /** The month. The current one if left out. */
+  month?: Month | null;
 };
 
 export type ExportsTransactionsCsvParams = {
@@ -4069,6 +4189,555 @@ export function useWalletCategory<TData = Awaited<ReturnType<typeof walletCatego
 
 
 
+
+export const getBudgetsGetUrl = (params?: BudgetsGetParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/budgets?${stringifiedParams}` : `/api/v1/budgets`
+}
+
+/**
+ * Budgets, spending and what is left for one month.
+ * @summary Get Budgets
+ */
+export const budgetsGet = async (params?: BudgetsGetParams, options?: Parameters<typeof apiFetch>[1]): Promise<BudgetOverview> => {
+
+  return apiFetch<BudgetOverview>(getBudgetsGetUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getBudgetsGetQueryKey = (params?: BudgetsGetParams,) => {
+    const queryKey = [
+    `/api/v1/budgets`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof budgetsGet>>, ErrorType<ErrorEnvelope>>;
+    }
+
+
+export const getBudgetsGetQueryOptions = <TData = Awaited<ReturnType<typeof budgetsGet>>, TError = ErrorType<ErrorEnvelope>>(params?: BudgetsGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof budgetsGet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getBudgetsGetQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof budgetsGet>>> = ({ signal }) => budgetsGet(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof budgetsGet>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof budgetsGet>>, TError> }
+}
+
+export type BudgetsGetQueryResult = NonNullable<Awaited<ReturnType<typeof budgetsGet>>>
+export type BudgetsGetQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * Budgets, spending and what is left for one month.
+ * @summary Get Budgets
+ */
+export function useBudgetsGet<TData = Awaited<ReturnType<typeof budgetsGet>>, TError = ErrorType<ErrorEnvelope>>(
+ params: undefined |  BudgetsGetParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof budgetsGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof budgetsGet>>,
+          TError,
+          Awaited<ReturnType<typeof budgetsGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof budgetsGet>>, TError> }
+/**
+ * Budgets, spending and what is left for one month.
+ * @summary Get Budgets
+ */
+export function useBudgetsGet<TData = Awaited<ReturnType<typeof budgetsGet>>, TError = ErrorType<ErrorEnvelope>>(
+ params?: BudgetsGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof budgetsGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof budgetsGet>>,
+          TError,
+          Awaited<ReturnType<typeof budgetsGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof budgetsGet>>, TError> }
+/**
+ * Budgets, spending and what is left for one month.
+ * @summary Get Budgets
+ */
+export function useBudgetsGet<TData = Awaited<ReturnType<typeof budgetsGet>>, TError = ErrorType<ErrorEnvelope>>(
+ params?: BudgetsGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof budgetsGet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof budgetsGet>>, TError> }
+/**
+ * Budgets, spending and what is left for one month.
+ * @summary Get Budgets
+ */
+export function useBudgetsGet<TData = Awaited<ReturnType<typeof budgetsGet>>, TError = ErrorType<ErrorEnvelope>>(
+ params?: BudgetsGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof budgetsGet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof budgetsGet>>, TError> } {
+
+  const queryOptions = getBudgetsGetQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof budgetsGet>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getBudgetsVsActualUrl = (params?: BudgetsVsActualParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/budgets/vs-actual?${stringifiedParams}` : `/api/v1/budgets/vs-actual`
+}
+
+/**
+ * Budget against spending for recent months, and for each category in the month.
+ * @summary Get Vs Actual
+ */
+export const budgetsVsActual = async (params?: BudgetsVsActualParams, options?: Parameters<typeof apiFetch>[1]): Promise<BudgetVsActual> => {
+
+  return apiFetch<BudgetVsActual>(getBudgetsVsActualUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getBudgetsVsActualQueryKey = (params?: BudgetsVsActualParams,) => {
+    const queryKey = [
+    `/api/v1/budgets/vs-actual`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof budgetsVsActual>>, ErrorType<ErrorEnvelope>>;
+    }
+
+
+export const getBudgetsVsActualQueryOptions = <TData = Awaited<ReturnType<typeof budgetsVsActual>>, TError = ErrorType<ErrorEnvelope>>(params?: BudgetsVsActualParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof budgetsVsActual>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getBudgetsVsActualQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof budgetsVsActual>>> = ({ signal }) => budgetsVsActual(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof budgetsVsActual>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof budgetsVsActual>>, TError> }
+}
+
+export type BudgetsVsActualQueryResult = NonNullable<Awaited<ReturnType<typeof budgetsVsActual>>>
+export type BudgetsVsActualQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * Budget against spending for recent months, and for each category in the month.
+ * @summary Get Vs Actual
+ */
+export function useBudgetsVsActual<TData = Awaited<ReturnType<typeof budgetsVsActual>>, TError = ErrorType<ErrorEnvelope>>(
+ params: undefined |  BudgetsVsActualParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof budgetsVsActual>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof budgetsVsActual>>,
+          TError,
+          Awaited<ReturnType<typeof budgetsVsActual>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof budgetsVsActual>>, TError> }
+/**
+ * Budget against spending for recent months, and for each category in the month.
+ * @summary Get Vs Actual
+ */
+export function useBudgetsVsActual<TData = Awaited<ReturnType<typeof budgetsVsActual>>, TError = ErrorType<ErrorEnvelope>>(
+ params?: BudgetsVsActualParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof budgetsVsActual>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof budgetsVsActual>>,
+          TError,
+          Awaited<ReturnType<typeof budgetsVsActual>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof budgetsVsActual>>, TError> }
+/**
+ * Budget against spending for recent months, and for each category in the month.
+ * @summary Get Vs Actual
+ */
+export function useBudgetsVsActual<TData = Awaited<ReturnType<typeof budgetsVsActual>>, TError = ErrorType<ErrorEnvelope>>(
+ params?: BudgetsVsActualParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof budgetsVsActual>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof budgetsVsActual>>, TError> }
+/**
+ * Budget against spending for recent months, and for each category in the month.
+ * @summary Get Vs Actual
+ */
+export function useBudgetsVsActual<TData = Awaited<ReturnType<typeof budgetsVsActual>>, TError = ErrorType<ErrorEnvelope>>(
+ params?: BudgetsVsActualParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof budgetsVsActual>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof budgetsVsActual>>, TError> } {
+
+  const queryOptions = getBudgetsVsActualQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof budgetsVsActual>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getBudgetsSaveOverallUrl = () => {
+
+
+
+
+  return `/api/v1/budgets/overall`
+}
+
+/**
+ * Set the overall budget's amount, period and start date.
+ * @summary Save Overall
+ */
+export const budgetsSaveOverall = async (overallBudgetUpdate: OverallBudgetUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<BudgetSettingsDetails> => {
+
+  return apiFetch<BudgetSettingsDetails>(getBudgetsSaveOverallUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(overallBudgetUpdate)
+  }
+);}
+
+
+
+
+
+export const getBudgetsSaveOverallMutationKey = () => ['budgetsSaveOverall'] as const;
+
+export const getBudgetsSaveOverallMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof budgetsSaveOverall>>, TError,BudgetsSaveOverallMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof budgetsSaveOverall>>, TError,BudgetsSaveOverallMutationVariables, TContext> => {
+
+const mutationKey = getBudgetsSaveOverallMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof budgetsSaveOverall>>, BudgetsSaveOverallMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  budgetsSaveOverall(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BudgetsSaveOverallMutationResult = NonNullable<Awaited<ReturnType<typeof budgetsSaveOverall>>>
+    export type BudgetsSaveOverallMutationBody = OverallBudgetUpdate
+    export type BudgetsSaveOverallMutationError = ErrorType<ErrorEnvelope>
+    export type BudgetsSaveOverallMutationVariables = {data: OverallBudgetUpdate}
+
+    /**
+ * Set the overall budget's amount, period and start date.
+ * @summary Save Overall
+ */
+export const useBudgetsSaveOverall = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof budgetsSaveOverall>>, TError,BudgetsSaveOverallMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof budgetsSaveOverall>>,
+        TError,
+        BudgetsSaveOverallMutationVariables,
+        TContext
+      > => {
+      return useMutation(getBudgetsSaveOverallMutationOptions(options), queryClient);
+    }
+
+export const getBudgetsSaveCategoryPeriodUrl = () => {
+
+
+
+
+  return `/api/v1/budgets/category-period`
+}
+
+/**
+ * Set the period all category budgets share. Their amounts stay as they are.
+ * @summary Save Category Period
+ */
+export const budgetsSaveCategoryPeriod = async (categoryPeriodUpdate: CategoryPeriodUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<BudgetSettingsDetails> => {
+
+  return apiFetch<BudgetSettingsDetails>(getBudgetsSaveCategoryPeriodUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(categoryPeriodUpdate)
+  }
+);}
+
+
+
+
+
+export const getBudgetsSaveCategoryPeriodMutationKey = () => ['budgetsSaveCategoryPeriod'] as const;
+
+export const getBudgetsSaveCategoryPeriodMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof budgetsSaveCategoryPeriod>>, TError,BudgetsSaveCategoryPeriodMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof budgetsSaveCategoryPeriod>>, TError,BudgetsSaveCategoryPeriodMutationVariables, TContext> => {
+
+const mutationKey = getBudgetsSaveCategoryPeriodMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof budgetsSaveCategoryPeriod>>, BudgetsSaveCategoryPeriodMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  budgetsSaveCategoryPeriod(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BudgetsSaveCategoryPeriodMutationResult = NonNullable<Awaited<ReturnType<typeof budgetsSaveCategoryPeriod>>>
+    export type BudgetsSaveCategoryPeriodMutationBody = CategoryPeriodUpdate
+    export type BudgetsSaveCategoryPeriodMutationError = ErrorType<ErrorEnvelope>
+    export type BudgetsSaveCategoryPeriodMutationVariables = {data: CategoryPeriodUpdate}
+
+    /**
+ * Set the period all category budgets share. Their amounts stay as they are.
+ * @summary Save Category Period
+ */
+export const useBudgetsSaveCategoryPeriod = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof budgetsSaveCategoryPeriod>>, TError,BudgetsSaveCategoryPeriodMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof budgetsSaveCategoryPeriod>>,
+        TError,
+        BudgetsSaveCategoryPeriodMutationVariables,
+        TContext
+      > => {
+      return useMutation(getBudgetsSaveCategoryPeriodMutationOptions(options), queryClient);
+    }
+
+export const getBudgetsSaveCategoryUrl = (categoryId: string,) => {
+
+
+
+
+  return `/api/v1/budgets/categories/${categoryId}`
+}
+
+/**
+ * Add or change an expense category's budget.
+ * @summary Save Category
+ */
+export const budgetsSaveCategory = async (categoryId: string,
+    categoryBudgetUpdate: CategoryBudgetUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<CategoryBudgetSaved> => {
+
+  return apiFetch<CategoryBudgetSaved>(getBudgetsSaveCategoryUrl(categoryId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(categoryBudgetUpdate)
+  }
+);}
+
+
+
+
+
+export const getBudgetsSaveCategoryMutationKey = () => ['budgetsSaveCategory'] as const;
+
+export const getBudgetsSaveCategoryMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof budgetsSaveCategory>>, TError,BudgetsSaveCategoryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof budgetsSaveCategory>>, TError,BudgetsSaveCategoryMutationVariables, TContext> => {
+
+const mutationKey = getBudgetsSaveCategoryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof budgetsSaveCategory>>, BudgetsSaveCategoryMutationVariables> = (props) => {
+          const {categoryId,data} = props ?? {};
+
+          return  budgetsSaveCategory(categoryId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BudgetsSaveCategoryMutationResult = NonNullable<Awaited<ReturnType<typeof budgetsSaveCategory>>>
+    export type BudgetsSaveCategoryMutationBody = CategoryBudgetUpdate
+    export type BudgetsSaveCategoryMutationError = ErrorType<ErrorEnvelope>
+    export type BudgetsSaveCategoryMutationVariables = {categoryId: string;data: CategoryBudgetUpdate}
+
+    /**
+ * Add or change an expense category's budget.
+ * @summary Save Category
+ */
+export const useBudgetsSaveCategory = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof budgetsSaveCategory>>, TError,BudgetsSaveCategoryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof budgetsSaveCategory>>,
+        TError,
+        BudgetsSaveCategoryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getBudgetsSaveCategoryMutationOptions(options), queryClient);
+    }
+
+export const getBudgetsDeleteCategoryUrl = (categoryId: string,) => {
+
+
+
+
+  return `/api/v1/budgets/categories/${categoryId}`
+}
+
+/**
+ * Remove a category's budget.
+ * @summary Delete Category
+ */
+export const budgetsDeleteCategory = async (categoryId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getBudgetsDeleteCategoryUrl(categoryId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getBudgetsDeleteCategoryMutationKey = () => ['budgetsDeleteCategory'] as const;
+
+export const getBudgetsDeleteCategoryMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof budgetsDeleteCategory>>, TError,BudgetsDeleteCategoryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof budgetsDeleteCategory>>, TError,BudgetsDeleteCategoryMutationVariables, TContext> => {
+
+const mutationKey = getBudgetsDeleteCategoryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof budgetsDeleteCategory>>, BudgetsDeleteCategoryMutationVariables> = (props) => {
+          const {categoryId} = props ?? {};
+
+          return  budgetsDeleteCategory(categoryId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BudgetsDeleteCategoryMutationResult = NonNullable<Awaited<ReturnType<typeof budgetsDeleteCategory>>>
+
+    export type BudgetsDeleteCategoryMutationError = ErrorType<ErrorEnvelope>
+    export type BudgetsDeleteCategoryMutationVariables = {categoryId: string}
+
+    /**
+ * Remove a category's budget.
+ * @summary Delete Category
+ */
+export const useBudgetsDeleteCategory = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof budgetsDeleteCategory>>, TError,BudgetsDeleteCategoryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof budgetsDeleteCategory>>,
+        TError,
+        BudgetsDeleteCategoryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getBudgetsDeleteCategoryMutationOptions(options), queryClient);
+    }
 
 export const getEmergencyFundGetUrl = () => {
 

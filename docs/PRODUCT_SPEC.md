@@ -178,7 +178,7 @@ When saving a transaction or import pushes a budget into `near` or `over` (it wa
 ## 7. Settings (`/settings`)
 - **Appearance:** Light, Dark, System default.
 - **Account:** Change password (current, new, confirm; min 12 chars), with the date it last changed. Email preferences: Monthly money report (on), Weekly spending digest (off), Product updates (off).
-- **Notifications:** Budget alerts on/off; Alert tone Humorous | Serious; Warn me at 70 / 80 / 90% used; Large expense alert for any single expense above ₹5,000.
+- **Notifications:** Budget alerts on/off; Alert tone Humorous | Serious; Warn me at 70 / 80 / 90% used; Large expense alert for any single expense of ₹5,000 or more.
 - **Region:** Currency ₹ INR; Date and number format DD MMM YYYY, 1,50,000 (read-only in v1).
 - **Support:** Contact us, Help and support (FAQ), Report an issue. Hidden until there is a real support address.
 - **Account actions:** Log out (confirm). Also **Export my data** and **Delete my account** (needed for DPDP compliance; delete requires password and typed confirmation).

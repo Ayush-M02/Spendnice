@@ -125,8 +125,8 @@ All routes are under `/api/v1`. Every route requires a session except the public
 1. The dialog form validates with the generated Zod schema `CreateTransactionBody`.
 2. `useApiMutation(createTransaction)` posts to `/api/v1/transactions`.
 3. Router: `CurrentUser`, rate limit, Pydantic `TransactionCreate` (extra fields forbidden).
-4. Service (one transaction): check the category matches the type, the account belongs to the user, the date is between 01 Sep 2026 and today; compute alert states before and after; insert; commit.
-5. Response: the created transaction, with `breaches` (list of budgets that just crossed a threshold) from M4. The client shows "Transaction saved" with Undo and a breach toast if needed, then `router.refresh()` so server components reload.
+4. Service (one transaction): check the category matches the type, the account belongs to the user, the date is between 01 Sep 2026 and today; take this month's budget levels through `WriteWatch.before`; insert and flush; `WriteWatch.after` compares levels and checks for a large expense (`DATA_MODEL.md` §4.5); commit.
+5. Response: `TransactionSaved`, the created transaction with `breaches` (budgets that just reached near or over, each with its toast heading and text) and `large_expense`. Editing returns the same; restore returns the plain transaction. The client shows "Transaction saved" with Undo and a breach toast if needed, then `router.refresh()` so server components reload.
 
 ### 6.2 Statement import
 ```mermaid
@@ -158,7 +158,7 @@ sequenceDiagram
 `app/(app)/wallet/page.tsx` (server component) reads the period from search params and calls `GET /api/v1/wallet/summary` via `serverApi()`. The API runs one aggregate query (sums by type and category for the period, the previous one and everything before each), passes the sums to `wallet/domain/`, and returns ready-to-draw values in paise, with the dates that the arrows lead to. The web formats and draws; it does no maths.
 
 ### 6.4 Budget alerts
-`alerts/domain/engine.py` takes budgets, month spend, the previous 3 months' over/under history, threshold and `today`, and returns alert states plus final text from `alerts/domain/copy.py` (humorous or serious per preference). The same function feeds `GET /alerts`, the bell count and breach detection after writes.
+`alerts/domain/engine.py` takes a budget, its month spend, the previous 3 months' over/under history, the threshold and the month's days (from `today`), and returns the alert state. `alerts/domain/copy.py` writes both the humorous and the serious text; `GET /alerts` sends both, with the bell count, and the web shows the one the preference picks. After a write, `alerts.BudgetWatch` compares levels (`alerts/domain/breach.py`) and sends each breach's heading with only the text in the person's tone. Both read the month through `budgets.month_usage`.
 
 ### 6.5 Live sync across devices (M2b)
 1. A service that changes user data, or ends a session, calls `notify_user_changed(session, user_id)` (`core/live_sync.py`) inside its transaction. Postgres delivers a `NOTIFY` only if that transaction commits, so a rolled-back write never signals. The worker uses the same function.

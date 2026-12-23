@@ -116,13 +116,17 @@ A receipt is the `attachments` row that points at its transaction (`attachments.
 | Column | Type | Notes |
 |---|---|---|
 | user_id | PK, FK | |
-| overall_amount_paise | bigint null | null = no overall budget yet |
-| overall_period | enum monthly, weekly | |
-| overall_start_date | date | |
-| category_period | enum monthly, weekly | Shared by all category budgets |
+| overall_amount_paise | bigint null | null = no overall budget yet. Otherwise > 0 and up to ₹1,00,00,000 (the transaction limit) |
+| overall_period | enum `budget_period` (monthly, weekly) | default monthly |
+| overall_start_date | date null | Set with the amount (null together). Not before 01 Sep 2026; may be in the future. Saved and shown; no figure uses it yet |
+| category_period | enum `budget_period` | default monthly. Shared by all category budgets; changing it keeps their amounts |
+
+No row means no overall budget and monthly periods. Category budgets do not need an overall budget.
 
 ### category_budgets
-`id`, `user_id`, `category_id` (expense categories only), `amount_paise > 0`, unique `(user_id, category_id)`.
+`id`, `user_id`, `category_id` (expense categories only, checked by the service), `amount_paise` (> 0, up to ₹1,00,00,000), `created_at`, `updated_at`, unique `(user_id, category_id)`. The amount is as entered, for `category_period`.
+
+Budgets keep no history: every month, past ones included, is worked out from today's amounts.
 
 ### emergency_funds
 `user_id` PK, `essentials_paise`, `target_months` (check in 3, 6, 9, 12; default 6), `current_savings_paise`, `monthly_contribution_paise` (amounts ≥ 0, up to ₹10,00,00,000), `updated_at`. The row is created on the first save; until then `GET /emergency-fund` returns the defaults (₹0, 6 months, ₹0, ₹0).
@@ -221,6 +225,19 @@ budgetForWeek(amount, period) =
   period = monthly → round(amount × 7 / 30.4)
 elapsedFraction(month, today) = (days from month start to min(today, month end) + 1) / daysInMonth
 ```
+`round` is half up, to the paise. `budgetForWeek` and `elapsedFraction` arrive with the alerts (§4.4), which use them.
+
+For a month (01 Sep 2026 to the current one; the current one runs to today):
+```
+spent      = exp(month)                       // per category, or all of them for overall
+left       = budget − spent                   // negative = over by −left
+usedPct    = round(spent × 100 / budget)      // whole percent, half up
+isOver     = spent > budget                   // never from the rounded percent
+allocated  = Σ budgetForMonth(category budgets)
+remaining  = overallForMonth − allocated      // negative = category budgets add up to more
+average    = round(exp(c, whole months) / n)  // to the rupee: up to 3 whole months before this one, none before Sep 2026
+```
+Budget vs actual shows up to 6 months ending with the chosen one, none before Sep 2026, and the chosen month's categories by `spent / budget`, highest first.
 
 ### 4.4 Alert state — `alerts/domain/engine.py`
 Inputs: `budget`, `spent`, `history` (was it over in each of the previous 3 months), `thresholdPct`, `elapsedFraction`, `isOverall`.

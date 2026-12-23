@@ -1,22 +1,18 @@
 """Budgets through the API: settings, category budgets, the month overview and vs actual."""
 
-import asyncio
 import datetime as dt
-import uuid
 from typing import Any
 
 import pytest
 from httpx import AsyncClient, Response
-from sqlalchemy import delete
 from tests.support import SignInAs
 
-from spendnice.core.audit import AuditEvent, ClientInfo
 from spendnice.core.dates import add_months, days_in_month, today_for, whole_months_before
-from spendnice.core.db import Database, SessionFactory
-from spendnice.modules.auth import create_user, find_user_id
-from spendnice.modules.auth.models import User
+from spendnice.core.db import SessionFactory
+from spendnice.modules.auth import find_user_id
 from spendnice.modules.budgets import repository
 from spendnice.modules.budgets.domain.amount import BudgetPeriod
+from spendnice.modules.budgets.domain.history import OverallChange, PeriodChange
 from spendnice.modules.categories import CATEGORIES_BY_ID
 from spendnice.modules.transactions import (
     NewTransaction,
@@ -29,7 +25,7 @@ URL = "/api/v1/budgets"
 OVERALL = f"{URL}/overall"
 PERIOD = f"{URL}/category-period"
 VS_ACTUAL = f"{URL}/vs-actual"
-OVERALL_BODY = {"amount": "40,000", "period": "monthly", "start_date": "2026-12-01"}
+OVERALL_BODY = {"amount": "40,000", "period": "monthly", "start_date": "2026-09-01"}
 
 
 class _India:
@@ -90,7 +86,9 @@ async def test_a_new_user_has_no_budgets(client: AsyncClient, sign_in_as: SignIn
         "overall_period": "monthly",
         "overall_start_date": None,
         "category_period": "monthly",
+        "category_budgets": [],
     }
+    assert body["category_period"] == "monthly"
     assert body["spent_paise"] == 0
     assert body["overall"] is None
     assert body["categories"] == []
@@ -109,8 +107,9 @@ async def test_saves_the_overall_budget_and_shows_the_months_figures(
     assert saved == {
         "overall_amount_paise": 40_000_00,
         "overall_period": "monthly",
-        "overall_start_date": "2026-12-01",
+        "overall_start_date": "2026-09-01",
         "category_period": "monthly",
+        "category_budgets": [],
     }
     await record(
         session_factory,
@@ -223,50 +222,127 @@ async def test_saving_the_overall_budget_keeps_the_category_period(
     assert changed["overall_amount_paise"] == 45_000_50
 
 
-async def test_two_first_saves_at_once_keep_each_others_setting(database: Database) -> None:
-    # Real connections: a shared test transaction would hide the race.
-    email = f"{uuid.uuid4()}@example.com"
-    async with database.session_factory() as session, session.begin():
-        outcome = await create_user(
-            session,
-            email=email,
-            password_hash="x",
-            client=ClientInfo(ip_hash=email, user_agent="test"),
-        )
-    user_id = outcome.user_id
-    assert user_id is not None
-
-    async def save_overall() -> None:
-        async with database.session_factory() as session, session.begin():
-            await repository.save_overall(
-                session,
-                user_id,
-                amount=40_000_00,
-                period=BudgetPeriod.MONTHLY,
-                start_date=dt.date(2026, 12, 1),
+async def save_earlier(
+    session_factory: SessionFactory,
+    *,
+    overall: OverallChange | None = None,
+    period: PeriodChange | None = None,
+    categories: tuple[tuple[str, dt.date, int | None], ...] = (),
+) -> None:
+    """Save changes dated before today, as if made then: the API saves only today's."""
+    async with session_factory() as session, session.begin():
+        user_id = await find_user_id(session, "ananya@example.com")
+        assert user_id is not None
+        if overall is not None:
+            await repository.save_overall(session, user_id, overall)
+        if period is not None:
+            await repository.save_category_period(session, user_id, period)
+        for category_id, day, amount in categories:
+            await repository.save_category_budget(
+                session, user_id, category_id, effective_on=day, amount=amount
             )
 
-    try:
-        # The period's first save holds the new row; the overall budget's waits for it, then
-        # must keep the period it finds.
-        async with database.session_factory() as first, first.begin():
-            await repository.save_category_period(first, user_id, BudgetPeriod.WEEKLY)
-            second = asyncio.create_task(save_overall())
-            await asyncio.sleep(0.3)
-            assert not second.done()
-        await second
-        async with database.session_factory() as session:
-            saved = await repository.find_settings(session, user_id)
-        assert saved is not None
-        assert (saved.overall_amount_paise, saved.category_period) == (
-            40_000_00,
-            BudgetPeriod.WEEKLY,
+
+async def test_a_change_today_leaves_last_months_budgets_as_they_were(
+    client: AsyncClient, sign_in_as: SignInAs, session_factory: SessionFactory
+) -> None:
+    await sign_in_as("Ananya Iyer")
+    await save_earlier(
+        session_factory,
+        overall=OverallChange(PREVIOUS, 10_000_00, BudgetPeriod.MONTHLY, PREVIOUS),
+        categories=(("food", PREVIOUS, 4_000_00), ("shop", PREVIOUS, 1_000_00)),
+    )
+    await record(session_factory, "ananya@example.com", (PREVIOUS, "food", 12_000))
+    ok(await client.put(OVERALL, json=OVERALL_BODY | {"amount": "20,000"}))
+    ok(await client.put(category("food"), json={"amount": "15,000"}))
+    assert (await client.delete(category("shop"))).status_code == 204
+    ok(await client.put(PERIOD, json={"period": "weekly"}))
+
+    earlier = ok(await client.get(URL, params={"month": month_key(PREVIOUS)}))
+    assert earlier["overall"]["budget_paise"] == 10_000_00
+    assert earlier["overall"]["is_over"] is True
+    assert earlier["category_period"] == "monthly"
+    assert [(c["category_id"], c["amount_paise"]) for c in earlier["categories"]] == [
+        ("food", 4_000_00),
+        ("shop", 1_000_00),
+    ]
+    assert earlier["categories"][0]["usage"]["is_over"] is True
+
+    now = ok(await client.get(URL))
+    assert now["overall"]["budget_paise"] == 20_000_00
+    assert now["category_period"] == "weekly"
+    assert [c["category_id"] for c in now["categories"]] == ["food"]
+    # The settings are what is set now, whichever month is shown.
+    assert earlier["settings"] == now["settings"]
+    assert now["settings"]["category_budgets"] == [
+        {"category_id": "food", "amount_paise": 15_000_00}
+    ]
+
+    months = ok(await client.get(VS_ACTUAL))["months"]
+    assert months[-2]["overall"]["budget_paise"] == 10_000_00
+    assert months[-1]["overall"]["budget_paise"] == 20_000_00
+
+
+async def test_a_budget_planned_for_next_month_leaves_this_one_in_force(
+    client: AsyncClient, sign_in_as: SignInAs, session_factory: SessionFactory
+) -> None:
+    await sign_in_as("Ananya Iyer")
+    await save_earlier(
+        session_factory,
+        overall=OverallChange(PREVIOUS, 30_000_00, BudgetPeriod.MONTHLY, PREVIOUS),
+    )
+    next_month = add_months(THIS, 1).isoformat()
+    saved = ok(
+        await client.put(
+            OVERALL, json=OVERALL_BODY | {"amount": "40,000", "start_date": next_month}
         )
-    finally:
-        async with database.session_factory() as session, session.begin():
-            # These commits are real, and audit events outlive the user, so clean up both.
-            await session.execute(delete(User).where(User.id == user_id))
-            await session.execute(delete(AuditEvent).where(AuditEvent.ip_hash == email))
+    )
+    assert (saved["overall_amount_paise"], saved["overall_start_date"]) == (40_000_00, next_month)
+    assert ok(await client.get(URL))["overall"]["budget_paise"] == 30_000_00
+    earlier = ok(await client.get(URL, params={"month": month_key(PREVIOUS)}))
+    assert earlier["overall"]["budget_paise"] == 30_000_00
+
+
+async def test_months_before_the_start_date_have_no_overall_budget(
+    client: AsyncClient, sign_in_as: SignInAs
+) -> None:
+    await sign_in_as("Ananya Iyer")
+    ok(await client.put(OVERALL, json=OVERALL_BODY | {"start_date": THIS.isoformat()}))
+    earlier = ok(await client.get(URL, params={"month": month_key(PREVIOUS)}))
+    assert earlier["overall"] is None
+    assert earlier["settings"]["overall_amount_paise"] == 40_000_00
+    months = ok(await client.get(VS_ACTUAL))["months"]
+    assert [m["overall"] is None for m in months] == [True] * (len(months) - 1) + [False]
+
+
+async def test_an_earlier_start_date_takes_the_budget_back(
+    client: AsyncClient, sign_in_as: SignInAs
+) -> None:
+    await sign_in_as("Ananya Iyer")
+    ok(await client.put(OVERALL, json=OVERALL_BODY | {"start_date": PREVIOUS.isoformat()}))
+    earlier = ok(await client.get(URL, params={"month": month_key(PREVIOUS)}))
+    assert earlier["overall"]["budget_paise"] == 40_000_00
+
+
+async def test_a_category_added_today_has_no_budget_in_earlier_months(
+    client: AsyncClient, sign_in_as: SignInAs
+) -> None:
+    await sign_in_as("Ananya Iyer")
+    ok(await client.put(category("food"), json={"amount": "5,000"}))
+    earlier = ok(await client.get(URL, params={"month": month_key(PREVIOUS)}))
+    assert earlier["categories"] == []
+    assert earlier["settings"]["category_budgets"] == [
+        {"category_id": "food", "amount_paise": 5_000_00}
+    ]
+
+
+async def test_saving_the_start_date_alone_is_a_change(
+    client: AsyncClient, sign_in_as: SignInAs
+) -> None:
+    await sign_in_as("Ananya Iyer")
+    ok(await client.put(OVERALL, json=OVERALL_BODY))
+    saved = ok(await client.put(OVERALL, json=OVERALL_BODY | {"start_date": THIS.isoformat()}))
+    assert saved["overall_start_date"] == THIS.isoformat()
 
 
 async def test_editing_and_removing_a_category_budget(
@@ -452,7 +528,8 @@ async def test_vs_actual_by_month_and_by_category(
 
     earlier = ok(await client.get(VS_ACTUAL, params={"month": month_key(PREVIOUS)}))
     assert earlier["months"][-1]["month"] == PREVIOUS.isoformat()
-    assert [c["category_id"] for c in earlier["categories"]] == ["food", "shop", "ent"]
+    # Added today, so not budgets of last month.
+    assert earlier["categories"] == []
 
 
 async def test_vs_actual_without_an_overall_budget(

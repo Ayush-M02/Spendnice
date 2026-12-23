@@ -24,12 +24,16 @@ class OverallBudgetUpdate(_Input):
     amount: RupeeAmount
     period: BudgetPeriod
     # The same rules as a transaction's date: given, and not before 01 Sep 2026. It may be in
-    # the future. It is kept and shown, but no figure depends on it yet.
+    # the future: the budget before it stays in force until then. A first budget with an
+    # earlier start date also covers the months between it and the save.
     start_date: TransactionDate
 
 
 class CategoryPeriodUpdate(_Input):
-    """The period every category budget's amount is for. Changing it keeps the amounts."""
+    """The period every category budget's amount is for. Changing it keeps the amounts.
+
+    Like every budget change, it applies from the month it is saved in; earlier months keep
+    the period they had."""
 
     period: BudgetPeriod
 
@@ -53,18 +57,26 @@ class UsageDetails(_Response):
     is_over: bool
 
 
+class CategoryBudgetSaved(_Response):
+    category_id: str
+    amount_paise: int
+
+
 class BudgetSettingsDetails(_Response):
-    """What is saved. Without an overall budget, its amount and start date are null."""
+    """The latest save of each, for the forms. Without an overall budget, its amount and start
+    date are null. A save is dated today: it never changes an earlier month."""
 
     overall_amount_paise: int | None
     overall_period: BudgetPeriod
     overall_start_date: dt.date | None
     category_period: BudgetPeriod
+    # Registry order. "Add category budget" offers the expense categories not listed here.
+    category_budgets: list[CategoryBudgetSaved]
 
 
 class CategoryBudgetDetails(_Response):
     category_id: str
-    # As entered, for the shared category period.
+    # As entered, for the month's category period.
     amount_paise: int
     usage: UsageDetails
 
@@ -108,8 +120,10 @@ class BudgetOverview(BaseModel):
     settings: BudgetSettingsDetails
     # Total expenses in the month. Transfers are not expenses.
     spent_paise: int
-    # Null without an overall budget.
+    # The month's own budgets, as saved by its end. Null without an overall budget then.
     overall: UsageDetails | None
+    # The period the month's category amounts are for ("Budget / week").
+    category_period: BudgetPeriod
     # Largest monthly budget first.
     categories: list[CategoryBudgetDetails]
     allocation: AllocationDetails
@@ -121,7 +135,7 @@ class MonthVsActual(_Response):
     month: dt.date
     is_partial: bool
     spent_paise: int
-    # Null without an overall budget.
+    # Against the month's own budget. Null if it had none.
     overall: UsageDetails | None
 
 
@@ -130,8 +144,3 @@ class BudgetVsActual(BaseModel):
     months: list[MonthVsActual]
     # The chosen month's category budgets, most used first.
     categories: list[CategoryBudgetDetails]
-
-
-class CategoryBudgetSaved(BaseModel):
-    category_id: str
-    amount_paise: int

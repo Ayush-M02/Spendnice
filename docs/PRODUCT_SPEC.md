@@ -166,11 +166,14 @@ Serious copy:
 - repeat: "{c} has gone over budget in {h} of the last 3 months. Consider reviewing recurring spends or adjusting this budget."
 - pace: "{c} spending is ahead of pace and is projected to reach its limit around {date}."
 - ok: "{c} is on track: {p}% used, {r} remaining."
+- closed month that ended in `near`: "{c} closed the month at {p}% of budget ({s} of {b})."
 
-Placeholders: `{c}` category name (or "overall"), `{p}` % used, `{s}` spent, `{b}` budget, `{r}` remaining, `{x}` over by, `{d}` days left, `{h}` months over, `{date}` projected crossing date (`DD MMM`).
+Placeholders: `{c}` category name (or "overall"), `{p}` % used, `{s}` spent, `{b}` budget, `{r}` remaining, `{x}` over by, `{d}` days left (written "1 day" or "{d} days"), `{h}` months over, `{date}` projected crossing date (`DD MMM`).
 
 ### 6.5 Breach notification
-When saving a transaction or import pushes a budget into `near` or `over` (it was not before), show a toast immediately ("Food & Dining just crossed its budget") with a link to Budget. The bell keeps the count of non-ok alerts for the current month.
+When saving a transaction or import pushes a budget into `near` or `over` (it was not before), show a toast immediately with a link to Budget. The API sends each one's heading and text, in the person's alert tone: "Food & Dining just crossed its budget" or "Food & Dining budget at 84%" (overall: "You just crossed your overall budget", "Overall budget at 80%"), then the alert's comment. Not on delete or Undo. The bell keeps the count of non-ok alerts for the current month.
+
+**Large expense:** saving an expense of ₹5,000 or more (or editing one up to it), with Settings › Large expense alert on, also shows "Large expense: ₹12,000" — "₹12,000 on Shopping. You asked to hear about any single expense of ₹5,000 or more."
 
 ## 7. Settings (`/settings`)
 - **Appearance:** Light, Dark, System default.

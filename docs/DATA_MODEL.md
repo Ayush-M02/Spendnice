@@ -220,7 +220,7 @@ budgetForWeek(amount, period) =
   period = monthly → round(amount × 7 / 30.4)
 elapsedFraction(month, today) = (days from month start to min(today, month end) + 1) / daysInMonth
 ```
-`round` is half up, to the paise. `budgetForWeek` and `elapsedFraction` arrive with the alerts (§4.4), which use them.
+`round` is half up, to the paise. Every figure is for a month, so `budgetForWeek` is not built; `elapsedFraction` is `alerts/domain/engine.py`'s `month_days` (elapsed days / days in the month).
 
 Which budget a month uses — `budgets/domain/history.py`. `inEffect(changes, day)` = the latest change saved on or before `day`; `monthEnd` = the month's last day (not capped at today):
 ```
@@ -257,12 +257,18 @@ else if elapsed < 1 and spent > 0 and !isOverall
 else                          → 'ok'
 closedNearMiss = elapsed ≥ 1 and state = 'near'   // uses the "Close call!" copy
 projectedCross = monthStart + ceil(budget / (spent / elapsedDays)) − 1 day
-copyIndex      = hash(budgetId + monthKey) mod templates.length
+copyIndex      = hash(key + monthKey) mod templates.length   // key: "overall" or the category id; monthKey "2026-12"
+                 hash = 7, then for each character: (hash × 31 + code) mod 2³²   // the design's, stable across restarts
 ```
-Sort order for display: repeat, over, near, pace, ok.
+All comparisons are in integers: `spent × 100 ≥ threshold × budget`, pace is `spent × days × 10 > budget × 11 × elapsedDays`, and the crossing date uses an integer ceiling. `p` in the copy is `usedPct` (§4.3).
+
+Sort order for display: repeat, over, near, pace, ok; then the overall budget, then categories in registry order. With alerts off, `GET /alerts` returns none and a count of 0.
 
 ### 4.5 Breach detection — `alerts/domain/breach.py`
-Compute states for the current month before and after a write. Report each budget whose state moved from `ok`/`pace` to `near`, `over` or `repeat`, or from `near` to `over`/`repeat`. Also report a large single expense if `amount ≥ large_expense_paise` and the alert is on.
+Compare each current-month budget's **level** before and after the write, in the same database transaction: `over` (spent > budget), `near` (spent × 100 ≥ threshold × budget) or `under`. Report each budget whose level rose to `near` or `over`, with its state and text after the write. Levels, not states: with 2+ months over, a budget is already `repeat` at 85%, and going over would otherwise never be reported. A backdated write leaves this month's levels as they were, so it reports nothing.
+
+- Only when budget alerts are on. Only for creating and editing a transaction (and the import commit, M5); not for delete, restore (Undo would warn again about what it undoes) or budget saves.
+- Large expense: an expense of `≥ large_expense_paise` that was not one before (new, smaller, or not an expense), when the large expense alert is on, whether or not budget alerts are on. Not on restore.
 
 ### 4.6 Emergency fund — `emergency_fund/domain/calc.py`
 ```

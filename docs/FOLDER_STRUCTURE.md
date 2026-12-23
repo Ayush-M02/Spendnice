@@ -98,7 +98,7 @@ spendnice/
 │   │   │   ├── wallet/
 │   │   │   │   └── domain/          # period.py, kpis.py, category_detail.py
 │   │   │   ├── budgets/
-│   │   │   │   └── domain/          # amount.py (budget for a month, usage, allocation, averages); months come from wallet's period.py
+│   │   │   │   └── domain/          # amount.py (budget for a month, usage, allocation, averages), history.py (which saved budget a month uses); months come from wallet's period.py
 │   │   │   ├── alerts/
 │   │   │   │   └── domain/          # engine.py, copy.py, breach.py
 │   │   │   ├── emergency_fund/
@@ -205,7 +205,7 @@ spendnice/
 | Python tests | `test_<thing>.py`, mirroring `src` | `tests/unit/alerts/test_engine.py` |
 | React component files | PascalCase | `SpendDonut.tsx` |
 | Other TS files | kebab-case | `report-error.ts` |
-| DB tables and columns | snake_case, plural tables | `category_budgets.amount_paise` |
+| DB tables and columns | snake_case, plural tables | `category_budget_changes.amount_paise` |
 | JSON fields in the API | snake_case (Orval keeps them; do not remap) | `amount_paise` |
 | API paths | plural nouns, kebab-case, `/api/v1` | `/api/v1/emergency-fund` |
 | Tasks | `module.verb` | `imports.extract` |

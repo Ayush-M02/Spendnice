@@ -112,21 +112,16 @@ Indexes: `(user_id, date desc) where deleted_at is null`, `(user_id, category_id
 
 A receipt is the `attachments` row that points at its transaction (`attachments.transaction_id`).
 
-### budget_settings
-| Column | Type | Notes |
-|---|---|---|
-| user_id | PK, FK | |
-| overall_amount_paise | bigint null | null = no overall budget yet. Otherwise > 0 and up to ₹1,00,00,000 (the transaction limit) |
-| overall_period | enum `budget_period` (monthly, weekly) | default monthly |
-| overall_start_date | date null | Set with the amount (null together). Not before 01 Sep 2026; may be in the future. Saved and shown; no figure uses it yet |
-| category_period | enum `budget_period` | default monthly. Shared by all category budgets; changing it keeps their amounts |
+### Budget changes
+Every budget change is kept with `effective_on`, the user's date when it was saved; a second save that day replaces that day's row. What is set now is each table's latest row. A month uses the rows in effect at its end (§4.3), so earlier months keep the budgets they had. Category budgets do not need an overall budget.
 
-No row means no overall budget and monthly periods. Category budgets do not need an overall budget.
+**overall_budget_changes**: `user_id` + `effective_on` (PK), `amount_paise` (> 0, up to ₹1,00,00,000, the transaction limit), `period` (enum `budget_period`: monthly, weekly), `start_date` (not before 01 Sep 2026; may be in the future; only the latest row's counts).
 
-### category_budgets
-`id`, `user_id`, `category_id` (expense categories only, checked by the service), `amount_paise` (> 0, up to ₹1,00,00,000), `created_at`, `updated_at`, unique `(user_id, category_id)`. The amount is as entered, for `category_period`.
+**category_period_changes**: `user_id` + `effective_on` (PK), `period`. The period every category budget's amount is for; monthly before the first row. Changing it keeps the amounts.
 
-Budgets keep no history: every month, past ones included, is worked out from today's amounts.
+**category_budget_changes**: `user_id` + `category_id` + `effective_on` (PK), `amount_paise` (null = removed that day; otherwise > 0, up to ₹1,00,00,000). Expense categories only, checked by the service. The amount is as entered, for the month's category period.
+
+Replaced `budget_settings` and `category_budgets` on 23 Dec 2026, which kept only the current values.
 
 ### emergency_funds
 `user_id` PK, `essentials_paise`, `target_months` (check in 3, 6, 9, 12; default 6), `current_savings_paise`, `monthly_contribution_paise` (amounts ≥ 0, up to ₹10,00,00,000), `updated_at`. The row is created on the first save; until then `GET /emergency-fund` returns the defaults (₹0, 6 months, ₹0, ₹0).
@@ -227,6 +222,16 @@ elapsedFraction(month, today) = (days from month start to min(today, month end) 
 ```
 `round` is half up, to the paise. `budgetForWeek` and `elapsedFraction` arrive with the alerts (§4.4), which use them.
 
+Which budget a month uses — `budgets/domain/history.py`. `inEffect(changes, day)` = the latest change saved on or before `day`; `monthEnd` = the month's last day (not capped at today):
+```
+overall(month)  = none if nothing saved, or monthEnd < latest.start_date
+                  else inEffect(overall, monthEnd)
+                  ?? inEffect(overall, end of the first change's month)   // start date before the first save
+categoryPeriod(month) = inEffect(periods, monthEnd).period ?? monthly
+category(c, month)    = inEffect(changes of c, monthEnd).amount        // none before it was added, or once removed
+```
+A change saved during a month covers the whole month. Saves are always dated today, so they change the current month and later ones, never earlier ones.
+
 For a month, chosen and bounded as the Wallet View's month filter (§4.1: 01 Sep 2026 to the current one, which runs to today):
 ```
 spent      = exp(month)                       // per category, or all of them for overall
@@ -240,7 +245,7 @@ average    = round(exp(c, whole months) / n)  // to the rupee: up to 3 whole mon
 Budget vs actual shows up to 6 months ending with the chosen one, none before Sep 2026, and the chosen month's categories by `spent / budget`, highest first.
 
 ### 4.4 Alert state — `alerts/domain/engine.py`
-Inputs: `budget`, `spent`, `history` (was it over in each of the previous 3 months), `thresholdPct`, `elapsedFraction`, `isOverall`.
+Inputs: `budget`, `spent`, `history` (was it over in each of the previous 3 months), `thresholdPct`, `elapsedFraction`, `isOverall`. Each earlier month is judged against its own budget (§4.3); a month without one counts as not over.
 ```
 p        = spent / budget
 overCount= number of true in history

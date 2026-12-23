@@ -122,6 +122,8 @@ The receipt uploads after the transaction is saved. If it fails, the transaction
 
 Header: month stepper (previous / next month, cannot go past current month). Red banner when any budget has crossed its limit: "{names} has crossed the limit".
 
+Budgets keep their history. Each month shows the budgets it had: a change applies from the month it is saved in, and earlier months keep theirs. So saving, editing and removing happen on the current month; an earlier month shows its budgets read-only, with a link back to this month. The overall budget counts from its **Start date**: a month that ends before it has none, and a start date earlier than the first save takes that budget back to it. A category budget counts from the month it was added.
+
 ### 6.1 Overall budget tab (default)
 - Form: **Amount** (₹), **Period** (Monthly | Weekly), **Start date**. Save button.
 - 3 KPIs: **Budget** (for the month), **Spent**, **Left** (or **Over** in red). No utilisation % and no meter.

@@ -7,6 +7,7 @@ from spendnice.core.urls import API_PREFIX
 from spendnice.modules import (
     account,
     auth,
+    budgets,
     categories,
     emergency_fund,
     exports,
@@ -39,6 +40,7 @@ api_router.include_router(categories.router)
 api_router.include_router(transactions.router)
 api_router.include_router(transactions.attachments_router)
 api_router.include_router(wallet.router)
+api_router.include_router(budgets.router)
 api_router.include_router(emergency_fund.router)
 api_router.include_router(exports.router)
 api_router.include_router(live.router)

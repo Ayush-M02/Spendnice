@@ -54,3 +54,15 @@ def format_date(day: date) -> str:
 def format_day_month(day: date) -> str:
     """Format as `11 Dec`, for copy the API writes. Not locale dependent."""
     return f"{day.day:02d} {_MONTHS[day.month - 1]}"
+
+
+def add_months(day: date, months: int) -> date:
+    """Return the first day of the month `months` after (or before) the one containing `day`."""
+    index = day.year * 12 + day.month - 1 + months
+    return date(index // 12, index % 12 + 1, 1)
+
+
+def whole_months_before(today: date, count: int) -> tuple[date, date]:
+    """Return the first day of `count` whole months before this one, and the last day of the
+    month before this one."""
+    return add_months(today, -count), today.replace(day=1) - timedelta(days=1)

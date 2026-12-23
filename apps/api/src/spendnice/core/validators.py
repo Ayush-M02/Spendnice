@@ -222,3 +222,20 @@ type TransactionDate = Annotated[
     AfterValidator(_transaction_date),
     WithJsonSchema({"type": "string", "format": "date"}),
 ]
+
+
+_MONTH_PATTERN = r"^[0-9]{4}-(0[1-9]|1[0-2])$"
+
+
+def _month(value: object) -> object:
+    if not isinstance(value, str) or re.fullmatch(_MONTH_PATTERN, value) is None:
+        raise ValueError(FieldMessage.DATE_MISSING)
+    return f"{value}-01"
+
+
+# "2026-12", as the first day of that month.
+type Month = Annotated[
+    date,
+    BeforeValidator(_month),
+    WithJsonSchema({"type": "string", "pattern": _MONTH_PATTERN, "examples": ["2026-12"]}),
+]

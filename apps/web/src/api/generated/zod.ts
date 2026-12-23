@@ -783,6 +783,177 @@ export const WalletCategoryResponse = zod.object({
 
 
 /**
+ * Budgets, spending and what is left for one month.
+ * @summary Get Budgets
+ */
+export const budgetsGetQueryMonthOneRegExp = new RegExp('^[0-9]{4}-(0[1-9]|1[0-2])$');
+
+
+export const BudgetsGetQueryParams = zod.object({
+  "month": zod.union([zod.string().regex(budgetsGetQueryMonthOneRegExp),zod.null()]).optional().describe('The month. The current one if left out.')
+})
+
+export const BudgetsGetResponse = zod.object({
+  "month": zod.object({
+  "month": zod.iso.date(),
+  "date_to": zod.iso.date(),
+  "is_partial": zod.boolean(),
+  "earlier_month": zod.union([zod.iso.date(),zod.null()]),
+  "later_month": zod.union([zod.iso.date(),zod.null()])
+}),
+  "settings": zod.object({
+  "overall_amount_paise": zod.union([zod.int(),zod.null()]),
+  "overall_period": zod.enum(['monthly', 'weekly']),
+  "overall_start_date": zod.union([zod.iso.date(),zod.null()]),
+  "category_period": zod.enum(['monthly', 'weekly'])
+}).describe('What is saved. Without an overall budget, its amount and start date are null.'),
+  "spent_paise": zod.int(),
+  "overall": zod.union([zod.object({
+  "budget_paise": zod.int(),
+  "spent_paise": zod.int(),
+  "left_paise": zod.int(),
+  "used_percent": zod.int(),
+  "is_over": zod.boolean()
+}),zod.null()]),
+  "categories": zod.array(zod.object({
+  "category_id": zod.string(),
+  "amount_paise": zod.int(),
+  "usage": zod.object({
+  "budget_paise": zod.int(),
+  "spent_paise": zod.int(),
+  "left_paise": zod.int(),
+  "used_percent": zod.int(),
+  "is_over": zod.boolean()
+})
+})),
+  "allocation": zod.object({
+  "allocated_paise": zod.int(),
+  "remaining_paise": zod.union([zod.int(),zod.null()]),
+  "is_over_allocated": zod.boolean()
+}),
+  "averages": zod.union([zod.object({
+  "date_from": zod.iso.date(),
+  "date_to": zod.iso.date(),
+  "categories": zod.array(zod.object({
+  "category_id": zod.string(),
+  "average_paise": zod.int()
+}))
+}).describe('Average spending a month on each expense category, for "You spent about ₹X a month".'),zod.null()])
+}).describe('Everything the Budget page\'s two tabs show for one month.')
+
+
+/**
+ * Budget against spending for recent months, and for each category in the month.
+ * @summary Get Vs Actual
+ */
+export const budgetsVsActualQueryMonthOneRegExp = new RegExp('^[0-9]{4}-(0[1-9]|1[0-2])$');
+
+
+export const BudgetsVsActualQueryParams = zod.object({
+  "month": zod.union([zod.string().regex(budgetsVsActualQueryMonthOneRegExp),zod.null()]).optional().describe('The month. The current one if left out.')
+})
+
+export const BudgetsVsActualResponse = zod.object({
+  "months": zod.array(zod.object({
+  "month": zod.iso.date(),
+  "is_partial": zod.boolean(),
+  "spent_paise": zod.int(),
+  "overall": zod.union([zod.object({
+  "budget_paise": zod.int(),
+  "spent_paise": zod.int(),
+  "left_paise": zod.int(),
+  "used_percent": zod.int(),
+  "is_over": zod.boolean()
+}),zod.null()])
+})),
+  "categories": zod.array(zod.object({
+  "category_id": zod.string(),
+  "amount_paise": zod.int(),
+  "usage": zod.object({
+  "budget_paise": zod.int(),
+  "spent_paise": zod.int(),
+  "left_paise": zod.int(),
+  "used_percent": zod.int(),
+  "is_over": zod.boolean()
+})
+}))
+})
+
+
+/**
+ * Set the overall budget's amount, period and start date.
+ * @summary Save Overall
+ */
+export const budgetsSaveOverallBodyAmountMin = 1;
+export const budgetsSaveOverallBodyAmountMax = 20;
+
+
+
+export const BudgetsSaveOverallBody = zod.object({
+  "amount": zod.string().min(budgetsSaveOverallBodyAmountMin).max(budgetsSaveOverallBodyAmountMax),
+  "period": zod.enum(['monthly', 'weekly']),
+  "start_date": zod.iso.date()
+}).describe('The amount is rupee text such as "40,000", more than ₹0.')
+
+export const BudgetsSaveOverallResponse = zod.object({
+  "overall_amount_paise": zod.union([zod.int(),zod.null()]),
+  "overall_period": zod.enum(['monthly', 'weekly']),
+  "overall_start_date": zod.union([zod.iso.date(),zod.null()]),
+  "category_period": zod.enum(['monthly', 'weekly'])
+}).describe('What is saved. Without an overall budget, its amount and start date are null.')
+
+
+/**
+ * Set the period all category budgets share. Their amounts stay as they are.
+ * @summary Save Category Period
+ */
+export const BudgetsSaveCategoryPeriodBody = zod.object({
+  "period": zod.enum(['monthly', 'weekly'])
+}).describe('The period every category budget\'s amount is for. Changing it keeps the amounts.')
+
+export const BudgetsSaveCategoryPeriodResponse = zod.object({
+  "overall_amount_paise": zod.union([zod.int(),zod.null()]),
+  "overall_period": zod.enum(['monthly', 'weekly']),
+  "overall_start_date": zod.union([zod.iso.date(),zod.null()]),
+  "category_period": zod.enum(['monthly', 'weekly'])
+}).describe('What is saved. Without an overall budget, its amount and start date are null.')
+
+
+/**
+ * Add or change an expense category's budget.
+ * @summary Save Category
+ */
+export const BudgetsSaveCategoryParams = zod.object({
+  "category_id": zod.string()
+})
+
+export const budgetsSaveCategoryBodyAmountMin = 1;
+export const budgetsSaveCategoryBodyAmountMax = 20;
+
+
+
+export const BudgetsSaveCategoryBody = zod.object({
+  "amount": zod.string().min(budgetsSaveCategoryBodyAmountMin).max(budgetsSaveCategoryBodyAmountMax)
+})
+
+export const BudgetsSaveCategoryResponse = zod.object({
+  "category_id": zod.string(),
+  "amount_paise": zod.int()
+})
+
+
+/**
+ * Remove a category's budget.
+ * @summary Delete Category
+ */
+export const BudgetsDeleteCategoryParams = zod.object({
+  "category_id": zod.string()
+})
+
+export const BudgetsDeleteCategoryResponse = zod.void()
+
+
+/**
  * The calculator's inputs (the defaults until first saved) and their result.
  * @summary Get Fund
  */

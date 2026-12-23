@@ -98,7 +98,7 @@ Only for one of these reasons:
 | Reason | Example |
 |---|---|
 | **Translate** a library error into an `AppError` with context | `except InvalidFileException as exc: raise StatementImportError("xlsx unreadable", code=ErrorCode.IMPORT_NO_ROWS) from exc` |
-| **Translate a known DB error** | `IntegrityError` on `uq_category_budgets_user_category` → `ConflictError` |
+| **Translate a known DB error** | `IntegrityError` when the same Google account signs in twice at once → `GoogleSignInError` (`account/service.py`). Prefer an upsert (`ON CONFLICT`) where the write can simply merge, as budgets do |
 | **Recover** with a real fallback | Bank adapter fails → generic parser, log `warn` |
 | **Clean up** a resource | `try: ... finally: await storage.delete(key)` for statements; temp files with `with` / `TemporaryDirectory` |
 | **Isolate** one item in a batch | One bad statement row becomes `status=review`; the rest continue |

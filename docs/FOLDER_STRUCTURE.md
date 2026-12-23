@@ -98,7 +98,7 @@ spendnice/
 │   │   │   ├── wallet/
 │   │   │   │   └── domain/          # period.py, kpis.py, category_detail.py
 │   │   │   ├── budgets/
-│   │   │   │   └── domain/          # amount.py (budget for month/week, elapsed fraction)
+│   │   │   │   └── domain/          # amount.py (budget for a month, usage, allocation, averages); months come from wallet's period.py
 │   │   │   ├── alerts/
 │   │   │   │   └── domain/          # engine.py, copy.py, breach.py
 │   │   │   ├── emergency_fund/

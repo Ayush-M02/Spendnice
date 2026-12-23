@@ -349,6 +349,28 @@ async def test_every_emergency_fund_write_signals_once(
     await expect_signals(client, ananya, steps, signalled)
 
 
+async def test_every_budget_write_signals_once(
+    client: AsyncClient, ananya: uuid.UUID, signalled: list[str]
+) -> None:
+    overall = {"amount": "40,000", "period": "monthly", "start_date": "2026-12-01"}
+    food = "/api/v1/budgets/categories/food"
+    steps: list[tuple[str, str, dict[str, Any], int]] = [
+        ("PUT", "/api/v1/budgets/overall", {"json": overall}, 1),
+        # The same values again change nothing; other devices need not refresh.
+        ("PUT", "/api/v1/budgets/overall", {"json": overall}, 0),
+        ("PUT", "/api/v1/budgets/overall", {"json": overall | {"period": "weekly"}}, 1),
+        ("PUT", "/api/v1/budgets/category-period", {"json": {"period": "weekly"}}, 1),
+        ("PUT", "/api/v1/budgets/category-period", {"json": {"period": "weekly"}}, 0),
+        ("PUT", food, {"json": {"amount": "5,000"}}, 1),
+        ("PUT", food, {"json": {"amount": "5,000"}}, 0),
+        ("PUT", food, {"json": {"amount": "6,000"}}, 1),
+        ("DELETE", food, {}, 1),
+        ("GET", "/api/v1/budgets", {}, 0),
+        ("GET", "/api/v1/budgets/vs-actual", {}, 0),
+    ]
+    await expect_signals(client, ananya, steps, signalled)
+
+
 async def test_every_emailed_link_signals(
     client: AsyncClient, ananya: uuid.UUID, outbox: Outbox, signalled: list[str]
 ) -> None:

@@ -2027,6 +2027,341 @@
         }
       }
     },
+    "/api/v1/budgets": {
+      "get": {
+        "tags": [
+          "budgets"
+        ],
+        "summary": "Get Budgets",
+        "description": "Budgets, spending and what is left for one month.",
+        "operationId": "budgets_get",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Month"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The month. The current one if left out.",
+              "title": "Month"
+            },
+            "description": "The month. The current one if left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetOverview"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/budgets/vs-actual": {
+      "get": {
+        "tags": [
+          "budgets"
+        ],
+        "summary": "Get Vs Actual",
+        "description": "Budget against spending for recent months, and for each category in the month.",
+        "operationId": "budgets_vs_actual",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Month"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The month. The current one if left out.",
+              "title": "Month"
+            },
+            "description": "The month. The current one if left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetVsActual"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/budgets/overall": {
+      "put": {
+        "tags": [
+          "budgets"
+        ],
+        "summary": "Save Overall",
+        "description": "Set the overall budget's amount, period and start date.",
+        "operationId": "budgets_save_overall",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OverallBudgetUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetSettingsDetails"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/budgets/category-period": {
+      "put": {
+        "tags": [
+          "budgets"
+        ],
+        "summary": "Save Category Period",
+        "description": "Set the period all category budgets share. Their amounts stay as they are.",
+        "operationId": "budgets_save_category_period",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryPeriodUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetSettingsDetails"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/budgets/categories/{category_id}": {
+      "put": {
+        "tags": [
+          "budgets"
+        ],
+        "summary": "Save Category",
+        "description": "Add or change an expense category's budget.",
+        "operationId": "budgets_save_category",
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Category Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryBudgetUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryBudgetSaved"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "budgets"
+        ],
+        "summary": "Delete Category",
+        "description": "Remove a category's budget.",
+        "operationId": "budgets_delete_category",
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Category Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/emergency-fund": {
       "get": {
         "tags": [
@@ -2332,6 +2667,36 @@
   },
   "components": {
     "schemas": {
+      "AllocationDetails": {
+        "properties": {
+          "allocated_paise": {
+            "type": "integer",
+            "title": "Allocated Paise"
+          },
+          "remaining_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Paise"
+          },
+          "is_over_allocated": {
+            "type": "boolean",
+            "title": "Is Over Allocated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "allocated_paise",
+          "remaining_paise",
+          "is_over_allocated"
+        ],
+        "title": "AllocationDetails"
+      },
       "AttachmentDetails": {
         "properties": {
           "id": {
@@ -2362,6 +2727,189 @@
           "url"
         ],
         "title": "AttachmentDetails"
+      },
+      "BudgetOverview": {
+        "properties": {
+          "month": {
+            "$ref": "#/components/schemas/MonthDetails"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/BudgetSettingsDetails"
+          },
+          "spent_paise": {
+            "type": "integer",
+            "title": "Spent Paise"
+          },
+          "overall": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UsageDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryBudgetDetails"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "allocation": {
+            "$ref": "#/components/schemas/AllocationDetails"
+          },
+          "averages": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpendingAverages"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "settings",
+          "spent_paise",
+          "overall",
+          "categories",
+          "allocation",
+          "averages"
+        ],
+        "title": "BudgetOverview",
+        "description": "Everything the Budget page's two tabs show for one month."
+      },
+      "BudgetPeriod": {
+        "type": "string",
+        "enum": [
+          "monthly",
+          "weekly"
+        ],
+        "title": "BudgetPeriod"
+      },
+      "BudgetSettingsDetails": {
+        "properties": {
+          "overall_amount_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall Amount Paise"
+          },
+          "overall_period": {
+            "$ref": "#/components/schemas/BudgetPeriod"
+          },
+          "overall_start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall Start Date"
+          },
+          "category_period": {
+            "$ref": "#/components/schemas/BudgetPeriod"
+          }
+        },
+        "type": "object",
+        "required": [
+          "overall_amount_paise",
+          "overall_period",
+          "overall_start_date",
+          "category_period"
+        ],
+        "title": "BudgetSettingsDetails",
+        "description": "What is saved. Without an overall budget, its amount and start date are null."
+      },
+      "BudgetVsActual": {
+        "properties": {
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/MonthVsActual"
+            },
+            "type": "array",
+            "title": "Months"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryBudgetDetails"
+            },
+            "type": "array",
+            "title": "Categories"
+          }
+        },
+        "type": "object",
+        "required": [
+          "months",
+          "categories"
+        ],
+        "title": "BudgetVsActual"
+      },
+      "CategoryBudgetDetails": {
+        "properties": {
+          "category_id": {
+            "type": "string",
+            "title": "Category Id"
+          },
+          "amount_paise": {
+            "type": "integer",
+            "title": "Amount Paise"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/UsageDetails"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_id",
+          "amount_paise",
+          "usage"
+        ],
+        "title": "CategoryBudgetDetails"
+      },
+      "CategoryBudgetSaved": {
+        "properties": {
+          "category_id": {
+            "type": "string",
+            "title": "Category Id"
+          },
+          "amount_paise": {
+            "type": "integer",
+            "title": "Amount Paise"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_id",
+          "amount_paise"
+        ],
+        "title": "CategoryBudgetSaved"
+      },
+      "CategoryBudgetUpdate": {
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/RupeeAmount"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "amount"
+        ],
+        "title": "CategoryBudgetUpdate"
       },
       "CategoryDetail": {
         "properties": {
@@ -2466,6 +3014,20 @@
       "CategoryId": {
         "type": "string",
         "maxLength": 20
+      },
+      "CategoryPeriodUpdate": {
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/BudgetPeriod"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "period"
+        ],
+        "title": "CategoryPeriodUpdate",
+        "description": "The period every category budget's amount is for. Changing it keeps the amounts."
       },
       "CategorySpendDetails": {
         "properties": {
@@ -3092,6 +3654,92 @@
           "2026-12"
         ]
       },
+      "MonthDetails": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "format": "date",
+            "title": "Month"
+          },
+          "date_to": {
+            "type": "string",
+            "format": "date",
+            "title": "Date To"
+          },
+          "is_partial": {
+            "type": "boolean",
+            "title": "Is Partial"
+          },
+          "earlier_month": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earlier Month"
+          },
+          "later_month": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Later Month"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "date_to",
+          "is_partial",
+          "earlier_month",
+          "later_month"
+        ],
+        "title": "MonthDetails"
+      },
+      "MonthVsActual": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "format": "date",
+            "title": "Month"
+          },
+          "is_partial": {
+            "type": "boolean",
+            "title": "Is Partial"
+          },
+          "spent_paise": {
+            "type": "integer",
+            "title": "Spent Paise"
+          },
+          "overall": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UsageDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "is_partial",
+          "spent_paise",
+          "overall"
+        ],
+        "title": "MonthVsActual"
+      },
       "NewPassword": {
         "type": "string",
         "maxLength": 128,
@@ -3104,6 +3752,28 @@
           "check_email",
           "sign_in"
         ]
+      },
+      "OverallBudgetUpdate": {
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/RupeeAmount"
+          },
+          "period": {
+            "$ref": "#/components/schemas/BudgetPeriod"
+          },
+          "start_date": {
+            "$ref": "#/components/schemas/TransactionDate"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "amount",
+          "period",
+          "start_date"
+        ],
+        "title": "OverallBudgetUpdate",
+        "description": "The amount is rupee text such as \"40,000\", more than ₹0."
       },
       "PaymentMethod": {
         "type": "string",
@@ -3543,6 +4213,53 @@
         ],
         "title": "SpendSplitDetails"
       },
+      "SpendingAverage": {
+        "properties": {
+          "category_id": {
+            "type": "string",
+            "title": "Category Id"
+          },
+          "average_paise": {
+            "type": "integer",
+            "title": "Average Paise"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_id",
+          "average_paise"
+        ],
+        "title": "SpendingAverage"
+      },
+      "SpendingAverages": {
+        "properties": {
+          "date_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Date From"
+          },
+          "date_to": {
+            "type": "string",
+            "format": "date",
+            "title": "Date To"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/SpendingAverage"
+            },
+            "type": "array",
+            "title": "Categories"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date_from",
+          "date_to",
+          "categories"
+        ],
+        "title": "SpendingAverages",
+        "description": "Average spending a month on each expense category, for \"You spent about ₹X a month\"."
+      },
       "SuggestedEssentials": {
         "properties": {
           "essentials_paise": {
@@ -3784,6 +4501,39 @@
         "type": "object",
         "title": "TransactionUpdate",
         "description": "Only the fields that are sent change."
+      },
+      "UsageDetails": {
+        "properties": {
+          "budget_paise": {
+            "type": "integer",
+            "title": "Budget Paise"
+          },
+          "spent_paise": {
+            "type": "integer",
+            "title": "Spent Paise"
+          },
+          "left_paise": {
+            "type": "integer",
+            "title": "Left Paise"
+          },
+          "used_percent": {
+            "type": "integer",
+            "title": "Used Percent"
+          },
+          "is_over": {
+            "type": "boolean",
+            "title": "Is Over"
+          }
+        },
+        "type": "object",
+        "required": [
+          "budget_paise",
+          "spent_paise",
+          "left_paise",
+          "used_percent",
+          "is_over"
+        ],
+        "title": "UsageDetails"
       },
       "WalletSummary": {
         "properties": {

@@ -130,7 +130,7 @@ Header: month stepper (previous / next month, cannot go past current month). Red
 - Shared period for all category budgets (Monthly | Weekly).
 - Table: Category, Budget, Spent, Left / over, Used (bar), Actions (edit, remove). **No last-3-months column.**
 - Footnote: "₹{allocated} allocated to categories out of your ₹{overall} overall budget for {month}. The remaining ₹{x} covers rent and categories without their own budget." Warning if allocation exceeds the overall budget.
-- **Add category budget** dialog: category (only expense categories without a budget), amount > ₹0 ("Enter an amount above ₹0.").
+- **Add category budget** dialog: category (only expense categories without a budget), amount > ₹0 ("Amount must be more than ₹0.", the same message as every amount). Under the amount: "You spent about ₹{avg} a month on {c} over {Sep–Nov}.", from the whole months before this one (up to 3, none before Sep 2026); hidden in Sep 2026, when there are none.
 
 ### 6.3 Alerts and comparison section
 Two tabs; **Budget alerts** is the default, **Budget vs actual** is behind the second tab.

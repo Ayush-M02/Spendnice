@@ -1,30 +1,12 @@
 """Request and response shapes for the Wallet View."""
 
 import datetime as dt
-import re
-from typing import Annotated
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, WithJsonSchema
+from pydantic import BaseModel, ConfigDict, Field
 
-from spendnice.core.errors import FieldMessage
+from spendnice.core.validators import Month
 from spendnice.modules.transactions import TransactionDetails
 from spendnice.modules.wallet.domain.period import PeriodChoice, PeriodMode
-
-_MONTH_PATTERN = r"^[0-9]{4}-(0[1-9]|1[0-2])$"
-
-
-def _month(value: object) -> object:
-    if not isinstance(value, str) or re.fullmatch(_MONTH_PATTERN, value) is None:
-        raise ValueError(FieldMessage.DATE_MISSING)
-    return f"{value}-01"
-
-
-# "2026-12", as the first day of that month.
-type Month = Annotated[
-    dt.date,
-    BeforeValidator(_month),
-    WithJsonSchema({"type": "string", "pattern": _MONTH_PATTERN, "examples": ["2026-12"]}),
-]
 
 
 class PeriodQuery(BaseModel):

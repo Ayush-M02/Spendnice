@@ -21,7 +21,7 @@ def create_default_preferences(session: AsyncSession, user_id: uuid.UUID) -> Non
 async def get_preferences(session: AsyncSession, user_id: uuid.UUID) -> PreferencesDetails:
     """Return the user's preferences."""
     async with session.begin():
-        return await _read(session, user_id)
+        return await read_preferences(session, user_id)
 
 
 async def update_preferences(
@@ -33,12 +33,13 @@ async def update_preferences(
         if changes:
             await repository.update_preferences(session, user_id, changes)
             await notify_user_changed(session, user_id)
-        details = await _read(session, user_id)
+        details = await read_preferences(session, user_id)
     log.info("preferences.updated", fields=sorted(changes))
     return details
 
 
-async def _read(session: AsyncSession, user_id: uuid.UUID) -> PreferencesDetails:
+async def read_preferences(session: AsyncSession, user_id: uuid.UUID) -> PreferencesDetails:
+    """Return the preferences inside the caller's database transaction."""
     preferences = await repository.find_preferences(session, user_id)
     if preferences is None:
         raise NotFoundError("user has no preferences")

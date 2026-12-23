@@ -113,9 +113,9 @@ Indexes: `(user_id, date desc) where deleted_at is null`, `(user_id, category_id
 A receipt is the `attachments` row that points at its transaction (`attachments.transaction_id`).
 
 ### Budget changes
-Every budget change is kept with `effective_on`, the user's date when it was saved; a second save that day replaces that day's row. What is set now is each table's latest row. A month uses the rows in effect at its end (§4.3), so earlier months keep the budgets they had. Category budgets do not need an overall budget.
+Every budget change is kept with `effective_on`, the user's date when it was saved; a second save that day replaces that day's row, so only the last save of a day is kept (raising this month's budget and then planning next month's on the same day keeps only the plan). What is set now is each table's latest row. A month uses the rows in effect at its end (§4.3), so earlier months keep the budgets they had. Category budgets do not need an overall budget.
 
-**overall_budget_changes**: `user_id` + `effective_on` (PK), `amount_paise` (> 0, up to ₹1,00,00,000, the transaction limit), `period` (enum `budget_period`: monthly, weekly), `start_date` (not before 01 Sep 2026; may be in the future; only the latest row's counts).
+**overall_budget_changes**: `user_id` + `effective_on` (PK), `amount_paise` (> 0, up to ₹1,00,00,000, the transaction limit), `period` (enum `budget_period`: monthly, weekly), `start_date` (not before 01 Sep 2026; may be in the future): the first day this change counts. A budget planned for later leaves the one before it in force until then.
 
 **category_period_changes**: `user_id` + `effective_on` (PK), `period`. The period every category budget's amount is for; monthly before the first row. Changing it keeps the amounts.
 
@@ -224,9 +224,10 @@ elapsedFraction(month, today) = (days from month start to min(today, month end) 
 
 Which budget a month uses — `budgets/domain/history.py`. `inEffect(changes, day)` = the latest change saved on or before `day`; `monthEnd` = the month's last day (not capped at today):
 ```
-overall(month)  = none if nothing saved, or monthEnd < latest.start_date
-                  else inEffect(overall, monthEnd)
-                  ?? inEffect(overall, end of the first change's month)   // start date before the first save
+started(day)    = inEffect(changes with start_date ≤ day, day)
+overall(month)  = started(monthEnd)
+                  ?? (f = started(end of the first change's month); f if f.start_date ≤ monthEnd)   // a first budget's start date before its save
+                  ?? none
 categoryPeriod(month) = inEffect(periods, monthEnd).period ?? monthly
 category(c, month)    = inEffect(changes of c, monthEnd).amount        // none before it was added, or once removed
 ```

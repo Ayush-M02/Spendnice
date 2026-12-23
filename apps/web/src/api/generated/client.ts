@@ -61,8 +61,8 @@ export interface CategoryBudgetSaved {
 }
 
 /**
- * What is set now, for the forms. Without an overall budget, its amount and start date
- * are null. Every save applies from today, so it changes this month and not earlier ones.
+ * The latest save of each, for the forms. Without an overall budget, its amount and start
+ * date are null. A save is dated today: it never changes an earlier month.
  */
 export interface BudgetSettingsDetails {
   overall_amount_paise: number | null;

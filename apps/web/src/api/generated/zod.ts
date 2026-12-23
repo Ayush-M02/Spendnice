@@ -810,7 +810,7 @@ export const BudgetsGetResponse = zod.object({
   "category_id": zod.string(),
   "amount_paise": zod.int()
 }))
-}).describe('What is set now, for the forms. Without an overall budget, its amount and start date\nare null. Every save applies from today, so it changes this month and not earlier ones.'),
+}).describe('The latest save of each, for the forms. Without an overall budget, its amount and start\ndate are null. A save is dated today: it never changes an earlier month.'),
   "spent_paise": zod.int(),
   "overall": zod.union([zod.object({
   "budget_paise": zod.int(),
@@ -909,7 +909,7 @@ export const BudgetsSaveOverallResponse = zod.object({
   "category_id": zod.string(),
   "amount_paise": zod.int()
 }))
-}).describe('What is set now, for the forms. Without an overall budget, its amount and start date\nare null. Every save applies from today, so it changes this month and not earlier ones.')
+}).describe('The latest save of each, for the forms. Without an overall budget, its amount and start\ndate are null. A save is dated today: it never changes an earlier month.')
 
 
 /**
@@ -929,7 +929,7 @@ export const BudgetsSaveCategoryPeriodResponse = zod.object({
   "category_id": zod.string(),
   "amount_paise": zod.int()
 }))
-}).describe('What is set now, for the forms. Without an overall budget, its amount and start date\nare null. Every save applies from today, so it changes this month and not earlier ones.')
+}).describe('The latest save of each, for the forms. Without an overall budget, its amount and start\ndate are null. A save is dated today: it never changes an earlier month.')
 
 
 /**

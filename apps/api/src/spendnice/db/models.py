@@ -4,6 +4,7 @@ from spendnice.core.audit import AuditEvent
 from spendnice.core.rate_limit import RateLimitWindow
 from spendnice.db.base import Base
 from spendnice.modules.auth.models import AuthToken, SignInAttempts, User, UserSession
+from spendnice.modules.budgets.models import BudgetSettings, CategoryBudget
 from spendnice.modules.categories.models import CategoryRow
 from spendnice.modules.emergency_fund.models import EmergencyFund
 from spendnice.modules.preferences.models import Preferences
@@ -15,6 +16,8 @@ __all__ = [
     "AuditEvent",
     "AuthToken",
     "Base",
+    "BudgetSettings",
+    "CategoryBudget",
     "CategoryRow",
     "EmergencyFund",
     "Preferences",

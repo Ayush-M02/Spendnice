@@ -25,6 +25,44 @@ import type {
 
 import { apiFetch } from '../../lib/api/fetcher';
 import type { ErrorType } from '../../lib/api/fetcher';
+export type AlertState = typeof AlertState[keyof typeof AlertState];
+
+
+export const AlertState = {
+  ok: 'ok',
+  pace: 'pace',
+  near: 'near',
+  over: 'over',
+  repeat: 'repeat',
+} as const;
+
+/**
+ * One budget's alert. The web builds the facts line from the figures.
+ */
+export interface AlertDetails {
+  category_id: string | null;
+  state: AlertState;
+  closed_near_miss: boolean;
+  humorous: string;
+  serious: string;
+  budget_paise: number;
+  spent_paise: number;
+  left_paise: number;
+  used_percent: number;
+  is_over: boolean;
+  months_over: number;
+  months_compared: number;
+  projected_cross: string | null;
+}
+
+export interface AlertsOverview {
+  month: string;
+  alerts_enabled: boolean;
+  humour_enabled: boolean;
+  attention_count: number;
+  alerts: AlertDetails[];
+}
+
 export interface AllocationDetails {
   allocated_paise: number;
   remaining_paise: number | null;
@@ -37,6 +75,26 @@ export interface AttachmentDetails {
   size_bytes: number;
   /** Downloads the file through a link that works for 60 seconds. */
   readonly url: string;
+}
+
+export type BudgetBreachState = typeof BudgetBreachState[keyof typeof BudgetBreachState];
+
+
+export const BudgetBreachState = {
+  near: 'near',
+  over: 'over',
+  repeat: 'repeat',
+} as const;
+
+/**
+ * A budget that a save just took to its warning threshold or over it, this month.
+ */
+export interface BudgetBreach {
+  category_id: string | null;
+  state: BudgetBreachState;
+  used_percent: number;
+  title: string;
+  message: string;
 }
 
 export interface MonthDetails {
@@ -481,6 +539,16 @@ export interface KpiDetails {
   spend_split: SpendSplitDetails;
 }
 
+/**
+ * The save made an expense of at least the large expense amount, and that alert is on.
+ */
+export interface LargeExpenseAlert {
+  amount_paise: number;
+  threshold_paise: number;
+  title: string;
+  message: string;
+}
+
 export type NextStep = typeof NextStep[keyof typeof NextStep];
 
 
@@ -683,6 +751,23 @@ export interface TransactionPage {
 }
 
 /**
+ * A saved transaction, and the alerts the save set off (none when alerts are off).
+ */
+export interface TransactionSaved {
+  id: string;
+  date: string;
+  description: string;
+  type: TransactionType;
+  category_id: string;
+  amount_paise: number;
+  payment_method: PaymentMethod;
+  source: Source;
+  attachment: AttachmentDetails | null;
+  breaches: BudgetBreach[];
+  large_expense: LargeExpenseAlert | null;
+}
+
+/**
  * For the profile page.
  */
 export interface TransactionStats {
@@ -772,6 +857,11 @@ export type BudgetsGetParams = {
 };
 
 export type BudgetsVsActualParams = {
+  /** The month. The current one if left out. */
+  month?: Month | null;
+};
+
+export type AlertsGetParams = {
   /** The month. The current one if left out. */
   month?: Month | null;
 };
@@ -3139,12 +3229,12 @@ export const getTransactionsCreateUrl = () => {
 }
 
 /**
- * Save an income or expense typed in by hand.
+ * Save an income or expense typed in by hand, with the budget alerts it set off.
  * @summary Create Transaction
  */
-export const transactionsCreate = async (transactionCreate: TransactionCreate, options?: Parameters<typeof apiFetch>[1]): Promise<TransactionDetails> => {
+export const transactionsCreate = async (transactionCreate: TransactionCreate, options?: Parameters<typeof apiFetch>[1]): Promise<TransactionSaved> => {
 
-  return apiFetch<TransactionDetails>(getTransactionsCreateUrl(),
+  return apiFetch<TransactionSaved>(getTransactionsCreateUrl(),
   {
     ...options,
     method: 'POST',
@@ -3192,7 +3282,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type TransactionsCreateMutationVariables = {data: TransactionCreate}
 
     /**
- * Save an income or expense typed in by hand.
+ * Save an income or expense typed in by hand, with the budget alerts it set off.
  * @summary Create Transaction
  */
 export const useTransactionsCreate = <TError = ErrorType<ErrorEnvelope>,
@@ -3452,13 +3542,13 @@ export const getTransactionsUpdateUrl = (transactionId: string,) => {
 }
 
 /**
- * Change the fields that are sent.
+ * Change the fields that are sent, with the budget alerts the change set off.
  * @summary Update Transaction
  */
 export const transactionsUpdate = async (transactionId: string,
-    transactionUpdate: TransactionUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<TransactionDetails> => {
+    transactionUpdate: TransactionUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<TransactionSaved> => {
 
-  return apiFetch<TransactionDetails>(getTransactionsUpdateUrl(transactionId),
+  return apiFetch<TransactionSaved>(getTransactionsUpdateUrl(transactionId),
   {
     ...options,
     method: 'PATCH',
@@ -3506,7 +3596,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type TransactionsUpdateMutationVariables = {transactionId: string;data: TransactionUpdate}
 
     /**
- * Change the fields that are sent.
+ * Change the fields that are sent, with the budget alerts the change set off.
  * @summary Update Transaction
  */
 export const useTransactionsUpdate = <TError = ErrorType<ErrorEnvelope>,
@@ -4744,6 +4834,128 @@ export const useBudgetsDeleteCategory = <TError = ErrorType<ErrorEnvelope>,
       > => {
       return useMutation(getBudgetsDeleteCategoryMutationOptions(options), queryClient);
     }
+
+export const getAlertsGetUrl = (params?: AlertsGetParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/alerts?${stringifiedParams}` : `/api/v1/alerts`
+}
+
+/**
+ * A month's budget alerts with their text, most urgent first, and the bell's count.
+ * @summary Get Alerts
+ */
+export const alertsGet = async (params?: AlertsGetParams, options?: Parameters<typeof apiFetch>[1]): Promise<AlertsOverview> => {
+
+  return apiFetch<AlertsOverview>(getAlertsGetUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAlertsGetQueryKey = (params?: AlertsGetParams,) => {
+    const queryKey = [
+    `/api/v1/alerts`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof alertsGet>>, ErrorType<ErrorEnvelope>>;
+    }
+
+
+export const getAlertsGetQueryOptions = <TData = Awaited<ReturnType<typeof alertsGet>>, TError = ErrorType<ErrorEnvelope>>(params?: AlertsGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof alertsGet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAlertsGetQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof alertsGet>>> = ({ signal }) => alertsGet(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof alertsGet>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof alertsGet>>, TError> }
+}
+
+export type AlertsGetQueryResult = NonNullable<Awaited<ReturnType<typeof alertsGet>>>
+export type AlertsGetQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * A month's budget alerts with their text, most urgent first, and the bell's count.
+ * @summary Get Alerts
+ */
+export function useAlertsGet<TData = Awaited<ReturnType<typeof alertsGet>>, TError = ErrorType<ErrorEnvelope>>(
+ params: undefined |  AlertsGetParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof alertsGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof alertsGet>>,
+          TError,
+          Awaited<ReturnType<typeof alertsGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof alertsGet>>, TError> }
+/**
+ * A month's budget alerts with their text, most urgent first, and the bell's count.
+ * @summary Get Alerts
+ */
+export function useAlertsGet<TData = Awaited<ReturnType<typeof alertsGet>>, TError = ErrorType<ErrorEnvelope>>(
+ params?: AlertsGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof alertsGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof alertsGet>>,
+          TError,
+          Awaited<ReturnType<typeof alertsGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof alertsGet>>, TError> }
+/**
+ * A month's budget alerts with their text, most urgent first, and the bell's count.
+ * @summary Get Alerts
+ */
+export function useAlertsGet<TData = Awaited<ReturnType<typeof alertsGet>>, TError = ErrorType<ErrorEnvelope>>(
+ params?: AlertsGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof alertsGet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof alertsGet>>, TError> }
+/**
+ * A month's budget alerts with their text, most urgent first, and the bell's count.
+ * @summary Get Alerts
+ */
+export function useAlertsGet<TData = Awaited<ReturnType<typeof alertsGet>>, TError = ErrorType<ErrorEnvelope>>(
+ params?: AlertsGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof alertsGet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof alertsGet>>, TError> } {
+
+  const queryOptions = getAlertsGetQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof alertsGet>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getEmergencyFundGetUrl = () => {
 

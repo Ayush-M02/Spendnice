@@ -227,7 +227,7 @@ elapsedFraction(month, today) = (days from month start to min(today, month end) 
 ```
 `round` is half up, to the paise. `budgetForWeek` and `elapsedFraction` arrive with the alerts (§4.4), which use them.
 
-For a month (01 Sep 2026 to the current one; the current one runs to today):
+For a month, chosen and bounded as the Wallet View's month filter (§4.1: 01 Sep 2026 to the current one, which runs to today):
 ```
 spent      = exp(month)                       // per category, or all of them for overall
 left       = budget − spent                   // negative = over by −left

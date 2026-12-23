@@ -24,30 +24,38 @@ from spendnice.modules.budgets.models import (
 
 async def find_history(session: AsyncSession, user_id: uuid.UUID) -> BudgetHistory:
     """Return every budget change the user has saved, oldest first."""
-    overall = await session.scalars(
-        select(OverallBudgetChange)
+    # Columns, not entities: a save in the same session must not be read back from stale
+    # objects in the identity map.
+    overall = await session.execute(
+        select(
+            OverallBudgetChange.effective_on,
+            OverallBudgetChange.amount_paise,
+            OverallBudgetChange.period,
+            OverallBudgetChange.start_date,
+        )
         .where(OverallBudgetChange.user_id == user_id)
         .order_by(OverallBudgetChange.effective_on)
     )
-    periods = await session.scalars(
-        select(CategoryPeriodChange)
+    periods = await session.execute(
+        select(CategoryPeriodChange.effective_on, CategoryPeriodChange.period)
         .where(CategoryPeriodChange.user_id == user_id)
         .order_by(CategoryPeriodChange.effective_on)
     )
-    categories = await session.scalars(
-        select(CategoryBudgetChange)
+    categories = await session.execute(
+        select(
+            CategoryBudgetChange.category_id,
+            CategoryBudgetChange.effective_on,
+            CategoryBudgetChange.amount_paise,
+        )
         .where(CategoryBudgetChange.user_id == user_id)
         .order_by(CategoryBudgetChange.effective_on)
     )
     by_category: defaultdict[str, list[CategoryChange]] = defaultdict(list)
-    for row in categories:
-        by_category[row.category_id].append(CategoryChange(row.effective_on, row.amount_paise))
+    for category_id, effective_on, amount in categories:
+        by_category[category_id].append(CategoryChange(effective_on, amount))
     return BudgetHistory(
-        overall=[
-            OverallChange(row.effective_on, row.amount_paise, row.period, row.start_date)
-            for row in overall
-        ],
-        category_period=[PeriodChange(row.effective_on, row.period) for row in periods],
+        overall=[OverallChange(*row) for row in overall],
+        category_period=[PeriodChange(*row) for row in periods],
         categories=dict(by_category),
     )
 

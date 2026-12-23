@@ -84,12 +84,36 @@ def test_a_future_start_date_leaves_this_month_without_a_budget() -> None:
     assert overall_for_month(changes, JAN) == budget(30_000)
 
 
-def test_only_the_latest_start_date_counts() -> None:
+def test_a_later_start_date_leaves_earlier_months_their_budget() -> None:
     changes = [
         overall(date(2026, 10, 5), 30_000, OCT),
         overall(date(2026, 12, 5), 30_000, DEC),
     ]
-    assert overall_for_month(changes, NOV) is None
+    assert overall_for_month(changes, NOV) == budget(30_000)
+
+
+def test_a_planned_budget_waits_for_its_start_date() -> None:
+    # ₹30,000 since October; on 28 Dec, ₹40,000 planned from January.
+    changes = [
+        overall(date(2026, 10, 5), 30_000, OCT),
+        overall(date(2026, 12, 28), 40_000, JAN),
+    ]
+    assert [overall_for_month(changes, month) for month in (OCT, NOV, DEC, JAN)] == [
+        budget(30_000),
+        budget(30_000),
+        budget(30_000),
+        budget(40_000),
+    ]
+
+
+def test_a_start_date_corrected_the_next_day() -> None:
+    changes = [
+        overall(date(2026, 12, 5), 30_000, OCT),
+        overall(date(2026, 12, 6), 30_000, NOV),
+    ]
+    assert overall_for_month(changes, OCT) is None
+    assert overall_for_month(changes, NOV) == budget(30_000)
+    assert overall_for_month(changes, DEC) == budget(30_000)
 
 
 def test_the_category_period_is_monthly_before_its_first_change() -> None:

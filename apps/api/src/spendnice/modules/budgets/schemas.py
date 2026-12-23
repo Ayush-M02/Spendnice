@@ -24,8 +24,8 @@ class OverallBudgetUpdate(_Input):
     amount: RupeeAmount
     period: BudgetPeriod
     # The same rules as a transaction's date: given, and not before 01 Sep 2026. It may be in
-    # the future. Months that end before it have no overall budget; months between it and the
-    # first save use the first month's budget.
+    # the future: the budget before it stays in force until then. A first budget with an
+    # earlier start date also covers the months between it and the save.
     start_date: TransactionDate
 
 
@@ -63,8 +63,8 @@ class CategoryBudgetSaved(_Response):
 
 
 class BudgetSettingsDetails(_Response):
-    """What is set now, for the forms. Without an overall budget, its amount and start date
-    are null. Every save applies from today, so it changes this month and not earlier ones."""
+    """The latest save of each, for the forms. Without an overall budget, its amount and start
+    date are null. A save is dated today: it never changes an earlier month."""
 
     overall_amount_paise: int | None
     overall_period: BudgetPeriod

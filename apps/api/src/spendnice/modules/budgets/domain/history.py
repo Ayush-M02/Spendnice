@@ -24,7 +24,8 @@ class OverallChange:
     effective_on: dt.date
     amount_paise: Paise
     period: BudgetPeriod
-    # The first day the overall budget counts. Only the latest change's is used.
+    # The first day this change counts. A later one, such as next month's, leaves the change
+    # before it in force until then.
     start_date: dt.date
 
 
@@ -69,20 +70,26 @@ def in_effect[T: _Dated](changes: Sequence[T], day: dt.date) -> T | None:
 def overall_for_month(changes: Sequence[OverallChange], month: dt.date) -> OverallBudget | None:
     """Return the overall budget a month uses, or None.
 
-    None before any budget, and for a month that ends before the start date. A start date
-    earlier than the first save takes that first month's final budget back to it.
+    The month uses the latest change saved by its end that has started by then. A month before
+    the first change's month uses that month's final budget, if its start date is this early.
     """
     if not changes:
         return None
     last_day = month_range(month)[1]
-    if last_day < changes[-1].start_date:
-        return None
-    change = in_effect(changes, last_day) or in_effect(
-        changes, month_range(changes[0].effective_on)[1]
-    )
+    change = _started(changes, last_day)
     if change is None:
-        raise ValueError("the first change is in effect at the end of its own month")
+        first = _started(changes, month_range(changes[0].effective_on)[1])
+        if first is not None and first.start_date <= last_day:
+            change = first
+    if change is None:
+        return None
     return OverallBudget(amount_paise=change.amount_paise, period=change.period)
+
+
+def _started(changes: Sequence[OverallChange], day: dt.date) -> OverallChange | None:
+    """The latest change saved on or before `day` whose start date is on or before it."""
+    started = [change for change in changes if change.start_date <= day]
+    return in_effect(started, day)
 
 
 def category_period_for_month(changes: Sequence[PeriodChange], month: dt.date) -> BudgetPeriod:

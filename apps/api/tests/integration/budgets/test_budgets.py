@@ -283,6 +283,26 @@ async def test_a_change_today_leaves_last_months_budgets_as_they_were(
     assert months[-1]["overall"]["budget_paise"] == 20_000_00
 
 
+async def test_a_budget_planned_for_next_month_leaves_this_one_in_force(
+    client: AsyncClient, sign_in_as: SignInAs, session_factory: SessionFactory
+) -> None:
+    await sign_in_as("Ananya Iyer")
+    await save_earlier(
+        session_factory,
+        overall=OverallChange(PREVIOUS, 30_000_00, BudgetPeriod.MONTHLY, PREVIOUS),
+    )
+    next_month = add_months(THIS, 1).isoformat()
+    saved = ok(
+        await client.put(
+            OVERALL, json=OVERALL_BODY | {"amount": "40,000", "start_date": next_month}
+        )
+    )
+    assert (saved["overall_amount_paise"], saved["overall_start_date"]) == (40_000_00, next_month)
+    assert ok(await client.get(URL))["overall"]["budget_paise"] == 30_000_00
+    earlier = ok(await client.get(URL, params={"month": month_key(PREVIOUS)}))
+    assert earlier["overall"]["budget_paise"] == 30_000_00
+
+
 async def test_months_before_the_start_date_have_no_overall_budget(
     client: AsyncClient, sign_in_as: SignInAs
 ) -> None:

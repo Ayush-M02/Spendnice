@@ -2,7 +2,7 @@
 
 Transactions cannot import the modules that read them back (alerts reads spending through
 this module), so the alerts module implements `WriteWatch` and the app puts it on
-`app.state.write_watch`. Without one, saves report nothing.
+`app.state.write_watch`.
 """
 
 import uuid
@@ -44,21 +44,8 @@ class WriteWatch(Protocol):
         ...
 
 
-class _NoWatch:
-    async def before(self, session: AsyncSession, user_id: uuid.UUID) -> object:
-        return None
-
-    async def after(
-        self, session: AsyncSession, user_id: uuid.UUID, before: object, change: ExpenseChange
-    ) -> SaveAlerts:
-        return SaveAlerts()
-
-
-NO_WATCH = _NoWatch()
-
-
 def _write_watch(request: Request) -> WriteWatch:
-    watch: WriteWatch = getattr(request.app.state, "write_watch", NO_WATCH)
+    watch: WriteWatch = request.app.state.write_watch
     return watch
 
 

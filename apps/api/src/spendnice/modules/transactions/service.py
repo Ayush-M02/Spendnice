@@ -287,9 +287,8 @@ def _as_expense(transaction: Transaction) -> Paise | None:
 
 def _saved(transaction: Transaction, alerts: SaveAlerts) -> TransactionSaved:
     details = TransactionDetails.model_validate(transaction)
-    return TransactionSaved(
-        **details.model_dump(), breaches=alerts.breaches, large_expense=alerts.large_expense
-    )
+    fields = {name: getattr(details, name) for name in TransactionDetails.model_fields}
+    return TransactionSaved(**fields, breaches=alerts.breaches, large_expense=alerts.large_expense)
 
 
 def _category_type(category_id: str) -> TransactionType | None:

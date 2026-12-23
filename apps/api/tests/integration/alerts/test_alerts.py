@@ -123,9 +123,9 @@ async def test_repeat_needs_two_earlier_months_over_their_own_budget(
         )
     for month in earlier:
         await add(client, expense("1,500", day=month))
-    await add(client, expense("900", day=THIS))
-    # Raising the budget today leaves the earlier months over their ₹1,000.
-    await set_budget(client, None, "1,000")
+    # Raising the budget today leaves the earlier months over their own ₹1,000.
+    await set_budget(client, None, "2,000")
+    await add(client, expense("1,700", day=THIS))
     overall = ok(await client.get(URL))["alerts"][0]
     assert (overall["category_id"], overall["state"], overall["months_over"]) == (
         None,
@@ -133,6 +133,11 @@ async def test_repeat_needs_two_earlier_months_over_their_own_budget(
         2,
     )
     assert overall["serious"].startswith("Overall has gone over budget in 2 of the last 3 months.")
+    # Already repeat at 85%, going over is still reported.
+    crossed = await add(client, expense("400", day=THIS))
+    assert [(b["category_id"], b["state"], b["title"]) for b in crossed["breaches"]] == [
+        (None, "repeat", "You just crossed your overall budget")
+    ]
 
 
 async def test_a_closed_month_that_ended_near_is_a_close_call(
@@ -225,7 +230,7 @@ async def test_edits_that_add_spending_report_breaches(
 ) -> None:
     await sign_in_as("Ananya Iyer")
     await set_budget(client, "food", "1,000")
-    lunch = await add(client, expense("500", "shop"))
+    lunch = await add(client, expense("900", "shop"))
     salary = ok(
         await client.post(
             TRANSACTIONS,
@@ -233,8 +238,11 @@ async def test_edits_that_add_spending_report_breaches(
         ),
         201,
     )
+    # Moving ₹900 into Food & Dining takes it to 90%.
     moved = ok(await client.patch(f"{TRANSACTIONS}/{lunch['id']}", json={"category_id": "food"}))
-    assert [b["state"] for b in moved["breaches"]] == []  # 50%
+    assert [b["state"] for b in moved["breaches"]] == ["near"]
+    lowered_first = ok(await client.patch(f"{TRANSACTIONS}/{lunch['id']}", json={"amount": "100"}))
+    assert lowered_first["breaches"] == []
     raised = ok(await client.patch(f"{TRANSACTIONS}/{lunch['id']}", json={"amount": "900"}))
     assert [b["state"] for b in raised["breaches"]] == ["near"]
     became_expense = ok(
@@ -253,8 +261,11 @@ async def test_a_backdated_expense_does_not_report_this_months_budgets(
 ) -> None:
     await sign_in_as("Ananya Iyer")
     await set_budget(client, "food", "1,000")
-    saved = await add(client, expense("5,000", day=PREVIOUS))
+    saved = await add(client, expense("1,200", day=PREVIOUS))
     assert saved["breaches"] == []
+    # Moving it into this month does.
+    moved = ok(await client.patch(f"{TRANSACTIONS}/{saved['id']}", json={"date": THIS.isoformat()}))
+    assert [b["state"] for b in moved["breaches"]] == ["over"]
 
 
 async def test_restoring_a_deleted_expense_reports_nothing(

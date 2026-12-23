@@ -96,6 +96,15 @@ async def test_a_receipt_is_stored_and_downloads_as_sent(
         assert row.sha256 == hashlib.sha256(data).hexdigest()
 
 
+async def test_editing_keeps_the_receipt(client: AsyncClient, sign_in_as: SignInAs) -> None:
+    await sign_in_as("Ananya Iyer")
+    created = await add(client)
+    receipt = (await attach(client, created["id"], PDF, "application/pdf")).json()["attachment"]
+    edited = await client.patch(f"{URL}/{created['id']}", json={"amount": "500"})
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["attachment"] == receipt
+
+
 @pytest.mark.parametrize(
     ("data", "mime"),
     [

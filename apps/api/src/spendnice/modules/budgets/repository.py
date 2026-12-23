@@ -35,28 +35,62 @@ async def find_settings(
     """Return the saved settings. `lock` holds the row until the caller's transaction ends."""
     query = select(BudgetSettings).where(BudgetSettings.user_id == user_id)
     row = await session.scalar(query.with_for_update() if lock else query)
-    if row is None:
-        return None
+    return None if row is None else _settings(row)
+
+
+async def save_overall(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    amount: Paise,
+    period: BudgetPeriod,
+    start_date: dt.date,
+) -> Settings:
+    """Set the overall budget and return all the settings. The category period is kept."""
+    return await _upsert(
+        session,
+        user_id,
+        {
+            "overall_amount_paise": amount,
+            "overall_period": period,
+            "overall_start_date": start_date,
+        },
+    )
+
+
+async def save_category_period(
+    session: AsyncSession, user_id: uuid.UUID, period: BudgetPeriod
+) -> Settings:
+    """Set the category period and return all the settings. The overall budget is kept."""
+    return await _upsert(session, user_id, {"category_period": period})
+
+
+async def _upsert(session: AsyncSession, user_id: uuid.UUID, values: dict[str, object]) -> Settings:
+    # Only the columns this save owns: two first saves at once (two tabs, or the overall
+    # budget and the category period) must neither collide on the key nor undo each other.
+    # Columns, not the entity: the identity map could hand back a copy loaded before.
+    row = (
+        await session.execute(
+            insert(BudgetSettings)
+            .values(user_id=user_id, **values)
+            .on_conflict_do_update(index_elements=[BudgetSettings.user_id], set_=values)
+            .returning(
+                BudgetSettings.overall_amount_paise,
+                BudgetSettings.overall_period,
+                BudgetSettings.overall_start_date,
+                BudgetSettings.category_period,
+            )
+        )
+    ).one()
+    return Settings(*row)
+
+
+def _settings(row: BudgetSettings) -> Settings:
     return Settings(
         overall_amount_paise=row.overall_amount_paise,
         overall_period=row.overall_period,
         overall_start_date=row.overall_start_date,
         category_period=row.category_period,
-    )
-
-
-async def save_settings(session: AsyncSession, user_id: uuid.UUID, settings: Settings) -> None:
-    values = {
-        "overall_amount_paise": settings.overall_amount_paise,
-        "overall_period": settings.overall_period,
-        "overall_start_date": settings.overall_start_date,
-        "category_period": settings.category_period,
-    }
-    # Two first saves at once (two tabs) must not collide on the key.
-    await session.execute(
-        insert(BudgetSettings)
-        .values(user_id=user_id, **values)
-        .on_conflict_do_update(index_elements=[BudgetSettings.user_id], set_=values)
     )
 
 

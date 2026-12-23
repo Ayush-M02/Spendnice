@@ -1,15 +1,22 @@
 """Budgets through the API: settings, category budgets, the month overview and vs actual."""
 
+import asyncio
 import datetime as dt
+import uuid
 from typing import Any
 
 import pytest
 from httpx import AsyncClient, Response
+from sqlalchemy import delete
 from tests.support import SignInAs
 
+from spendnice.core.audit import AuditEvent, ClientInfo
 from spendnice.core.dates import add_months, days_in_month, today_for, whole_months_before
-from spendnice.core.db import SessionFactory
-from spendnice.modules.auth import find_user_id
+from spendnice.core.db import Database, SessionFactory
+from spendnice.modules.auth import create_user, find_user_id
+from spendnice.modules.auth.models import User
+from spendnice.modules.budgets import repository
+from spendnice.modules.budgets.domain.amount import BudgetPeriod
 from spendnice.modules.categories import CATEGORIES_BY_ID
 from spendnice.modules.transactions import (
     NewTransaction,
@@ -214,6 +221,52 @@ async def test_saving_the_overall_budget_keeps_the_category_period(
     assert saved["category_period"] == "weekly"
     changed = ok(await client.put(OVERALL, json=OVERALL_BODY | {"amount": "45,000.50"}))
     assert changed["overall_amount_paise"] == 45_000_50
+
+
+async def test_two_first_saves_at_once_keep_each_others_setting(database: Database) -> None:
+    # Real connections: a shared test transaction would hide the race.
+    email = f"{uuid.uuid4()}@example.com"
+    async with database.session_factory() as session, session.begin():
+        outcome = await create_user(
+            session,
+            email=email,
+            password_hash="x",
+            client=ClientInfo(ip_hash=email, user_agent="test"),
+        )
+    user_id = outcome.user_id
+    assert user_id is not None
+
+    async def save_overall() -> None:
+        async with database.session_factory() as session, session.begin():
+            await repository.save_overall(
+                session,
+                user_id,
+                amount=40_000_00,
+                period=BudgetPeriod.MONTHLY,
+                start_date=dt.date(2026, 12, 1),
+            )
+
+    try:
+        # The period's first save holds the new row; the overall budget's waits for it, then
+        # must keep the period it finds.
+        async with database.session_factory() as first, first.begin():
+            await repository.save_category_period(first, user_id, BudgetPeriod.WEEKLY)
+            second = asyncio.create_task(save_overall())
+            await asyncio.sleep(0.3)
+            assert not second.done()
+        await second
+        async with database.session_factory() as session:
+            saved = await repository.find_settings(session, user_id)
+        assert saved is not None
+        assert (saved.overall_amount_paise, saved.category_period) == (
+            40_000_00,
+            BudgetPeriod.WEEKLY,
+        )
+    finally:
+        async with database.session_factory() as session, session.begin():
+            # These commits are real, and audit events outlive the user, so clean up both.
+            await session.execute(delete(User).where(User.id == user_id))
+            await session.execute(delete(AuditEvent).where(AuditEvent.ip_hash == email))
 
 
 async def test_editing_and_removing_a_category_budget(

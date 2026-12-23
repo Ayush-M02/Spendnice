@@ -2,8 +2,8 @@
 
 import datetime as dt
 import uuid
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, replace
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict
 from fractions import Fraction
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,18 +15,13 @@ from spendnice.core.money import Paise
 from spendnice.modules import profile, transactions
 from spendnice.modules.budgets import repository
 from spendnice.modules.budgets.domain.amount import (
+    VS_ACTUAL_MONTHS,
     BudgetPeriod,
-    MonthSpan,
     Usage,
     allocation,
     average_window,
     budget_for_month,
-    earlier_month,
-    later_month,
-    month_problem,
-    month_span,
     monthly_average,
-    recent_months,
     usage,
 )
 from spendnice.modules.budgets.repository import DEFAULT_SETTINGS, Settings
@@ -46,6 +41,13 @@ from spendnice.modules.budgets.schemas import (
 )
 from spendnice.modules.categories import CATEGORIES, CATEGORIES_BY_ID, TransactionType
 from spendnice.modules.transactions import CategoryTotals
+from spendnice.modules.wallet import (
+    Period,
+    PeriodChoice,
+    PeriodMode,
+    period_problem,
+    resolve_period,
+)
 
 log = get_logger(__name__)
 
@@ -59,7 +61,7 @@ async def get_overview(
     """Return the budgets, the spending and what is left for one month."""
     async with session.begin():
         today = await profile.today_for_user(session, user_id)
-        span = _span(month, today=today)
+        span = _month(month, today=today)
         settings = await repository.find_settings(session, user_id) or DEFAULT_SETTINGS
         amounts = await repository.find_category_budgets(session, user_id)
         window = average_window(today)
@@ -68,9 +70,9 @@ async def get_overview(
             ranges.append((window.date_from, window.date_to))
         totals = await transactions.sum_by_category(session, user_id, ranges)
     spent = _spent_by_category(totals, 0)
-    overall = _overall(settings, span.month, sum(spent.values()))
+    overall = _overall(settings, span.date_from, sum(spent.values()))
     categories = sorted(
-        _categories(settings, amounts, span.month, spent),
+        _categories(settings, amounts, span.date_from, spent),
         key=lambda c: (-c.usage.budget_paise, _ORDER[c.category_id]),
     )
     averages = None
@@ -92,11 +94,11 @@ async def get_overview(
     )
     return BudgetOverview(
         month=MonthDetails(
-            month=span.month,
+            month=span.date_from,
             date_to=span.date_to,
             is_partial=span.is_partial,
-            earlier_month=earlier_month(span.month),
-            later_month=later_month(span.month, today=today),
+            earlier_month=span.earlier_from,
+            later_month=span.later_from,
         ),
         settings=_settings(settings),
         spent_paise=sum(spent.values()),
@@ -114,8 +116,9 @@ async def get_vs_actual(
     the chosen month."""
     async with session.begin():
         today = await profile.today_for_user(session, user_id)
-        chosen = _span(month, today=today)
-        spans = [month_span(m, today=today) for m in recent_months(chosen.month)]
+        spans = [_month(month, today=today)]
+        while len(spans) < VS_ACTUAL_MONTHS and spans[0].earlier_from is not None:
+            spans.insert(0, _month(spans[0].earlier_from, today=today))
         settings = await repository.find_settings(session, user_id) or DEFAULT_SETTINGS
         amounts = await repository.find_category_budgets(session, user_id)
         totals = await transactions.sum_by_category(
@@ -126,14 +129,16 @@ async def get_vs_actual(
         spent = sum(_spent_by_category(totals, index).values())
         months.append(
             MonthVsActual(
-                month=span.month,
+                month=span.date_from,
                 is_partial=span.is_partial,
                 spent_paise=spent,
-                overall=_usage(_overall(settings, span.month, spent)),
+                overall=_usage(_overall(settings, span.date_from, spent)),
             )
         )
     categories = sorted(
-        _categories(settings, amounts, chosen.month, _spent_by_category(totals, len(spans) - 1)),
+        _categories(
+            settings, amounts, spans[-1].date_from, _spent_by_category(totals, len(spans) - 1)
+        ),
         key=lambda c: (
             -Fraction(c.usage.spent_paise, c.usage.budget_paise),
             _ORDER[c.category_id],
@@ -146,27 +151,39 @@ async def save_overall(
     session: AsyncSession, user_id: uuid.UUID, request: OverallBudgetUpdate
 ) -> BudgetSettingsDetails:
     """Set the overall budget. Saving what is already saved changes nothing."""
-
-    def change(current: Settings) -> Settings:
-        return replace(
-            current,
-            overall_amount_paise=request.amount,
-            overall_period=request.period,
-            overall_start_date=request.start_date,
+    async with session.begin():
+        current = await repository.find_settings(session, user_id, lock=True)
+        wanted = (request.amount, request.period, request.start_date)
+        if current is not None and wanted == (
+            current.overall_amount_paise,
+            current.overall_period,
+            current.overall_start_date,
+        ):
+            return _settings(current)
+        saved = await repository.save_overall(
+            session,
+            user_id,
+            amount=request.amount,
+            period=request.period,
+            start_date=request.start_date,
         )
-
-    return await _save_settings(session, user_id, change, event="budgets.overall_saved")
+        await notify_user_changed(session, user_id)
+    log.info("budgets.overall_saved")
+    return _settings(saved)
 
 
 async def save_category_period(
     session: AsyncSession, user_id: uuid.UUID, period: BudgetPeriod
 ) -> BudgetSettingsDetails:
     """Set the period every category budget is for. The amounts stay as entered."""
-
-    def change(current: Settings) -> Settings:
-        return replace(current, category_period=period)
-
-    return await _save_settings(session, user_id, change, event="budgets.category_period_saved")
+    async with session.begin():
+        current = await repository.find_settings(session, user_id, lock=True)
+        if current is not None and current.category_period is period:
+            return _settings(current)
+        saved = await repository.save_category_period(session, user_id, period)
+        await notify_user_changed(session, user_id)
+    log.info("budgets.category_period_saved")
+    return _settings(saved)
 
 
 async def save_category(
@@ -193,37 +210,20 @@ async def delete_category(session: AsyncSession, user_id: uuid.UUID, category_id
     log.info("budgets.category_deleted", category_id=category_id)
 
 
-async def _save_settings(
-    session: AsyncSession,
-    user_id: uuid.UUID,
-    change: Callable[[Settings], Settings],
-    *,
-    event: str,
-) -> BudgetSettingsDetails:
-    async with session.begin():
-        current = await repository.find_settings(session, user_id, lock=True)
-        wanted = change(current or DEFAULT_SETTINGS)
-        changed = wanted != current
-        if changed:
-            await repository.save_settings(session, user_id, wanted)
-            await notify_user_changed(session, user_id)
-    if changed:
-        log.info(event)
-    return _settings(wanted)
-
-
 def _check_expense_category(category_id: str) -> None:
     category = CATEGORIES_BY_ID.get(category_id)
     if category is None or category.type is not TransactionType.EXPENSE:
         raise NotFoundError("no such expense category")
 
 
-def _span(month: dt.date | None, *, today: dt.date) -> MonthSpan:
-    chosen = month or today.replace(day=1)
-    problems = month_problem(chosen, today=today)
+def _month(month: dt.date | None, *, today: dt.date) -> Period:
+    """Return a month's days, as the Wallet View's month filter has them."""
+    choice = PeriodChoice(mode=PeriodMode.MONTH, month=month)
+    problems = period_problem(choice, today=today)
     if problems:
-        raise ValidationError("month refused", field_errors=problems)
-    return month_span(chosen, today=today)
+        # The wallet names its parameter `m`.
+        raise ValidationError("month refused", field_errors={"month": problems["m"]})
+    return resolve_period(choice, today=today)
 
 
 def _spent_by_category(totals: Sequence[CategoryTotals], index: int) -> dict[str, Paise]:

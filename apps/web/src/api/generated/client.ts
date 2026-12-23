@@ -55,14 +55,21 @@ export const BudgetPeriod = {
   weekly: 'weekly',
 } as const;
 
+export interface CategoryBudgetSaved {
+  category_id: string;
+  amount_paise: number;
+}
+
 /**
- * What is saved. Without an overall budget, its amount and start date are null.
+ * What is set now, for the forms. Without an overall budget, its amount and start date
+ * are null. Every save applies from today, so it changes this month and not earlier ones.
  */
 export interface BudgetSettingsDetails {
   overall_amount_paise: number | null;
   overall_period: BudgetPeriod;
   overall_start_date: string | null;
   category_period: BudgetPeriod;
+  category_budgets: CategoryBudgetSaved[];
 }
 
 export interface UsageDetails {
@@ -101,6 +108,7 @@ export interface BudgetOverview {
   settings: BudgetSettingsDetails;
   spent_paise: number;
   overall: UsageDetails | null;
+  category_period: BudgetPeriod;
   categories: CategoryBudgetDetails[];
   allocation: AllocationDetails;
   averages: SpendingAverages | null;
@@ -116,11 +124,6 @@ export interface MonthVsActual {
 export interface BudgetVsActual {
   months: MonthVsActual[];
   categories: CategoryBudgetDetails[];
-}
-
-export interface CategoryBudgetSaved {
-  category_id: string;
-  amount_paise: number;
 }
 
 /**
@@ -223,6 +226,9 @@ export type CategoryId = string;
 
 /**
  * The period every category budget's amount is for. Changing it keeps the amounts.
+ *
+ * Like every budget change, it applies from the month it is saved in; earlier months keep
+ * the period they had.
  */
 export interface CategoryPeriodUpdate {
   period: BudgetPeriod;

@@ -805,8 +805,12 @@ export const BudgetsGetResponse = zod.object({
   "overall_amount_paise": zod.union([zod.int(),zod.null()]),
   "overall_period": zod.enum(['monthly', 'weekly']),
   "overall_start_date": zod.union([zod.iso.date(),zod.null()]),
-  "category_period": zod.enum(['monthly', 'weekly'])
-}).describe('What is saved. Without an overall budget, its amount and start date are null.'),
+  "category_period": zod.enum(['monthly', 'weekly']),
+  "category_budgets": zod.array(zod.object({
+  "category_id": zod.string(),
+  "amount_paise": zod.int()
+}))
+}).describe('What is set now, for the forms. Without an overall budget, its amount and start date\nare null. Every save applies from today, so it changes this month and not earlier ones.'),
   "spent_paise": zod.int(),
   "overall": zod.union([zod.object({
   "budget_paise": zod.int(),
@@ -815,6 +819,7 @@ export const BudgetsGetResponse = zod.object({
   "used_percent": zod.int(),
   "is_over": zod.boolean()
 }),zod.null()]),
+  "category_period": zod.enum(['monthly', 'weekly']),
   "categories": zod.array(zod.object({
   "category_id": zod.string(),
   "amount_paise": zod.int(),
@@ -899,8 +904,12 @@ export const BudgetsSaveOverallResponse = zod.object({
   "overall_amount_paise": zod.union([zod.int(),zod.null()]),
   "overall_period": zod.enum(['monthly', 'weekly']),
   "overall_start_date": zod.union([zod.iso.date(),zod.null()]),
-  "category_period": zod.enum(['monthly', 'weekly'])
-}).describe('What is saved. Without an overall budget, its amount and start date are null.')
+  "category_period": zod.enum(['monthly', 'weekly']),
+  "category_budgets": zod.array(zod.object({
+  "category_id": zod.string(),
+  "amount_paise": zod.int()
+}))
+}).describe('What is set now, for the forms. Without an overall budget, its amount and start date\nare null. Every save applies from today, so it changes this month and not earlier ones.')
 
 
 /**
@@ -909,14 +918,18 @@ export const BudgetsSaveOverallResponse = zod.object({
  */
 export const BudgetsSaveCategoryPeriodBody = zod.object({
   "period": zod.enum(['monthly', 'weekly'])
-}).describe('The period every category budget\'s amount is for. Changing it keeps the amounts.')
+}).describe('The period every category budget\'s amount is for. Changing it keeps the amounts.\n\nLike every budget change, it applies from the month it is saved in; earlier months keep\nthe period they had.')
 
 export const BudgetsSaveCategoryPeriodResponse = zod.object({
   "overall_amount_paise": zod.union([zod.int(),zod.null()]),
   "overall_period": zod.enum(['monthly', 'weekly']),
   "overall_start_date": zod.union([zod.iso.date(),zod.null()]),
-  "category_period": zod.enum(['monthly', 'weekly'])
-}).describe('What is saved. Without an overall budget, its amount and start date are null.')
+  "category_period": zod.enum(['monthly', 'weekly']),
+  "category_budgets": zod.array(zod.object({
+  "category_id": zod.string(),
+  "amount_paise": zod.int()
+}))
+}).describe('What is set now, for the forms. Without an overall budget, its amount and start date\nare null. Every save applies from today, so it changes this month and not earlier ones.')
 
 
 /**

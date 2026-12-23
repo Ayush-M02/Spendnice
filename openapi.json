@@ -2750,6 +2750,9 @@
               }
             ]
           },
+          "category_period": {
+            "$ref": "#/components/schemas/BudgetPeriod"
+          },
           "categories": {
             "items": {
               "$ref": "#/components/schemas/CategoryBudgetDetails"
@@ -2777,6 +2780,7 @@
           "settings",
           "spent_paise",
           "overall",
+          "category_period",
           "categories",
           "allocation",
           "averages"
@@ -2822,6 +2826,13 @@
           },
           "category_period": {
             "$ref": "#/components/schemas/BudgetPeriod"
+          },
+          "category_budgets": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryBudgetSaved"
+            },
+            "type": "array",
+            "title": "Category Budgets"
           }
         },
         "type": "object",
@@ -2829,10 +2840,11 @@
           "overall_amount_paise",
           "overall_period",
           "overall_start_date",
-          "category_period"
+          "category_period",
+          "category_budgets"
         ],
         "title": "BudgetSettingsDetails",
-        "description": "What is saved. Without an overall budget, its amount and start date are null."
+        "description": "What is set now, for the forms. Without an overall budget, its amount and start date\nare null. Every save applies from today, so it changes this month and not earlier ones."
       },
       "BudgetVsActual": {
         "properties": {
@@ -3027,7 +3039,7 @@
           "period"
         ],
         "title": "CategoryPeriodUpdate",
-        "description": "The period every category budget's amount is for. Changing it keeps the amounts."
+        "description": "The period every category budget's amount is for. Changing it keeps the amounts.\n\nLike every budget change, it applies from the month it is saved in; earlier months keep\nthe period they had."
       },
       "CategorySpendDetails": {
         "properties": {

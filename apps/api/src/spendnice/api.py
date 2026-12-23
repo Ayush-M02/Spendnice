@@ -6,6 +6,7 @@ from spendnice.core.error_handlers import ErrorEnvelope
 from spendnice.core.urls import API_PREFIX
 from spendnice.modules import (
     account,
+    alerts,
     auth,
     budgets,
     categories,
@@ -41,6 +42,7 @@ api_router.include_router(transactions.router)
 api_router.include_router(transactions.attachments_router)
 api_router.include_router(wallet.router)
 api_router.include_router(budgets.router)
+api_router.include_router(alerts.router)
 api_router.include_router(emergency_fund.router)
 api_router.include_router(exports.router)
 api_router.include_router(live.router)

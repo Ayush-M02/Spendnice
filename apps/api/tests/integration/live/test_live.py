@@ -367,6 +367,7 @@ async def test_every_budget_write_signals_once(
         ("DELETE", food, {}, 1),
         ("GET", "/api/v1/budgets", {}, 0),
         ("GET", "/api/v1/budgets/vs-actual", {}, 0),
+        ("GET", "/api/v1/alerts", {}, 0),
     ]
     await expect_signals(client, ananya, steps, signalled)
 

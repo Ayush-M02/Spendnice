@@ -25,7 +25,7 @@ from spendnice.core.middleware import (
 from spendnice.core.rate_limit import RateLimiter
 from spendnice.core.storage import Storage
 from spendnice.core.tasks import TaskQueue
-from spendnice.modules import live
+from spendnice.modules import alerts, live
 from spendnice.worker.factory import build_task_app
 
 # Keep in step with the Caddyfile, which applies the same caps first.
@@ -72,6 +72,7 @@ def create_app(settings: Settings) -> FastAPI:
                 app.state.breached_passwords = BreachedPasswords(http_client)
                 app.state.storage = storage
                 app.state.task_queue = TaskQueue(task_app)
+                app.state.write_watch = alerts.BudgetWatch()
                 yield
         finally:
             await database.close()

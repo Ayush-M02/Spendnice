@@ -19,9 +19,11 @@ from spendnice.modules.transactions.schemas import (
     TransactionDetails,
     TransactionFilters,
     TransactionPage,
+    TransactionSaved,
     TransactionStats,
     TransactionUpdate,
 )
+from spendnice.modules.transactions.watch import Watch
 
 router = APIRouter(prefix="/transactions", tags=["transactions"], dependencies=[SignedIn])
 attachments_router = APIRouter(
@@ -61,10 +63,10 @@ async def list_transactions(
     dependencies=[WriteLimit],
 )
 async def create_transaction(
-    body: TransactionCreate, user: CurrentUser, session: DbSession
-) -> TransactionDetails:
-    """Save an income or expense typed in by hand."""
-    return await service.create_transaction(session, user.id, body)
+    body: TransactionCreate, user: CurrentUser, session: DbSession, watch: Watch
+) -> TransactionSaved:
+    """Save an income or expense typed in by hand, with the budget alerts it set off."""
+    return await service.create_transaction(session, user.id, body, watch)
 
 
 @router.get("/suggestions", operation_id="transactions_suggestions")
@@ -83,10 +85,14 @@ async def get_stats(user: CurrentUser, session: DbSession) -> TransactionStats:
 
 @router.patch("/{transaction_id}", operation_id="transactions_update", dependencies=[WriteLimit])
 async def update_transaction(
-    transaction_id: uuid.UUID, body: TransactionUpdate, user: CurrentUser, session: DbSession
-) -> TransactionDetails:
-    """Change the fields that are sent."""
-    return await service.update_transaction(session, user.id, transaction_id, body)
+    transaction_id: uuid.UUID,
+    body: TransactionUpdate,
+    user: CurrentUser,
+    session: DbSession,
+    watch: Watch,
+) -> TransactionSaved:
+    """Change the fields that are sent, with the budget alerts the change set off."""
+    return await service.update_transaction(session, user.id, transaction_id, body, watch)
 
 
 @router.delete(

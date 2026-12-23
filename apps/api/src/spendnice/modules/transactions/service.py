@@ -31,9 +31,11 @@ from spendnice.modules.transactions.schemas import (
     TransactionFilters,
     TransactionPage,
     TransactionQuery,
+    TransactionSaved,
     TransactionStats,
     TransactionUpdate,
 )
+from spendnice.modules.transactions.watch import ExpenseChange, SaveAlerts, WriteWatch
 
 log = get_logger(__name__)
 
@@ -56,9 +58,9 @@ class NewTransaction:
 
 
 async def create_transaction(
-    session: AsyncSession, user_id: uuid.UUID, request: TransactionCreate
-) -> TransactionDetails:
-    """Save one transaction typed in by hand."""
+    session: AsyncSession, user_id: uuid.UUID, request: TransactionCreate, watch: WriteWatch
+) -> TransactionSaved:
+    """Save one transaction typed in by hand, with the alerts it sets off."""
     entry = NewTransaction(
         date=request.date,
         description=request.description,
@@ -69,9 +71,16 @@ async def create_transaction(
     )
     async with session.begin():
         today = await profile.today_for_user(session, user_id)
+        before = await watch.before(session, user_id)
         transaction = _add(session, user_id, entry, source=Source.MANUAL, today=today)
         await session.flush()
-        details = TransactionDetails.model_validate(transaction)
+        alerts = await watch.after(
+            session,
+            user_id,
+            before,
+            ExpenseChange(None, _as_expense(transaction), transaction.category_id),
+        )
+        details = _saved(transaction, alerts)
         await notify_user_changed(session, user_id)
     log.info("transaction.created", transaction_id=str(details.id))
     return details
@@ -138,11 +147,15 @@ async def update_transaction(
     user_id: uuid.UUID,
     transaction_id: uuid.UUID,
     request: TransactionUpdate,
-) -> TransactionDetails:
+    watch: WriteWatch,
+) -> TransactionSaved:
     """Change the fields that were sent. Editing may also make a transaction a transfer."""
     changes: dict[str, Any] = request.model_dump(exclude_unset=True)  # `Any`: mixed types
     async with session.begin():
         transaction = await find_live(session, user_id, transaction_id)
+        # Before anything is set: a later query would flush the edit first.
+        before = await watch.before(session, user_id)
+        was_expense = _as_expense(transaction)
         problems: dict[str, str] = {}
         if {"type", "category_id"} & changes.keys():
             category_id = changes.get("category_id", transaction.category_id)
@@ -159,7 +172,13 @@ async def update_transaction(
         for field, value in changes.items():
             setattr(transaction, field, value)
         await session.flush()
-        details = TransactionDetails.model_validate(transaction)
+        alerts = await watch.after(
+            session,
+            user_id,
+            before,
+            ExpenseChange(was_expense, _as_expense(transaction), transaction.category_id),
+        )
+        details = _saved(transaction, alerts)
         if changes:
             await notify_user_changed(session, user_id)
     log.info("transaction.updated", transaction_id=str(transaction_id), fields=sorted(changes))
@@ -260,6 +279,17 @@ async def purge_deleted_transactions(
     for key in keys:
         await delete_unused(storage, key, event="transactions.purged_receipt_not_deleted")
     return purged
+
+
+def _as_expense(transaction: Transaction) -> Paise | None:
+    return transaction.amount_paise if transaction.type is TransactionType.EXPENSE else None
+
+
+def _saved(transaction: Transaction, alerts: SaveAlerts) -> TransactionSaved:
+    details = TransactionDetails.model_validate(transaction)
+    return TransactionSaved(
+        **details.model_dump(), breaches=alerts.breaches, large_expense=alerts.large_expense
+    )
 
 
 def _category_type(category_id: str) -> TransactionType | None:

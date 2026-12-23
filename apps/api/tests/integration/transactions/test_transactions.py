@@ -62,6 +62,8 @@ async def descriptions(client: AsyncClient, **params: Any) -> list[str]:
 async def test_adds_an_expense(client: AsyncClient, sign_in_as: SignInAs) -> None:
     await sign_in_as("Ananya Iyer")
     body = await add(client, amount="1,50,000.50", description="  New   laptop ")
+    # A large expense: alerts/test_alerts.py checks what is said about it.
+    assert body.pop("large_expense")["amount_paise"] == 1_50_000_50
     assert body == {
         "id": body["id"],
         "date": "2026-12-11",
@@ -72,6 +74,7 @@ async def test_adds_an_expense(client: AsyncClient, sign_in_as: SignInAs) -> Non
         "payment_method": "upi",
         "source": "manual",
         "attachment": None,
+        "breaches": [],
     }
 
 
@@ -317,9 +320,11 @@ async def test_delete_then_undo(client: AsyncClient, sign_in_as: SignInAs) -> No
     assert (await client.delete(path)).status_code == 204
     assert await descriptions(client) == []
     assert (await client.patch(path, json={"amount": "1"})).status_code == 404
+    # Restoring returns the transaction, without the alerts its first save set off.
+    details = {k: v for k, v in created.items() if k not in {"breaches", "large_expense"}}
     restored = await client.post(f"{path}/restore")
-    assert (restored.status_code, restored.json()) == (200, created)
-    assert (await client.post(f"{path}/restore")).json() == created
+    assert (restored.status_code, restored.json()) == (200, details)
+    assert (await client.post(f"{path}/restore")).json() == details
     assert await descriptions(client) == ["Zomato"]
 
 

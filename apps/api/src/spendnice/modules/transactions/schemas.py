@@ -83,6 +83,35 @@ class TransactionDetails(BaseModel):
     attachment: AttachmentDetails | None
 
 
+class BudgetBreach(BaseModel):
+    """A budget that a save just took to its warning threshold or over it, this month."""
+
+    # None for the overall budget.
+    category_id: str | None
+    state: Literal["near", "over", "repeat"]
+    used_percent: int
+    # The toast's heading and text, in the person's alert tone.
+    title: str
+    message: str
+
+
+class LargeExpenseAlert(BaseModel):
+    """The save made an expense of at least the large expense amount, and that alert is on."""
+
+    amount_paise: int
+    threshold_paise: int
+    title: str
+    message: str
+
+
+class TransactionSaved(TransactionDetails):
+    """A saved transaction, and the alerts the save set off (none when alerts are off)."""
+
+    # Most urgent first.
+    breaches: list[BudgetBreach]
+    large_expense: LargeExpenseAlert | None
+
+
 class SortOrder(StrEnum):
     NEWEST = "newest"
     OLDEST = "oldest"

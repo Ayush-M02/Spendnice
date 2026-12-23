@@ -471,7 +471,7 @@ export const TransactionsListResponse = zod.object({
 
 
 /**
- * Save an income or expense typed in by hand.
+ * Save an income or expense typed in by hand, with the budget alerts it set off.
  * @summary Create Transaction
  */
 export const transactionsCreateBodyTypeDefault = `expense`;
@@ -508,8 +508,21 @@ export const TransactionsCreateResponse = zod.object({
   "mime_type": zod.string(),
   "size_bytes": zod.int(),
   "url": zod.string().describe('Downloads the file through a link that works for 60 seconds.')
-}),zod.null()])
-})
+}),zod.null()]),
+  "breaches": zod.array(zod.object({
+  "category_id": zod.union([zod.string(),zod.null()]),
+  "state": zod.enum(['near', 'over', 'repeat']),
+  "used_percent": zod.int(),
+  "title": zod.string(),
+  "message": zod.string()
+}).describe('A budget that a save just took to its warning threshold or over it, this month.')),
+  "large_expense": zod.union([zod.object({
+  "amount_paise": zod.int(),
+  "threshold_paise": zod.int(),
+  "title": zod.string(),
+  "message": zod.string()
+}).describe('The save made an expense of at least the large expense amount, and that alert is on.'),zod.null()])
+}).describe('A saved transaction, and the alerts the save set off (none when alerts are off).')
 
 
 /**
@@ -544,7 +557,7 @@ export const TransactionsStatsResponse = zod.object({
 
 
 /**
- * Change the fields that are sent.
+ * Change the fields that are sent, with the budget alerts the change set off.
  * @summary Update Transaction
  */
 export const TransactionsUpdateParams = zod.object({
@@ -584,8 +597,21 @@ export const TransactionsUpdateResponse = zod.object({
   "mime_type": zod.string(),
   "size_bytes": zod.int(),
   "url": zod.string().describe('Downloads the file through a link that works for 60 seconds.')
-}),zod.null()])
-})
+}),zod.null()]),
+  "breaches": zod.array(zod.object({
+  "category_id": zod.union([zod.string(),zod.null()]),
+  "state": zod.enum(['near', 'over', 'repeat']),
+  "used_percent": zod.int(),
+  "title": zod.string(),
+  "message": zod.string()
+}).describe('A budget that a save just took to its warning threshold or over it, this month.')),
+  "large_expense": zod.union([zod.object({
+  "amount_paise": zod.int(),
+  "threshold_paise": zod.int(),
+  "title": zod.string(),
+  "message": zod.string()
+}).describe('The save made an expense of at least the large expense amount, and that alert is on.'),zod.null()])
+}).describe('A saved transaction, and the alerts the save set off (none when alerts are off).')
 
 
 /**
@@ -964,6 +990,40 @@ export const BudgetsDeleteCategoryParams = zod.object({
 })
 
 export const BudgetsDeleteCategoryResponse = zod.void()
+
+
+/**
+ * A month's budget alerts with their text, most urgent first, and the bell's count.
+ * @summary Get Alerts
+ */
+export const alertsGetQueryMonthOneRegExp = new RegExp('^[0-9]{4}-(0[1-9]|1[0-2])$');
+
+
+export const AlertsGetQueryParams = zod.object({
+  "month": zod.union([zod.string().regex(alertsGetQueryMonthOneRegExp),zod.null()]).optional().describe('The month. The current one if left out.')
+})
+
+export const AlertsGetResponse = zod.object({
+  "month": zod.iso.date(),
+  "alerts_enabled": zod.boolean(),
+  "humour_enabled": zod.boolean(),
+  "attention_count": zod.int(),
+  "alerts": zod.array(zod.object({
+  "category_id": zod.union([zod.string(),zod.null()]),
+  "state": zod.enum(['ok', 'pace', 'near', 'over', 'repeat']),
+  "closed_near_miss": zod.boolean(),
+  "humorous": zod.string(),
+  "serious": zod.string(),
+  "budget_paise": zod.int(),
+  "spent_paise": zod.int(),
+  "left_paise": zod.int(),
+  "used_percent": zod.int(),
+  "is_over": zod.boolean(),
+  "months_over": zod.int(),
+  "months_compared": zod.int(),
+  "projected_cross": zod.union([zod.iso.date(),zod.null()])
+}).describe('One budget\'s alert. The web builds the facts line from the figures.'))
+})
 
 
 /**

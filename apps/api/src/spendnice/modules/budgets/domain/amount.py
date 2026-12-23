@@ -55,6 +55,15 @@ def usage(budget: Paise, spent: Paise) -> Usage:
 
 
 @dataclass(frozen=True, slots=True)
+class MonthUsage:
+    """A month's budgets against its spending. A budget the month did not have is left out."""
+
+    month: dt.date
+    overall: Usage | None
+    categories: dict[str, Usage]
+
+
+@dataclass(frozen=True, slots=True)
 class Allocation:
     allocated_paise: Paise
     # What the overall budget leaves for categories without their own budget. Negative when

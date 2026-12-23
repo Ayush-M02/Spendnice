@@ -109,7 +109,7 @@ import-linter contracts enforce: `core` must not import `modules`; `domain` must
 | `transactions` | CRUD, search, filters, soft delete, restore, description suggestions, counts for the profile, receipts | `GET/POST /transactions`, `PATCH/DELETE /transactions/{id}`, `POST /transactions/{id}/restore`, `GET /transactions/suggestions?q=&type=`, `GET /transactions/stats`, `POST/DELETE /transactions/{id}/attachment`, `GET /attachments/{id}` (signed redirect) |
 | `wallet` | Wallet View read model: period, KPIs, donut, category detail | `GET /wallet/summary?mode=&m=&from=&to=`, `GET /wallet/categories/{id}` |
 | `budgets` | Overall + category budgets, budget vs actual | `GET /budgets?month=`, `PUT /budgets/overall`, `PUT /budgets/category-period`, `PUT/DELETE /budgets/categories/{id}`, `GET /budgets/vs-actual?month=` |
-| `alerts` | Alert engine, humorous and serious copy, breach detection | `GET /alerts?month=` (also returned inside write responses as `breaches`) |
+| `alerts` | Alert engine, humorous and serious copy, breach detection | `GET /alerts?month=`; `breaches` and `large_expense` inside transaction create and update responses, through `transactions.WriteWatch` |
 | `emergency_fund` | Calculator inputs and result, essentials suggestion | `GET/PUT /emergency-fund`, `GET /emergency-fund/suggested-essentials` |
 | `imports` | Upload, extraction task, parsers, bank adapters, categoriser, dedupe, review, commit | `POST /imports`, `GET /imports/{id}`, `PATCH /imports/{id}/rows`, `POST /imports/{id}/commit`, `POST /imports/{id}/cancel`, `POST /imports/{id}/password` |
 | `exports` | CSV export of the list's filters (Excel, PDF later), full data export (M6) | `GET /exports/transactions.csv`, `POST /exports/my-data` |
@@ -125,8 +125,8 @@ All routes are under `/api/v1`. Every route requires a session except the public
 1. The dialog form validates with the generated Zod schema `CreateTransactionBody`.
 2. `useApiMutation(createTransaction)` posts to `/api/v1/transactions`.
 3. Router: `CurrentUser`, rate limit, Pydantic `TransactionCreate` (extra fields forbidden).
-4. Service (one transaction): check the category matches the type, the account belongs to the user, the date is between 01 Sep 2026 and today; compute alert states before and after; insert; commit.
-5. Response: the created transaction, with `breaches` (list of budgets that just crossed a threshold) from M4. The client shows "Transaction saved" with Undo and a breach toast if needed, then `router.refresh()` so server components reload.
+4. Service (one transaction): check the category matches the type, the account belongs to the user, the date is between 01 Sep 2026 and today; take this month's budget levels through `WriteWatch.before`; insert and flush; `WriteWatch.after` compares levels and checks for a large expense (`DATA_MODEL.md` §4.5); commit.
+5. Response: `TransactionSaved`, the created transaction with `breaches` (budgets that just reached near or over, each with its toast heading and text) and `large_expense`. Editing returns the same; restore returns the plain transaction. The client shows "Transaction saved" with Undo and a breach toast if needed, then `router.refresh()` so server components reload.
 
 ### 6.2 Statement import
 ```mermaid
@@ -158,7 +158,7 @@ sequenceDiagram
 `app/(app)/wallet/page.tsx` (server component) reads the period from search params and calls `GET /api/v1/wallet/summary` via `serverApi()`. The API runs one aggregate query (sums by type and category for the period, the previous one and everything before each), passes the sums to `wallet/domain/`, and returns ready-to-draw values in paise, with the dates that the arrows lead to. The web formats and draws; it does no maths.
 
 ### 6.4 Budget alerts
-`alerts/domain/engine.py` takes budgets, month spend, the previous 3 months' over/under history, threshold and `today`, and returns alert states plus final text from `alerts/domain/copy.py` (humorous or serious per preference). The same function feeds `GET /alerts`, the bell count and breach detection after writes.
+`alerts/domain/engine.py` takes a budget, its month spend, the previous 3 months' over/under history, the threshold and the month's days (from `today`), and returns the alert state. `alerts/domain/copy.py` writes both the humorous and the serious text; `GET /alerts` sends both, with the bell count, and the web shows the one the preference picks. After a write, `alerts.BudgetWatch` compares levels (`alerts/domain/breach.py`) and sends each breach's heading with only the text in the person's tone. Both read the month through `budgets.month_usage`.
 
 ### 6.5 Live sync across devices (M2b)
 1. A service that changes user data, or ends a session, calls `notify_user_changed(session, user_id)` (`core/live_sync.py`) inside its transaction. Postgres delivers a `NOTIFY` only if that transaction commits, so a rolled-back write never signals. The worker uses the same function.
@@ -243,3 +243,6 @@ Security rules for the connection are in `SECURITY.md` §8.
 | 23 Dec 2026 | The Budget page's months follow the Wallet View's month filter (`wallet/domain/period.py`, exported from `wallet`): the same bounds, the same partial current month and the same arrows. `budgets` imports `wallet`, never the other way |
 | 23 Dec 2026 | Budgets keep their history (the user's choice): every change is a row dated with the user's day, in `overall_budget_changes`, `category_period_changes` and `category_budget_changes`. A month uses the changes in effect at its end, so raising a budget today leaves last month's "over" as it was. Separate tables, so saving one never copies the others forward |
 | 23 Dec 2026 | The overall budget's start date counts (the user's choice), each change's for that change: a month uses the latest change saved by its end that has started by then, so a budget planned for next month leaves the current one in force, and a month that ends before the first budget's start date has none. A first budget's earlier start date takes it back to that date. Category budgets count from the month they were added. Removing one is a dated change too, so earlier months keep it |
+| 23 Dec 2026 | Breaches come back from transaction writes through a port: `transactions` defines `WriteWatch` (before the write, after the flush, same database transaction) and the `breaches` response types, `alerts` implements it as `BudgetWatch`, and `app_factory` puts it on `app.state.write_watch`. `alerts` reads spending through `transactions` and `budgets`, so `transactions` cannot import it |
+| 23 Dec 2026 | A breach is a rise in spending level (under, near, over), not a change of alert state, so a budget already `repeat` still reports going over (`DATA_MODEL.md` §4.5). Create and edit report breaches; restore (Undo) does not |
+| 23 Dec 2026 | `GET /alerts` sends both the humorous and the serious text, so the humour switch changes the cards at once while the preference saves; breach toasts get only the text in the person's tone. The web builds the facts line from the figures |

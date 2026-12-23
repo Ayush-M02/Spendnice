@@ -1300,7 +1300,7 @@
           "transactions"
         ],
         "summary": "Create Transaction",
-        "description": "Save an income or expense typed in by hand.",
+        "description": "Save an income or expense typed in by hand, with the budget alerts it set off.",
         "operationId": "transactions_create",
         "requestBody": {
           "required": true,
@@ -1318,7 +1318,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TransactionDetails"
+                  "$ref": "#/components/schemas/TransactionSaved"
                 }
               }
             }
@@ -1462,7 +1462,7 @@
           "transactions"
         ],
         "summary": "Update Transaction",
-        "description": "Change the fields that are sent.",
+        "description": "Change the fields that are sent, with the budget alerts the change set off.",
         "operationId": "transactions_update",
         "parameters": [
           {
@@ -1492,7 +1492,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TransactionDetails"
+                  "$ref": "#/components/schemas/TransactionSaved"
                 }
               }
             }
@@ -2362,6 +2362,68 @@
         }
       }
     },
+    "/api/v1/alerts": {
+      "get": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "Get Alerts",
+        "description": "A month's budget alerts with their text, most urgent first, and the bell's count.",
+        "operationId": "alerts_get",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Month"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The month. The current one if left out.",
+              "title": "Month"
+            },
+            "description": "The month. The current one if left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertsOverview"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/emergency-fund": {
       "get": {
         "tags": [
@@ -2667,6 +2729,142 @@
   },
   "components": {
     "schemas": {
+      "AlertDetails": {
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AlertState"
+          },
+          "closed_near_miss": {
+            "type": "boolean",
+            "title": "Closed Near Miss"
+          },
+          "humorous": {
+            "type": "string",
+            "title": "Humorous"
+          },
+          "serious": {
+            "type": "string",
+            "title": "Serious"
+          },
+          "budget_paise": {
+            "type": "integer",
+            "title": "Budget Paise"
+          },
+          "spent_paise": {
+            "type": "integer",
+            "title": "Spent Paise"
+          },
+          "left_paise": {
+            "type": "integer",
+            "title": "Left Paise"
+          },
+          "used_percent": {
+            "type": "integer",
+            "title": "Used Percent"
+          },
+          "is_over": {
+            "type": "boolean",
+            "title": "Is Over"
+          },
+          "months_over": {
+            "type": "integer",
+            "title": "Months Over"
+          },
+          "months_compared": {
+            "type": "integer",
+            "title": "Months Compared"
+          },
+          "projected_cross": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projected Cross"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_id",
+          "state",
+          "closed_near_miss",
+          "humorous",
+          "serious",
+          "budget_paise",
+          "spent_paise",
+          "left_paise",
+          "used_percent",
+          "is_over",
+          "months_over",
+          "months_compared",
+          "projected_cross"
+        ],
+        "title": "AlertDetails",
+        "description": "One budget's alert. The web builds the facts line from the figures."
+      },
+      "AlertState": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "pace",
+          "near",
+          "over",
+          "repeat"
+        ],
+        "title": "AlertState"
+      },
+      "AlertsOverview": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "format": "date",
+            "title": "Month"
+          },
+          "alerts_enabled": {
+            "type": "boolean",
+            "title": "Alerts Enabled"
+          },
+          "humour_enabled": {
+            "type": "boolean",
+            "title": "Humour Enabled"
+          },
+          "attention_count": {
+            "type": "integer",
+            "title": "Attention Count"
+          },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/AlertDetails"
+            },
+            "type": "array",
+            "title": "Alerts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "alerts_enabled",
+          "humour_enabled",
+          "attention_count",
+          "alerts"
+        ],
+        "title": "AlertsOverview"
+      },
       "AllocationDetails": {
         "properties": {
           "allocated_paise": {
@@ -2727,6 +2925,52 @@
           "url"
         ],
         "title": "AttachmentDetails"
+      },
+      "BudgetBreach": {
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "near",
+              "over",
+              "repeat"
+            ],
+            "title": "State"
+          },
+          "used_percent": {
+            "type": "integer",
+            "title": "Used Percent"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_id",
+          "state",
+          "used_percent",
+          "title",
+          "message"
+        ],
+        "title": "BudgetBreach",
+        "description": "A budget that a save just took to its warning threshold or over it, this month."
       },
       "BudgetOverview": {
         "properties": {
@@ -3547,6 +3791,35 @@
           "spend_split"
         ],
         "title": "KpiDetails"
+      },
+      "LargeExpenseAlert": {
+        "properties": {
+          "amount_paise": {
+            "type": "integer",
+            "title": "Amount Paise"
+          },
+          "threshold_paise": {
+            "type": "integer",
+            "title": "Threshold Paise"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount_paise",
+          "threshold_paise",
+          "title",
+          "message"
+        ],
+        "title": "LargeExpenseAlert",
+        "description": "The save made an expense of at least the large expense amount, and that alert is on."
       },
       "LinkRenewal": {
         "properties": {
@@ -4459,6 +4732,84 @@
           "page_size"
         ],
         "title": "TransactionPage"
+      },
+      "TransactionSaved": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "category_id": {
+            "type": "string",
+            "title": "Category Id"
+          },
+          "amount_paise": {
+            "type": "integer",
+            "title": "Amount Paise"
+          },
+          "payment_method": {
+            "$ref": "#/components/schemas/PaymentMethod"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "attachment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttachmentDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "breaches": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetBreach"
+            },
+            "type": "array",
+            "title": "Breaches"
+          },
+          "large_expense": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LargeExpenseAlert"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "description",
+          "type",
+          "category_id",
+          "amount_paise",
+          "payment_method",
+          "source",
+          "attachment",
+          "breaches",
+          "large_expense"
+        ],
+        "title": "TransactionSaved",
+        "description": "A saved transaction, and the alerts the save set off (none when alerts are off)."
       },
       "TransactionStats": {
         "properties": {

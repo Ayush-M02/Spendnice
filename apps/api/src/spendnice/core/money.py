@@ -49,3 +49,22 @@ def mul_ratio(amount: Paise, numerator: int, denominator: int) -> Paise:
 def percent_of(amount: Paise, percent: int) -> Paise:
     """Return a whole-number percentage of an amount, rounding half up."""
     return mul_ratio(amount, percent, 100)
+
+
+_MINUS = "\u2212"
+
+
+def format_inr(paise: Paise) -> str:
+    """Format as the web's formatINR does, for copy the API writes: ₹1,50,000, ₹1,234.50."""
+    rupees, rest = divmod(abs(paise), PAISE_PER_RUPEE)
+    digits = str(rupees)
+    # Indian grouping: the last three digits, then pairs.
+    head, tail = digits[:-3], digits[-3:]
+    pairs: list[str] = []
+    while head:
+        pairs.insert(0, head[-2:])
+        head = head[:-2]
+    text = "₹" + ",".join([*pairs, tail])
+    if rest:
+        text += f".{rest:02d}"
+    return _MINUS + text if paise < 0 else text

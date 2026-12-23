@@ -5,7 +5,14 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from spendnice.core.limits import MAX_TRANSACTION_PAISE
-from spendnice.core.money import mul_ratio, paise_to_rupees, parse_inr, percent_of, round_half_up
+from spendnice.core.money import (
+    format_inr,
+    mul_ratio,
+    paise_to_rupees,
+    parse_inr,
+    percent_of,
+    round_half_up,
+)
 
 PAISE = st.integers(min_value=0, max_value=10**12)
 
@@ -72,3 +79,25 @@ def test_paise_to_rupees_keeps_two_decimals() -> None:
 @given(st.integers(min_value=1, max_value=MAX_TRANSACTION_PAISE))
 def test_paise_to_rupees_round_trips_through_parse_inr(paise: int) -> None:
     assert parse_inr(str(paise_to_rupees(paise))) == paise
+
+
+@pytest.mark.parametrize(
+    ("paise", "text"),
+    [
+        (0, "₹0"),
+        (45_000, "₹450"),
+        (15_000_000, "₹1,50,000"),
+        (1_000_000_000, "₹1,00,00,000"),
+        (123_450, "₹1,234.50"),
+        (7, "₹0.07"),
+        (-45_000, "\u2212₹450"),
+        (99_999_00, "₹99,999"),
+    ],
+)
+def test_format_inr_matches_the_web(paise: int, text: str) -> None:
+    assert format_inr(paise) == text
+
+
+@given(st.integers(min_value=0, max_value=10**15))
+def test_format_inr_reads_back(paise: int) -> None:
+    assert parse_inr(format_inr(paise)) == paise

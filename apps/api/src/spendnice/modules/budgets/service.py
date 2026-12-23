@@ -7,6 +7,7 @@ from fractions import Fraction
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from spendnice.core.dates import month_range
 from spendnice.core.errors import NotFoundError, ValidationError
 from spendnice.core.live_sync import notify_user_changed
 from spendnice.core.logging import get_logger
@@ -16,6 +17,7 @@ from spendnice.modules.budgets import repository
 from spendnice.modules.budgets.domain.amount import (
     VS_ACTUAL_MONTHS,
     BudgetPeriod,
+    MonthUsage,
     Usage,
     allocation,
     average_window,
@@ -68,7 +70,7 @@ async def get_overview(
     """Return the budgets, the spending and what is left for one month."""
     async with session.begin():
         today = await profile.today_for_user(session, user_id)
-        span = _month(month, today=today)
+        span = resolve_month(month, today=today)
         history = await repository.find_history(session, user_id)
         window = average_window(today)
         ranges = [(span.date_from, span.date_to)]
@@ -123,9 +125,9 @@ async def get_vs_actual(
     the chosen month."""
     async with session.begin():
         today = await profile.today_for_user(session, user_id)
-        spans = [_month(month, today=today)]
+        spans = [resolve_month(month, today=today)]
         while len(spans) < VS_ACTUAL_MONTHS and spans[0].earlier_from is not None:
-            spans.insert(0, _month(spans[0].earlier_from, today=today))
+            spans.insert(0, resolve_month(spans[0].earlier_from, today=today))
         history = await repository.find_history(session, user_id)
         totals = await transactions.sum_by_category(
             session, user_id, [(s.date_from, s.date_to) for s in spans]
@@ -149,6 +151,29 @@ async def get_vs_actual(
         ),
     )
     return BudgetVsActual(months=months, categories=categories)
+
+
+async def month_usage(
+    session: AsyncSession, user_id: uuid.UUID, months: Sequence[dt.date], *, today: dt.date
+) -> list[MonthUsage]:
+    """Each month's budgets, as saved by its end, against its spending as far as today.
+
+    Runs in the caller's database transaction, so a write can compare before and after.
+    """
+    history = await repository.find_history(session, user_id)
+    ranges = [(month, min(month_range(month)[1], today)) for month in months]
+    totals = await transactions.sum_by_category(session, user_id, ranges)
+    result = []
+    for index, month in enumerate(months):
+        spent = _spent_by_category(totals, index)
+        result.append(
+            MonthUsage(
+                month=month,
+                overall=_overall(history, month, sum(spent.values())),
+                categories=_category_usage(history, month, spent),
+            )
+        )
+    return result
 
 
 async def save_overall(
@@ -242,8 +267,8 @@ def _check_expense_category(category_id: str) -> None:
         raise NotFoundError("no such expense category")
 
 
-def _month(month: dt.date | None, *, today: dt.date) -> Period:
-    """Return a month's days, as the Wallet View's month filter has them."""
+def resolve_month(month: dt.date | None, *, today: dt.date) -> Period:
+    """Return a month's days, as the Wallet View's month filter has them, or refuse it."""
     choice = PeriodChoice(mode=PeriodMode.MONTH, month=month)
     problems = period_problem(choice, today=today)
     if problems:
@@ -270,17 +295,25 @@ def _overall(history: BudgetHistory, month: dt.date, spent: Paise) -> Usage | No
 def _categories(
     history: BudgetHistory, month: dt.date, spent: Mapping[str, Paise]
 ) -> list[CategoryBudgetDetails]:
-    period = category_period_for_month(history.category_period, month)
+    amounts = categories_for_month(history, month)
     return [
         CategoryBudgetDetails(
             category_id=category_id,
-            amount_paise=amount,
-            usage=UsageDetails.model_validate(
-                usage(budget_for_month(amount, period, month), spent.get(category_id, 0))
-            ),
+            amount_paise=amounts[category_id],
+            usage=UsageDetails.model_validate(figures),
         )
-        for category_id, amount in categories_for_month(history, month).items()
+        for category_id, figures in _category_usage(history, month, spent).items()
     ]
+
+
+def _category_usage(
+    history: BudgetHistory, month: dt.date, spent: Mapping[str, Paise]
+) -> dict[str, Usage]:
+    period = category_period_for_month(history.category_period, month)
+    return {
+        category_id: usage(budget_for_month(amount, period, month), spent.get(category_id, 0))
+        for category_id, amount in categories_for_month(history, month).items()
+    }
 
 
 def _usage(figures: Usage | None) -> UsageDetails | None:

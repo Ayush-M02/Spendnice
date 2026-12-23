@@ -94,13 +94,14 @@ spendnice/
 │   │   │   │   ├── repository.py
 │   │   │   │   ├── models.py        # transactions and attachments (receipts)
 │   │   │   │   ├── receipts.py      # upload, replace, remove and download receipts
+│   │   │   │   ├── watch.py         # WriteWatch: the port alerts uses to report breaches from saves
 │   │   │   │   └── domain/          # normalise.py (also used by imports), rules.py, suggestions.py
 │   │   │   ├── wallet/
 │   │   │   │   └── domain/          # period.py, kpis.py, category_detail.py
 │   │   │   ├── budgets/
 │   │   │   │   └── domain/          # amount.py (budget for a month, usage, allocation, averages), history.py (which saved budget a month uses); months come from wallet's period.py
 │   │   │   ├── alerts/
-│   │   │   │   └── domain/          # engine.py, copy.py, breach.py
+│   │   │   │   └── domain/          # engine.py (states, levels, month days), copy.py (text), breach.py (what a save set off)
 │   │   │   ├── emergency_fund/
 │   │   │   │   └── domain/          # calc.py, essentials.py
 │   │   │   ├── imports/

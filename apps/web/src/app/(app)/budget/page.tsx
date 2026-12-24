@@ -1,21 +1,32 @@
-import { PiggyBank } from 'lucide-react';
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 
-import { PageHeader } from '@/components/layout/PageHeader';
-import { EmptyState } from '@/components/ui/EmptyState';
+import type { BudgetsGetParams } from '@/api';
+import { budgetsGet, systemConfig } from '@/api';
+import { BudgetSkeleton, BudgetView } from '@/features/budgets';
+import { loadOrLeave, serverApi } from '@/lib/api/server';
+import { budgetParams } from '@/lib/period';
 
 export const metadata: Metadata = { title: 'Budget' };
 
-/** M4 adds its content. */
-export default function BudgetPage() {
+export default async function BudgetPage({ searchParams }: PageProps<'/budget'>) {
+  const params = budgetParams(await searchParams);
+  // Keyed by the month, so another month shows skeletons. A refresh after a save keeps the
+  // key, so the figures update in place.
   return (
-    <>
-      <PageHeader title="Budget">
-        Plan what you want to spend, then compare it with what actually happened.
-      </PageHeader>
-      <EmptyState icon={<PiggyBank aria-hidden className="size-7" />} title="No budgets yet">
-        Your monthly budget and its alerts will show here. Setting budgets is coming soon.
-      </EmptyState>
-    </>
+    <Suspense key={params.month ?? 'current'} fallback={<BudgetSkeleton />}>
+      <Budget params={params} />
+    </Suspense>
   );
+}
+
+async function Budget({ params }: { params: BudgetsGetParams }) {
+  const [overview, config] = await Promise.all([
+    loadOrLeave(() => serverApi((options) => budgetsGet(params, options)), {
+      hasParams: params.month !== undefined,
+      fallback: '/budget',
+    }),
+    serverApi(systemConfig),
+  ]);
+  return <BudgetView overview={overview} earliestDate={config.earliest_transaction_date} />;
 }

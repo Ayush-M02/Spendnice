@@ -32,10 +32,17 @@ interface CategoryBudgetsProps {
   categories: readonly CategoryDetails[];
   /** Only the current month's budgets can be changed. */
   isCurrent: boolean;
+  /** Categories whose alert warns that they are close to the limit: their bar turns amber. */
+  nearIds?: ReadonlySet<string>;
 }
 
 /** The Category-wise tab: one row per category budget, and what they add up to (§6.2). */
-export function CategoryBudgets({ overview, categories, isCurrent }: CategoryBudgetsProps) {
+export function CategoryBudgets({
+  overview,
+  categories,
+  isCurrent,
+  nearIds,
+}: CategoryBudgetsProps) {
   const { settings, category_period: period, averages } = overview;
   const byId = new Map(categories.map((category) => [category.id, category]));
   const budgeted = new Set(settings.category_budgets.map(({ category_id }) => category_id));
@@ -139,6 +146,7 @@ export function CategoryBudgets({ overview, categories, isCurrent }: CategoryBud
                     row={row}
                     category={category}
                     period={period}
+                    isNear={nearIds?.has(row.category_id) ?? false}
                     actions={
                       isCurrent &&
                       category && (
@@ -205,11 +213,13 @@ interface BudgetRowProps {
   row: CategoryBudgetDetails;
   category: CategoryDetails | undefined;
   period: BudgetPeriod;
+  isNear: boolean;
   actions: React.ReactNode;
 }
 
-function BudgetRow({ row, category, period, actions }: BudgetRowProps) {
+function BudgetRow({ row, category, period, isNear, actions }: BudgetRowProps) {
   const { usage } = row;
+  const tone = usage.is_over ? 'over' : isNear ? 'near' : 'ok';
   return (
     <tr className={narrowStacked.row}>
       <td data-label="Category" className={narrowStacked.cell}>
@@ -244,10 +254,13 @@ function BudgetRow({ row, category, period, actions }: BudgetRowProps) {
       </td>
       <td data-label="Used" className={narrowStacked.cell}>
         <span className="flex min-w-32 flex-1 items-center gap-2">
-          <UsedBar percent={usage.used_percent} isOver={usage.is_over} />
+          <UsedBar percent={usage.used_percent} tone={tone} />
           <span
-            className={`w-12 text-right text-small tabular-nums ${usage.is_over ? 'text-expense' : 'text-ink-2'}`}
+            className={`flex w-14 items-center justify-end gap-1 text-small tabular-nums ${TEXT_TONES[tone]}`}
           >
+            {tone === 'near' && (
+              <TriangleAlert role="img" aria-label="Close to the limit" className="size-3.5" />
+            )}
             {usage.used_percent}%
           </span>
         </span>
@@ -258,7 +271,19 @@ function BudgetRow({ row, category, period, actions }: BudgetRowProps) {
 }
 
 /** How much of the budget is used, filled to 100% at most. A percent is a width out of 100. */
-function UsedBar({ percent, isOver }: { percent: number; isOver: boolean }) {
+type UsedTone = 'ok' | 'near' | 'over';
+const FILL_TONES: Record<UsedTone, string> = {
+  ok: 'fill-brand',
+  near: 'fill-warning',
+  over: 'fill-expense',
+};
+const TEXT_TONES: Record<UsedTone, string> = {
+  ok: 'text-ink-2',
+  near: 'text-warning',
+  over: 'text-expense',
+};
+
+function UsedBar({ percent, tone }: { percent: number; tone: UsedTone }) {
   const filled = Math.min(100, Math.max(0, percent));
   // The track sets the size; the drawing fills it without widening the table.
   return (
@@ -269,9 +294,7 @@ function UsedBar({ percent, isOver }: { percent: number; isOver: boolean }) {
         preserveAspectRatio="none"
         className="absolute inset-0 size-full"
       >
-        {filled > 0 && (
-          <rect width={filled} height={1} className={isOver ? 'fill-expense' : 'fill-brand'} />
-        )}
+        {filled > 0 && <rect width={filled} height={1} className={FILL_TONES[tone]} />}
       </svg>
     </span>
   );

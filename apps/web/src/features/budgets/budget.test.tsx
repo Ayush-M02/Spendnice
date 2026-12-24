@@ -8,6 +8,7 @@ import { Providers } from '@/components/layout/Providers';
 import { dismissToast, toastStore } from '@/lib/toast';
 
 import { BudgetView } from '.';
+import { alertsOverview, vsActual } from '@/api/fixtures';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn(), push: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
@@ -86,7 +87,14 @@ beforeEach(() => {
 
 const view = (details = overview()) => (
   <Providers>
-    <BudgetView overview={details} categories={[]} earliestDate="2026-09-01" tab="overall" />
+    <BudgetView
+      overview={details}
+      alerts={alertsOverview()}
+      vsActual={vsActual()}
+      categories={[]}
+      earliestDate="2026-09-01"
+      address={{ tab: 'overall', view: 'alerts' }}
+    />
   </Providers>
 );
 const field = (label: string) => screen.getByLabelText(label);

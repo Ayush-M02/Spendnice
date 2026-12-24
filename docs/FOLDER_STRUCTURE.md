@@ -161,12 +161,12 @@ spendnice/
         │   ├── imports/             # UploadDropzone, PasswordPrompt, ImportProgress, ReviewTable
         │   ├── wallet/              # PeriodFilter, BalanceBand (the KPIs), SpendSplitBar, ChangeChip, SpendDonut, CategoryPanel, WalletSkeleton, labels
         │   ├── emergency-fund/      # EmergencyFundCard (four inputs that save themselves, and the result), MonthsMeter
-        │   ├── budgets/             # BudgetView (one month: stepper, overall budget, view-only past months), OverallBudgetForm, OverallSummary (the KPIs), BudgetSkeleton, labels; later CategoryBudgetsTable, BudgetVsActual
+        │   ├── budgets/             # BudgetView (one month: stepper, overall budget, view-only past months), OverallBudgetForm, OverallSummary (the KPIs), BudgetSkeleton, BudgetTabs (Overall and Category-wise, in the address), CategoryBudgets (the table, period and footnote), CategoryBudgetDialog (add and edit), labels; later BudgetVsActual
         │   ├── alerts/              # AlertCard, AlertBell, BreachToast
         │   ├── settings/            # Settings and its sections; each choice saves itself
         │   └── profile/             # Profile: details that turn into a form
         ├── components/
-        │   ├── ui/                  # design-system primitives (see DESIGN_SYSTEM.md), such as Stepper (previous and next period, for Wallet View and Budget)
+        │   ├── ui/                  # design-system primitives (see DESIGN_SYSTEM.md), such as Stepper (previous and next period, for Wallet View and Budget), IconButton, table.ts (tables that become cards on phones)
         │   ├── charts/              # Donut, BarChart
         │   ├── layout/              # Sidebar, TopBar, BottomTabs, PageHeader, PageSkeleton, ThemeButton, ThemeSync, LiveSync, ErrorCard, Providers
         │   └── category/            # CategoryIcon, CategoryTag (from the /categories response)

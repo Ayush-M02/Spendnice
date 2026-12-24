@@ -25,7 +25,6 @@ export const categories = [
 export const saved: TransactionDetails = {
   id: 't1',
   date: '2026-12-11',
-  description: 'Swiggy',
   type: 'expense',
   category_id: 'food',
   amount_paise: 45000,

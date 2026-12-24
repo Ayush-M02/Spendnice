@@ -2,20 +2,18 @@
 
 import { ArrowLeftRight, Paperclip, TrendingDown, TrendingUp } from 'lucide-react';
 import type { ReactNode, RefObject } from 'react';
-import { useId } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
 import type { CategoryDetails, TransactionType } from '@/api';
-import { PaymentMethod, schemas, useTransactionsSuggestions } from '@/api';
+import { PaymentMethod, schemas } from '@/api';
 import { CategoryIcon } from '@/components/category/CategoryIcon';
 import { controlClass, Field } from '@/components/ui/Field';
 import { Segmented } from '@/components/ui/Segmented';
 import { Select, SelectField } from '@/components/ui/Select';
 import { TextField } from '@/components/ui/TextField';
 import { formatFileSize } from '@/lib/format';
-import { useDebounced } from '@/lib/useDebounced';
 
 import { PAYMENT_METHOD_LABELS, TYPE_LABELS } from './labels';
 
@@ -32,7 +30,6 @@ export const transactionForm = z.object({
   amount: create.amount,
   category_id: create.category_id.min(1),
   date: create.date,
-  description: create.description,
   payment_method: update.payment_method.unwrap(),
 });
 export type TransactionValues = z.infer<typeof transactionForm>;
@@ -43,8 +40,6 @@ const TYPE_ICONS: Record<TransactionType, ReactNode> = {
   transfer: <ArrowLeftRight aria-hidden className="size-4" />,
 };
 
-const SUGGEST_AFTER_MS = 250;
-
 interface TransactionFieldsProps {
   form: UseFormReturn<TransactionValues>;
   categories: readonly CategoryDetails[];
@@ -54,7 +49,7 @@ interface TransactionFieldsProps {
   earliestDate: string;
 }
 
-/** Type, amount, category, description, payment method and date, laid out in two columns. */
+/** Type, then amount, category, payment method and date in two columns (one on phones). */
 export function TransactionFields({
   form,
   categories,
@@ -62,17 +57,8 @@ export function TransactionFields({
   today,
   earliestDate,
 }: TransactionFieldsProps) {
-  const suggestionsId = useId();
   const type = useWatch({ control: form.control, name: 'type' });
   const categoryId = useWatch({ control: form.control, name: 'category_id' });
-  const description = useWatch({ control: form.control, name: 'description' });
-
-  // Suggestions are for what people buy and are paid; transfers have none.
-  const term = useDebounced(description.trim().slice(0, 100), SUGGEST_AFTER_MS);
-  const suggestions = useTransactionsSuggestions(
-    { q: term, type: type === 'income' ? 'income' : 'expense' },
-    { query: { enabled: term.length > 0 && type !== 'transfer', staleTime: 60_000 } },
-  );
 
   const choices = categories.filter((category) => category.type === type);
   const chosen = choices.find((category) => category.id === categoryId);
@@ -82,15 +68,6 @@ export function TransactionFields({
     form.setValue('type', next, { shouldDirty: true });
     // Categories belong to one type, so the old choice no longer fits.
     form.setValue('category_id', '', { shouldDirty: true });
-  };
-
-  const describe = (text: string) => {
-    // A known merchant picked from the list suggests its category, unless one was chosen.
-    const match = suggestions.data?.find((suggestion) => suggestion.description === text);
-    if (!match || form.getFieldState('category_id').isDirty) return;
-    if (choices.some((category) => category.id === match.category_id)) {
-      form.setValue('category_id', match.category_id, { shouldValidate: true });
-    }
   };
 
   const { errors } = form.formState;
@@ -108,17 +85,15 @@ export function TransactionFields({
           onChange={chooseType}
         />
       </div>
-      <div className="md:col-span-2">
-        <TextField
-          label="Amount"
-          inputMode="decimal"
-          autoComplete="off"
-          placeholder="0"
-          startText="₹"
-          error={errors.amount?.message}
-          {...form.register('amount')}
-        />
-      </div>
+      <TextField
+        label="Amount"
+        inputMode="decimal"
+        autoComplete="off"
+        placeholder="0"
+        startText="₹"
+        error={errors.amount?.message}
+        {...form.register('amount')}
+      />
       <Field label="Category" error={errors.category_id?.message}>
         {(control) => (
           <div className="relative">
@@ -142,19 +117,6 @@ export function TransactionFields({
           </div>
         )}
       </Field>
-      <TextField
-        label={type === 'income' ? 'Description or payer' : 'Description or merchant'}
-        placeholder={type === 'income' ? 'e.g. Salary credit' : 'e.g. Swiggy, Uber'}
-        autoComplete="off"
-        list={suggestionsId}
-        error={errors.description?.message}
-        {...form.register('description', { onChange: (event) => describe(event.target.value) })}
-      />
-      <datalist id={suggestionsId}>
-        {suggestions.data?.map((suggestion) => (
-          <option key={suggestion.description} value={suggestion.description} />
-        ))}
-      </datalist>
       <SelectField label="Payment method" {...form.register('payment_method')}>
         {Object.values(PaymentMethod).map((method) => (
           <option key={method} value={method}>

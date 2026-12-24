@@ -9,7 +9,6 @@ import {
   Download,
   Paperclip,
   Pencil,
-  Search,
   SearchX,
   SlidersHorizontal,
   Trash2,
@@ -53,7 +52,6 @@ import { useApiMutation } from '@/lib/api/mutation';
 import { saveFile } from '@/lib/download';
 import { formatCount, formatDate, formatINR } from '@/lib/format';
 import { showToast } from '@/lib/toast';
-import { useDebounced } from '@/lib/useDebounced';
 import { useLeaveApp } from '@/lib/useLeaveApp';
 
 import { useCategories } from './EntryData';
@@ -87,8 +85,6 @@ const SORTS: readonly { value: SortOrder; label: string }[] = [
   { value: 'smallest', label: 'Smallest amount' },
 ];
 
-const SEARCH_AFTER_MS = 300;
-
 const AMOUNT_COLOURS: Record<TransactionType, string> = {
   income: 'text-income',
   expense: 'text-expense',
@@ -103,7 +99,7 @@ interface TransactionsCardProps {
   dateTo?: string;
 }
 
-/** Search, filter, page through, edit, delete and export transactions (PRODUCT_SPEC §4.5). */
+/** Filter, sort, page through, edit, delete and export transactions (PRODUCT_SPEC §4.5). */
 export function TransactionsCard({ recorded, dateFrom, dateTo }: TransactionsCardProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [request, setRequest] = useState<ShowRequest | null>(null);
@@ -169,9 +165,8 @@ interface TransactionsBrowserProps extends Omit<TransactionsCardProps, 'recorded
 }
 
 function TransactionsBrowser({ dateFrom, dateTo, categoryId }: TransactionsBrowserProps) {
-  const searchBox = useRef<HTMLInputElement>(null);
+  const sortBox = useRef<HTMLSelectElement>(null);
   const table = useRef<HTMLTableElement>(null);
-  const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<Filters>(
     categoryId ? { ...NO_FILTERS, category_id: categoryId } : NO_FILTERS,
   );
@@ -184,10 +179,8 @@ function TransactionsBrowser({ dateFrom, dateTo, categoryId }: TransactionsBrows
   const [isExporting, setIsExporting] = useState(false);
   const leaveApp = useLeaveApp();
 
-  const q = useDebounced(search.trim().slice(0, 100), SEARCH_AFTER_MS);
   // Empty filters are left out: the generated client would send `null` as the text "null".
   const chosen = Object.entries({
-    q,
     ...filters,
     date_from: filters.date_from || dateFrom,
     date_to: filters.date_to || dateTo,
@@ -198,7 +191,7 @@ function TransactionsBrowser({ dateFrom, dateTo, categoryId }: TransactionsBrows
     {
       query: {
         placeholderData: keepPreviousData,
-        // A refused search fails the same way every time; other failures get two more tries.
+        // A refused date range fails the same way every time; other failures get two more tries.
         retry: (failures, error) => error.code !== 'VALIDATION_FAILED' && failures < 2,
       },
     },
@@ -207,7 +200,7 @@ function TransactionsBrowser({ dateFrom, dateTo, categoryId }: TransactionsBrows
   const categoryById = new Map(categories.data?.map((category) => [category.id, category]));
 
   const filterCount = Object.values(filters).filter(Boolean).length;
-  const isFiltered = q !== '' || filterCount > 0;
+  const isFiltered = filterCount > 0;
   const [showFilters, setShowFilters] = useState(false);
   const filtersId = useId();
   const change = <K extends keyof Filters>(name: K, value: Filters[K]) => {
@@ -215,7 +208,6 @@ function TransactionsBrowser({ dateFrom, dateTo, categoryId }: TransactionsBrows
     setPage(1);
   };
   const clearFilters = () => {
-    setSearch('');
     setFilters(NO_FILTERS);
     setPage(1);
   };
@@ -268,23 +260,9 @@ function TransactionsBrowser({ dateFrom, dateTo, categoryId }: TransactionsBrows
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
-        <div>
-          <TextField
-            ref={searchBox}
-            label="Search"
-            type="search"
-            placeholder="Merchant or description"
-            endAction={<Search aria-hidden className="mr-3 size-4 text-ink-3" />}
-            value={search}
-            maxLength={100}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(1);
-            }}
-          />
-        </div>
+      <div className="grid gap-3 sm:grid-cols-[14rem]">
         <SelectField
+          ref={sortBox}
           label="Sort by"
           value={sort}
           onChange={(event) => {
@@ -431,7 +409,7 @@ function TransactionsBrowser({ dateFrom, dateTo, categoryId }: TransactionsBrows
           </p>
           <p className="text-ink-2">
             {isFiltered
-              ? 'Try a different search or a wider date range.'
+              ? 'Try other filters or a wider date range.'
               : 'Add one with Add transaction. It will appear here.'}
           </p>
           {isFiltered && (
@@ -448,9 +426,6 @@ function TransactionsBrowser({ dateFrom, dateTo, categoryId }: TransactionsBrows
               <tr className="border-b border-line">
                 <th scope="col" className="py-2 pr-3 font-medium">
                   Date
-                </th>
-                <th scope="col" className="py-2 pr-3 font-medium">
-                  Description
                 </th>
                 <th scope="col" className="py-2 pr-3 font-medium">
                   Category
@@ -524,7 +499,7 @@ function TransactionsBrowser({ dateFrom, dateTo, categoryId }: TransactionsBrows
         onClose={() => setEditing(null)}
         returnFocusTo={() =>
           table.current?.querySelector<HTMLElement>(`[data-edit="${lastEdited.current}"]`) ??
-          searchBox.current
+          sortBox.current
         }
       />
       <ConfirmDialog
@@ -533,8 +508,8 @@ function TransactionsBrowser({ dateFrom, dateTo, categoryId }: TransactionsBrows
         onOpenChange={(open) => {
           if (!open) setDeleting(null);
         }}
-        // Its row is gone, so the focus goes back to the search.
-        returnFocusTo={searchBox}
+        // Its row is gone, so the focus goes back to the top of the list.
+        returnFocusTo={sortBox}
         confirmLabel="Delete"
         isPending={remove.isPending}
         onConfirm={() => {
@@ -544,7 +519,7 @@ function TransactionsBrowser({ dateFrom, dateTo, categoryId }: TransactionsBrows
         }}
       >
         {deleting &&
-          `${deleting.description} · ${formatINR(deleting.amount_paise)} · ${formatDate(deleting.date)}. You can undo this straight after.`}
+          `${categoryById.get(deleting.category_id)?.name ?? deleting.category_id} · ${formatINR(deleting.amount_paise)} · ${formatDate(deleting.date)}. You can undo this straight after.`}
       </ConfirmDialog>
     </div>
   );
@@ -561,29 +536,18 @@ interface RowProps {
 const cellClass = stackedCellClass;
 
 function Row({ transaction, category, onEdit, onDelete }: RowProps) {
-  const { type, description, attachment } = transaction;
+  const { type, attachment } = transaction;
   const sign = type === 'income' ? 'income' : type === 'expense' ? 'expense' : undefined;
+  // Names the row for its buttons: "Food & Dining, ₹450, 11 Dec 2026".
+  const name = [
+    category?.name ?? transaction.category_id,
+    formatINR(transaction.amount_paise),
+    formatDate(transaction.date),
+  ].join(', ');
   return (
     <tr className={stackedRowClass}>
       <td data-label="Date" className={`${cellClass} whitespace-nowrap`}>
         {formatDate(transaction.date)}
-      </td>
-      <td data-label="Description" className={`${cellClass} break-words`}>
-        <span className="inline-flex items-center gap-2">
-          {description}
-          {attachment && (
-            // A plain link: the API answers with a redirect to the file's own address.
-            <a
-              href={attachment.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Receipt for ${description}`}
-              className="-my-2 grid size-11 shrink-0 place-items-center rounded-pill text-ink-2 hover:bg-hover"
-            >
-              <Paperclip aria-hidden className="size-4" />
-            </a>
-          )}
-        </span>
       </td>
       <td data-label="Category" className={cellClass}>
         <CategoryTag category={category} />
@@ -601,14 +565,26 @@ function Row({ transaction, category, onEdit, onDelete }: RowProps) {
         {SOURCE_LABELS[transaction.source]}
       </td>
       <td className={stackedActionsClass}>
+        {attachment && (
+          // A plain link: the API answers with a redirect to the file's own address.
+          <a
+            href={attachment.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Receipt for ${name}`}
+            className="grid size-11 shrink-0 place-items-center rounded-pill text-ink-2 hover:bg-hover"
+          >
+            <Paperclip aria-hidden className="size-4" />
+          </a>
+        )}
         <IconButton
           data-edit={transaction.id}
-          aria-label={`Edit ${description}`}
+          aria-label={`Edit ${name}`}
           onClick={onEdit}
           icon={<Pencil aria-hidden className="size-4" />}
         />
         <IconButton
-          aria-label={`Delete ${description}`}
+          aria-label={`Delete ${name}`}
           onClick={onDelete}
           icon={<Trash2 aria-hidden className="size-4" />}
         />

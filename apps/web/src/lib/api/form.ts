@@ -34,8 +34,6 @@ const MESSAGES: Record<string, (issue: Issue) => FieldMessage> = {
   date: () => FieldMessage.DATE_MISSING,
   // Budgets. Amounts share the transaction rules above.
   start_date: () => FieldMessage.DATE_MISSING,
-  description: (issue) =>
-    issue.code === 'too_big' ? FieldMessage.DESCRIPTION_TOO_LONG : FieldMessage.DESCRIPTION_MISSING,
   // Emergency fund. The API checks the amounts themselves.
   essentials: savingsAmount,
   current_savings: savingsAmount,

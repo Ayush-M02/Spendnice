@@ -420,8 +420,6 @@ export const CategoriesListResponse = zod.array(CategoriesListResponseItem)
  * Search, filter, sort and page through the user's transactions.
  * @summary List Transactions
  */
-export const transactionsListQueryQOneMax = 100;
-
 export const transactionsListQueryCategoryIdOneMax = 20;
 
 export const transactionsListQueryPageDefault = 1;
@@ -435,7 +433,6 @@ export const transactionsListQueryPageSizeMax = 100;
 
 
 export const TransactionsListQueryParams = zod.object({
-  "q": zod.union([zod.string().max(transactionsListQueryQOneMax),zod.null()]).optional(),
   "type": zod.union([zod.enum(['income', 'expense', 'transfer']),zod.null()]).optional(),
   "category_id": zod.union([zod.string().max(transactionsListQueryCategoryIdOneMax),zod.null()]).optional(),
   "payment_method": zod.union([zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),zod.null()]).optional(),
@@ -451,7 +448,6 @@ export const TransactionsListResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.uuid(),
   "date": zod.iso.date(),
-  "description": zod.string(),
   "type": zod.enum(['income', 'expense', 'transfer']),
   "category_id": zod.string(),
   "amount_paise": zod.int(),
@@ -480,9 +476,6 @@ export const transactionsCreateBodyAmountMax = 20;
 
 export const transactionsCreateBodyCategoryIdMax = 20;
 
-export const transactionsCreateBodyDescriptionMin = 1;
-export const transactionsCreateBodyDescriptionMax = 140;
-
 export const transactionsCreateBodyPaymentMethodDefault = `upi`;
 
 export const TransactionsCreateBody = zod.object({
@@ -490,14 +483,12 @@ export const TransactionsCreateBody = zod.object({
   "amount": zod.string().min(transactionsCreateBodyAmountMin).max(transactionsCreateBodyAmountMax),
   "category_id": zod.string().max(transactionsCreateBodyCategoryIdMax),
   "date": zod.iso.date(),
-  "description": zod.string().min(transactionsCreateBodyDescriptionMin).max(transactionsCreateBodyDescriptionMax),
   "payment_method": zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']).default(transactionsCreateBodyPaymentMethodDefault)
 })
 
 export const TransactionsCreateResponse = zod.object({
   "id": zod.uuid(),
   "date": zod.iso.date(),
-  "description": zod.string(),
   "type": zod.enum(['income', 'expense', 'transfer']),
   "category_id": zod.string(),
   "amount_paise": zod.int(),
@@ -526,27 +517,6 @@ export const TransactionsCreateResponse = zod.object({
 
 
 /**
- * Descriptions matching what has been typed: the user's own, then known merchants.
- * @summary Suggest Descriptions
- */
-export const transactionsSuggestionsQueryQMin = 1;
-export const transactionsSuggestionsQueryQMax = 100;
-
-
-
-export const TransactionsSuggestionsQueryParams = zod.object({
-  "q": zod.string().min(transactionsSuggestionsQueryQMin).max(transactionsSuggestionsQueryQMax),
-  "type": zod.enum(['income', 'expense']).optional()
-})
-
-export const TransactionsSuggestionsResponseItem = zod.object({
-  "description": zod.string(),
-  "category_id": zod.string()
-})
-export const TransactionsSuggestionsResponse = zod.array(TransactionsSuggestionsResponseItem)
-
-
-/**
  * How many transactions the user has recorded, and over how many months.
  * @summary Get Stats
  */
@@ -569,9 +539,6 @@ export const transactionsUpdateBodyAmountMax = 20;
 
 export const transactionsUpdateBodyCategoryIdMax = 20;
 
-export const transactionsUpdateBodyDescriptionMin = 1;
-export const transactionsUpdateBodyDescriptionMax = 140;
-
 
 
 export const TransactionsUpdateBody = zod.object({
@@ -579,14 +546,12 @@ export const TransactionsUpdateBody = zod.object({
   "amount": zod.string().min(transactionsUpdateBodyAmountMin).max(transactionsUpdateBodyAmountMax).optional(),
   "category_id": zod.string().max(transactionsUpdateBodyCategoryIdMax).optional(),
   "date": zod.iso.date().optional(),
-  "description": zod.string().min(transactionsUpdateBodyDescriptionMin).max(transactionsUpdateBodyDescriptionMax).optional(),
   "payment_method": zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']).optional()
 }).describe('Only the fields that are sent change.')
 
 export const TransactionsUpdateResponse = zod.object({
   "id": zod.uuid(),
   "date": zod.iso.date(),
-  "description": zod.string(),
   "type": zod.enum(['income', 'expense', 'transfer']),
   "category_id": zod.string(),
   "amount_paise": zod.int(),
@@ -636,7 +601,6 @@ export const TransactionsRestoreParams = zod.object({
 export const TransactionsRestoreResponse = zod.object({
   "id": zod.uuid(),
   "date": zod.iso.date(),
-  "description": zod.string(),
   "type": zod.enum(['income', 'expense', 'transfer']),
   "category_id": zod.string(),
   "amount_paise": zod.int(),
@@ -664,7 +628,6 @@ export const TransactionsAttachReceiptParams = zod.object({
 export const TransactionsAttachReceiptResponse = zod.object({
   "id": zod.uuid(),
   "date": zod.iso.date(),
-  "description": zod.string(),
   "type": zod.enum(['income', 'expense', 'transfer']),
   "category_id": zod.string(),
   "amount_paise": zod.int(),
@@ -792,7 +755,6 @@ export const WalletCategoryResponse = zod.object({
   "transactions": zod.array(zod.object({
   "id": zod.uuid(),
   "date": zod.iso.date(),
-  "description": zod.string(),
   "type": zod.enum(['income', 'expense', 'transfer']),
   "category_id": zod.string(),
   "amount_paise": zod.int(),
@@ -1101,14 +1063,11 @@ export const EmergencyFundSuggestedEssentialsResponse = zod.object({
  * Download the transactions matching the list's search, filters and sort, as CSV.
  * @summary Export Transactions Csv
  */
-export const exportsTransactionsCsvQueryQOneMax = 100;
-
 export const exportsTransactionsCsvQueryCategoryIdOneMax = 20;
 
 
 
 export const ExportsTransactionsCsvQueryParams = zod.object({
-  "q": zod.union([zod.string().max(exportsTransactionsCsvQueryQOneMax),zod.null()]).optional(),
   "type": zod.union([zod.enum(['income', 'expense', 'transfer']),zod.null()]).optional(),
   "category_id": zod.union([zod.string().max(exportsTransactionsCsvQueryCategoryIdOneMax),zod.null()]).optional(),
   "payment_method": zod.union([zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),zod.null()]).optional(),

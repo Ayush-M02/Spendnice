@@ -56,8 +56,6 @@ class FieldMessage(StrEnum):
     DATE_MISSING = "Pick a date."
     DATE_IN_FUTURE = "Date can't be in the future."
     DATE_TOO_EARLY = "Date is too far back."
-    DESCRIPTION_MISSING = "Add a short description so you recognise it later."
-    DESCRIPTION_TOO_LONG = "Use 140 characters or fewer."
     DATE_RANGE_REVERSED = "The start date must be on or before the end date."
 
     @classmethod

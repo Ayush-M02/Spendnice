@@ -15,9 +15,9 @@ from pydantic import (
 )
 
 from spendnice.core.errors import FieldMessage
-from spendnice.core.limits import MAX_PAGE_SIZE, MAX_SEARCH_CHARS, TRANSACTIONS_PAGE_SIZE
+from spendnice.core.limits import MAX_PAGE_SIZE, TRANSACTIONS_PAGE_SIZE
 from spendnice.core.urls import API_PREFIX
-from spendnice.core.validators import Description, RupeeAmount, TransactionDate, unset
+from spendnice.core.validators import RupeeAmount, TransactionDate, unset
 from spendnice.modules.categories import TransactionType
 from spendnice.modules.transactions.models import PaymentMethod, Source
 
@@ -36,7 +36,6 @@ class TransactionCreate(BaseModel):
     amount: RupeeAmount
     category_id: CategoryId
     date: TransactionDate
-    description: Description
     payment_method: PaymentMethod = PaymentMethod.UPI
 
 
@@ -49,7 +48,6 @@ class TransactionUpdate(BaseModel):
     amount: RupeeAmount = unset()
     category_id: CategoryId = unset()
     date: TransactionDate = unset()
-    description: Description = unset()
     payment_method: PaymentMethod = unset()
 
 
@@ -72,7 +70,6 @@ class TransactionDetails(BaseModel):
 
     id: uuid.UUID
     date: dt.date
-    description: str
     type: TransactionType
     category_id: str
     # Always positive; the type gives the sign.
@@ -120,11 +117,10 @@ class SortOrder(StrEnum):
 
 
 class TransactionQuery(BaseModel):
-    """Search, filters and sort. The list adds a page; CSV export takes these as they are."""
+    """Filters and sort. The list adds a page; CSV export takes these as they are."""
 
     model_config = _INPUT
 
-    q: str | None = Field(default=None, max_length=MAX_SEARCH_CHARS)
     type: TransactionType | None = None
     category_id: CategoryId | None = None
     payment_method: PaymentMethod | None = None
@@ -150,20 +146,6 @@ class TransactionPage(BaseModel):
     total: int
     page: int
     page_size: int
-
-
-class SuggestionQuery(BaseModel):
-    model_config = _INPUT
-
-    q: str = Field(min_length=1, max_length=MAX_SEARCH_CHARS)
-    type: ManualType = TransactionType.EXPENSE
-
-
-class SuggestionDetails(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    description: str
-    category_id: str
 
 
 class TransactionStats(BaseModel):

@@ -7,7 +7,6 @@ from hypothesis import strategies as st
 
 from spendnice.modules.transactions.domain.normalise import normalise_description
 from spendnice.modules.transactions.domain.rules import category_problem, date_problem
-from spendnice.modules.transactions.domain.suggestions import Suggestion, pick_suggestions
 
 TODAY = dt.date(2026, 12, 20)
 
@@ -40,24 +39,3 @@ def test_dates_between_01_sep_2026_and_today() -> None:
     assert date_problem(dt.date(2026, 12, 21), today=TODAY) == {
         "date": "Date can't be in the future."
     }
-
-
-MERCHANTS = [Suggestion("Swiggy Instamart", "groc"), Suggestion("Swiggy", "food")]
-
-
-def test_prefix_matches_come_before_others() -> None:
-    picked = pick_suggestions(
-        "insta", history=[], merchants=[*MERCHANTS, Suggestion("Instagram ads", "oth")], limit=8
-    )
-    assert [s.description for s in picked] == ["Instagram ads", "Swiggy Instamart"]
-
-
-def test_history_wins_and_repeats_drop() -> None:
-    history = [Suggestion("SWIGGY", "groc"), Suggestion("swiggy", "food")]
-    picked = pick_suggestions("swig", history=history, merchants=MERCHANTS, limit=8)
-    assert picked == [Suggestion("SWIGGY", "groc"), Suggestion("Swiggy Instamart", "groc")]
-
-
-def test_limit_and_blank_terms() -> None:
-    assert len(pick_suggestions("s", history=[], merchants=MERCHANTS, limit=1)) == 1
-    assert pick_suggestions(" 1234567 ", history=[], merchants=MERCHANTS, limit=8) == []

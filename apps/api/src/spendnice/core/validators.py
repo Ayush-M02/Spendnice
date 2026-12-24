@@ -12,7 +12,6 @@ from spendnice.core.errors import FieldMessage
 from spendnice.core.limits import (
     EARLIEST_TRANSACTION_DATE,
     MAX_CITY_CHARS,
-    MAX_DESCRIPTION_CHARS,
     MAX_EMAIL_CHARS,
     MAX_FULL_NAME_CHARS,
     MAX_PASSWORD_CHARS,
@@ -112,15 +111,6 @@ def _rupees(value: object, *, minimum: Paise, maximum: Paise) -> Paise:
     return paise
 
 
-def _description(value: str) -> str:
-    value = " ".join(without_control_characters(value).split())
-    if not value:
-        raise ValueError(FieldMessage.DESCRIPTION_MISSING)
-    if len(value) > MAX_DESCRIPTION_CHARS:
-        raise ValueError(FieldMessage.DESCRIPTION_TOO_LONG)
-    return value
-
-
 def _date_given(value: object) -> object:
     if value is None or (isinstance(value, str) and not value.strip()):
         raise ValueError(FieldMessage.DATE_MISSING)
@@ -210,11 +200,6 @@ type SavingsAmount = Annotated[
     Paise,
     BeforeValidator(_savings),
     WithJsonSchema({"type": "string", "minLength": 1, "maxLength": 20, "examples": ["25,000"]}),
-]
-type Description = Annotated[
-    str,
-    AfterValidator(_description),
-    WithJsonSchema({"type": "string", "minLength": 1, "maxLength": MAX_DESCRIPTION_CHARS}),
 ]
 type TransactionDate = Annotated[
     date,

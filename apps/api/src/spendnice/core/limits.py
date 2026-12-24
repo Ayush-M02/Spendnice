@@ -13,8 +13,6 @@ MAX_SAVINGS_PAISE: Final = 10_00_00_000 * 100  # ₹10,00,00,000
 # Deleted transactions can be restored (Undo) until the daily purge, this long after.
 DELETED_TRANSACTION_RETENTION: Final = timedelta(days=30)
 TRANSACTIONS_PAGE_SIZE: Final = 10
-MAX_SEARCH_CHARS: Final = 100
-MAX_SUGGESTIONS: Final = 8
 # How many of a category's transactions show beside the donut.
 CATEGORY_DETAIL_TRANSACTIONS: Final = 5
 

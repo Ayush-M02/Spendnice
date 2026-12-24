@@ -24,7 +24,7 @@ from spendnice.modules.transactions import (
 log = get_logger(__name__)
 
 # Account joins these once accounts exist (after M2).
-HEADER: Final = ("Date", "Description", "Category", "Type", "Payment method", "Amount", "Source")
+HEADER: Final = ("Date", "Category", "Type", "Payment method", "Amount", "Source")
 _TYPES: Final = {
     TransactionType.INCOME: "Income",
     TransactionType.EXPENSE: "Expense",
@@ -65,7 +65,6 @@ async def transactions_csv(
 def _row(transaction: TransactionDetails) -> tuple[object, ...]:
     return (
         format_date(transaction.date),
-        transaction.description,
         CATEGORIES_BY_ID[transaction.category_id].name,
         _TYPES[transaction.type],
         _PAYMENT_METHODS[transaction.payment_method],

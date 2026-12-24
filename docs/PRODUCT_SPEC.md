@@ -125,8 +125,10 @@ Header: month stepper (previous / next month, cannot go past current month). Red
 Budgets keep their history. Each month shows the budgets it had: a change applies from the month it is saved in, and earlier months keep theirs. So saving, editing and removing happen on the current month; an earlier month shows its budgets read-only, with a link back to this month. The overall budget counts from its **Start date**: a budget saved with a later start date (planning next month) leaves the current one in force until then, a month that ends before the first budget's start date has none, and a first budget's start date earlier than the save takes it back to that date. A category budget counts from the month it was added.
 
 ### 6.1 Overall budget tab (default)
-- Form: **Amount** (₹), **Period** (Monthly | Weekly), **Start date**. Save button.
-- 3 KPIs: **Budget** (for the month), **Spent**, **Left** (or **Over** in red). No utilisation % and no meter.
+- Form: **Amount** (₹), **Period** (Monthly | Weekly), **Start date**. Save button. It shows the latest save; a first budget's start date is the 1st of this month. Under it: "Changes apply from this month. Earlier months keep the budget they had." For a first budget: "Your budget counts from its start date, even if that is in an earlier month."
+- A budget saved with a start date in a later month shows "Your new budget starts on {date}. Until then, the earlier one applies." ("Your budget starts on {date}. This month has none." when there was none.)
+- "{Month} at a glance", 3 KPIs: **Budget** (the month's own, a weekly amount counted once for every 7 days), **Spent**, **Left** (or **Over** in red). No utilisation % and no meter. A month without an overall budget shows Budget "None" and Spent.
+- An earlier month shows "{Month} is view-only" in place of the form, with **Go to this month**. The month lives in the address (`/budget?month=2026-11`); one the API refuses opens the current month.
 
 ### 6.2 Category-wise tab
 - Shared period for all category budgets (Monthly | Weekly).

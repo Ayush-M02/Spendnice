@@ -1,8 +1,11 @@
-/** The Wallet View's period as it lives in the URL (`?mode=month&m=2026-12`). */
+/**
+ * Periods as they live in the URL: the Wallet View's (`?mode=month&m=2026-12`) and the Budget
+ * page's month (`?month=2026-12`).
+ */
 
 import type { Route } from 'next';
 
-import type { PeriodDetails, PeriodMode, WalletSummaryParams } from '@/api';
+import type { BudgetsGetParams, PeriodDetails, PeriodMode, WalletSummaryParams } from '@/api';
 
 export type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -49,4 +52,16 @@ export function paramsOf(period: PeriodDetails): WalletSummaryParams {
   if (period.mode === 'month') return { mode: 'month', m: period.date_from.slice(0, 7) };
   if (period.mode === 'week') return { mode: 'week', from: period.date_from };
   return { mode: 'custom', from: period.date_from, to: period.date_to };
+}
+
+/** The Budget page's month in its search params, if one was given. The API checks it. */
+export function budgetParams(search: SearchParams): BudgetsGetParams {
+  const raw = search.month;
+  const month = Array.isArray(raw) ? raw[0] : raw;
+  return month ? { month } : {};
+}
+
+/** The Budget page for the month starting on `firstDay`. Without one, the current month. */
+export function budgetHref(firstDay?: string): Route {
+  return (firstDay ? `/budget?month=${firstDay.slice(0, 'YYYY-MM'.length)}` : '/budget') as Route;
 }

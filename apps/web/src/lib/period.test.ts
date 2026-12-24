@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { paramsOf, periodHref, periodParams, stepHref } from './period';
+import { budgetHref, budgetParams, paramsOf, periodHref, periodParams, stepHref } from './period';
 
 describe('periodParams', () => {
   it('keeps the period keys that hold something', () => {
@@ -48,5 +48,19 @@ describe('paramsOf', () => {
     expect(
       paramsOf({ ...base, mode: 'custom', date_from: '2026-12-02', date_to: '2026-12-09' }),
     ).toEqual({ mode: 'custom', from: '2026-12-02', to: '2026-12-09' });
+  });
+});
+
+describe('the Budget page month', () => {
+  it('reads the month from the search params', () => {
+    expect(budgetParams({ month: '2026-11' })).toEqual({ month: '2026-11' });
+    expect(budgetParams({ month: ['2026-10', '2026-11'] })).toEqual({ month: '2026-10' });
+    expect(budgetParams({ month: '' })).toEqual({});
+    expect(budgetParams({ m: '2026-11' })).toEqual({});
+  });
+
+  it('links to a month by its first day, or to the current month', () => {
+    expect(budgetHref('2026-11-01')).toBe('/budget?month=2026-11');
+    expect(budgetHref()).toBe('/budget');
   });
 });

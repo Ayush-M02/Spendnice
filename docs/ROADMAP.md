@@ -36,7 +36,7 @@ Build in this order. Each milestone ends with `make check` green and a short dem
 ## M4 — Budget
 - API: budget settings, category budgets, budget vs actual, alert engine + copy (humorous and serious), breach detection returned from writes.
 - Web: overall budget form + KPIs, category budgets table and dialog, alert cards with humour toggle, Budget vs actual tab, breach toast, bell count and nav badge.
-- Built in six PRs: budgets API (23 Dec 2026); budget history and start date (23 Dec 2026); alerts API with `breaches` from writes (23 Dec 2026); Budget page with the month stepper and overall tab; category tab and dialog; alerts, Budget vs actual, breach toast, bell and badge.
+- Built in six PRs: budgets API (23 Dec 2026); budget history and start date (23 Dec 2026); alerts API with `breaches` from writes (23 Dec 2026); Budget page with the month stepper and overall budget (24 Dec 2026); category tab and dialog; alerts, Budget vs actual, breach toast, bell and badge.
 
 ## M5 — Statement import
 - API: upload route (streamed byte cap, magic bytes), storage, imports and import_rows, `imports.extract` task with timeouts and limits, parsers (CSV, XLSX, XLS, PDF with password), generic adapter then HDFC, ICICI, SBI; type classification, categorisation rules, dedupe, skip rows before 01 Sep 2026, review edits, commit, cancel, periodic purges.

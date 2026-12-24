@@ -1,9 +1,8 @@
 import { Wallet } from 'lucide-react';
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 
-import type { WalletSummary, WalletSummaryParams } from '@/api';
+import type { WalletSummaryParams } from '@/api';
 import { categoriesList, emergencyFundGet, walletSummary } from '@/api';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -17,8 +16,7 @@ import {
   SpendDonut,
   WalletSkeleton,
 } from '@/features/wallet';
-import { ApiError } from '@/lib/api/errors';
-import { currentUser, serverApi } from '@/lib/api/server';
+import { currentUser, loadOrLeave, serverApi } from '@/lib/api/server';
 import { firstName } from '@/lib/format';
 import { periodHref, periodParams } from '@/lib/period';
 
@@ -40,7 +38,10 @@ export default async function WalletPage({ searchParams }: PageProps<'/wallet'>)
 async function WalletView({ title, params }: { title: string; params: WalletSummaryParams }) {
   // The categories give the chart its names, colours and icons, so it renders complete.
   const [summary, categories, fund] = await Promise.all([
-    loadSummary(params),
+    loadOrLeave(() => serverApi((options) => walletSummary(params, options)), {
+      hasParams: Object.keys(params).length > 0,
+      fallback: '/wallet',
+    }),
     serverApi(categoriesList),
     serverApi(emergencyFundGet),
   ]);
@@ -105,15 +106,4 @@ async function WalletView({ title, params }: { title: string; params: WalletSumm
       )}
     </div>
   );
-}
-
-/** A period the API refuses, such as an old link or a hand-edited one, leads to this month. */
-async function loadSummary(params: WalletSummaryParams): Promise<WalletSummary> {
-  try {
-    return await serverApi((options) => walletSummary(params, options));
-  } catch (error) {
-    const refused = error instanceof ApiError && error.code === 'VALIDATION_FAILED';
-    if (!refused || Object.keys(params).length === 0) throw error;
-  }
-  redirect('/wallet');
 }

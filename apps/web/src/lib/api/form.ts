@@ -32,6 +32,8 @@ const MESSAGES: Record<string, (issue: Issue) => FieldMessage> = {
     issue.code === 'too_small' ? FieldMessage.AMOUNT_MISSING : FieldMessage.AMOUNT_INVALID,
   category_id: () => FieldMessage.CATEGORY_MISSING,
   date: () => FieldMessage.DATE_MISSING,
+  // Budgets. Amounts share the transaction rules above.
+  start_date: () => FieldMessage.DATE_MISSING,
   description: (issue) =>
     issue.code === 'too_big' ? FieldMessage.DESCRIPTION_TOO_LONG : FieldMessage.DESCRIPTION_MISSING,
   // Emergency fund. The API checks the amounts themselves.

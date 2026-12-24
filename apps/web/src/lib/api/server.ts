@@ -1,5 +1,6 @@
 import 'server-only';
 
+import type { Route } from 'next';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
@@ -24,6 +25,23 @@ export async function serverApi<T>(call: ApiCall<T>): Promise<T> {
     if (error instanceof ApiError && error.code === 'UNAUTHENTICATED') redirect('/sign-in');
     throw error;
   });
+}
+
+/**
+ * Load a page's data for the period in its URL. A period the API refuses, such as an old or
+ * hand-edited link, leads to `fallback`, the page without one.
+ */
+export async function loadOrLeave<T>(
+  load: () => Promise<T>,
+  { hasParams, fallback }: { hasParams: boolean; fallback: Route },
+): Promise<T> {
+  try {
+    return await load();
+  } catch (error) {
+    const refused = error instanceof ApiError && error.code === 'VALIDATION_FAILED';
+    if (!refused || !hasParams) throw error;
+  }
+  redirect(fallback);
 }
 
 /** The signed-in user. The layout and its page share one call per request. */

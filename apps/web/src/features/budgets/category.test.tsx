@@ -129,13 +129,17 @@ beforeEach(() => {
   toastStore.getSnapshot().forEach(({ id }) => dismissToast(id));
 });
 
-const view = (details = overview()) => (
+const view = (
+  details = overview(),
+  { tab = 'category', addressMonth }: { tab?: 'overall' | 'category'; addressMonth?: string } = {},
+) => (
   <Providers>
     <BudgetView
       overview={details}
       categories={CATEGORIES}
       earliestDate="2026-09-01"
-      tab="category"
+      tab={tab}
+      addressMonth={addressMonth}
     />
   </Providers>
 );
@@ -402,7 +406,7 @@ describe('Category-wise budgets', () => {
   });
 
   it('keeps the tab in the address when switching', async () => {
-    render(view(overview({ month: NOVEMBER })));
+    render(view(overview({ month: NOVEMBER }), { addressMonth: '2026-11' }));
     await userEvent.click(screen.getByRole('tab', { name: 'Overall' }));
     expect(router.replace).toHaveBeenCalledWith('/budget?month=2026-11', { scroll: false });
     expect(screen.getByRole('region', { name: 'November 2026 at a glance' })).toBeVisible();
@@ -410,5 +414,50 @@ describe('Category-wise budgets', () => {
     expect(router.replace).toHaveBeenLastCalledWith('/budget?tab=category&month=2026-11', {
       scroll: false,
     });
+  });
+
+  it('keeps the month as the address has it, even the current one', async () => {
+    render(view(overview(), { addressMonth: '2026-12' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Overall' }));
+    expect(router.replace).toHaveBeenCalledWith('/budget?month=2026-12', { scroll: false });
+  });
+
+  it('follows the address when it changes the tab', () => {
+    const { rerender } = render(view());
+    expect(screen.getByRole('tab', { name: 'Category-wise' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    // Such as the sidebar's link to Budget, which keeps the page.
+    rerender(view(overview(), { tab: 'overall' }));
+    expect(screen.getByRole('tab', { name: 'Overall' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('puts the focus back on the row after editing it', async () => {
+    render(view());
+    const edit = screen.getByRole('button', { name: 'Edit Food & Dining budget' });
+    await userEvent.click(edit);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(edit).toHaveFocus());
+
+    await userEvent.click(edit);
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(edit).toHaveFocus());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add category budget' }));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Add category budget' })).toHaveFocus(),
+    );
+  });
+
+  it('keeps the focus on the period while it saves', async () => {
+    render(view());
+    const period = screen.getByLabelText('Budget period');
+    await userEvent.selectOptions(period, 'weekly');
+    expect(period).toHaveFocus();
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(period).toHaveFocus();
   });
 });

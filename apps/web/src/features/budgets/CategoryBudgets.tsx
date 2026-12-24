@@ -15,14 +15,7 @@ import { ConfirmDialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconButton } from '@/components/ui/IconButton';
 import { SelectField } from '@/components/ui/Select';
-import {
-  stackedActionsClass,
-  stackedBodyClass,
-  stackedCellClass,
-  stackedHeadClass,
-  stackedRowClass,
-  stackedTableClass,
-} from '@/components/ui/table';
+import { narrowStacked } from '@/components/ui/table';
 import { useApiMutation } from '@/lib/api/mutation';
 import { formatINR, formatMonth } from '@/lib/format';
 import { showToast } from '@/lib/toast';
@@ -68,7 +61,10 @@ export function CategoryBudgets({ overview, categories, isCurrent }: CategoryBud
     },
   });
 
-  const add = () => setEditing({ mode: 'add', choices });
+  const add = () => {
+    lastEdited.current = null;
+    setEditing({ mode: 'add', choices });
+  };
   const addLabel = (
     <>
       <Plus aria-hidden className="size-4" />
@@ -77,7 +73,8 @@ export function CategoryBudgets({ overview, categories, isCurrent }: CategoryBud
   );
 
   return (
-    <div className="flex flex-col gap-4">
+    // The table turns into cards when this box is narrow, whatever the window's width.
+    <div className="@container flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h2 className="text-section-title">Category budgets</h2>
         {isCurrent && (
@@ -107,8 +104,8 @@ export function CategoryBudgets({ overview, categories, isCurrent }: CategoryBud
         </EmptyState>
       ) : (
         <>
-          <table ref={table} className={stackedTableClass}>
-            <thead className={stackedHeadClass}>
+          <table ref={table} className={narrowStacked.table}>
+            <thead className={narrowStacked.head}>
               <tr className="border-b border-line">
                 <th scope="col" className="py-2 pr-3 font-medium">
                   Category
@@ -132,7 +129,7 @@ export function CategoryBudgets({ overview, categories, isCurrent }: CategoryBud
                 )}
               </tr>
             </thead>
-            <tbody className={stackedBodyClass}>
+            <tbody className={narrowStacked.body}>
               {overview.categories.map((row) => {
                 const category = byId.get(row.category_id);
                 const name = category?.name ?? row.category_id;
@@ -176,8 +173,9 @@ export function CategoryBudgets({ overview, categories, isCurrent }: CategoryBud
         onClose={() => setEditing(null)}
         period={period}
         averages={averages}
+        // The row's Edit after an edit; Add after adding, or if that row has gone.
         returnFocusTo={() =>
-          (editing?.mode === 'edit' &&
+          (lastEdited.current &&
             table.current?.querySelector<HTMLElement>(`[data-edit="${lastEdited.current}"]`)) ||
           addButton.current
         }
@@ -213,13 +211,13 @@ interface BudgetRowProps {
 function BudgetRow({ row, category, period, actions }: BudgetRowProps) {
   const { usage } = row;
   return (
-    <tr className={stackedRowClass}>
-      <td data-label="Category" className={stackedCellClass}>
+    <tr className={narrowStacked.row}>
+      <td data-label="Category" className={narrowStacked.cell}>
         <CategoryTag category={category} />
       </td>
       <td
         data-label={period === 'weekly' ? 'Budget / week' : 'Budget'}
-        className={`${stackedCellClass} text-right whitespace-nowrap tabular-nums`}
+        className={`${narrowStacked.cell} text-right whitespace-nowrap tabular-nums`}
       >
         <span className="flex flex-col items-end">
           <span className="font-semibold">{formatINR(row.amount_paise)}</span>
@@ -232,19 +230,19 @@ function BudgetRow({ row, category, period, actions }: BudgetRowProps) {
       </td>
       <td
         data-label="Spent"
-        className={`${stackedCellClass} text-right whitespace-nowrap tabular-nums`}
+        className={`${narrowStacked.cell} text-right whitespace-nowrap tabular-nums`}
       >
         {formatINR(usage.spent_paise)}
       </td>
       <td
         data-label="Left / over"
-        className={`${stackedCellClass} text-right whitespace-nowrap tabular-nums ${usage.is_over ? 'text-expense' : ''}`}
+        className={`${narrowStacked.cell} text-right whitespace-nowrap tabular-nums ${usage.is_over ? 'text-expense' : ''}`}
       >
         {usage.is_over
           ? `${formatINR(-usage.left_paise)} over`
           : `${formatINR(usage.left_paise)} left`}
       </td>
-      <td data-label="Used" className={stackedCellClass}>
+      <td data-label="Used" className={narrowStacked.cell}>
         <span className="flex min-w-32 flex-1 items-center gap-2">
           <UsedBar percent={usage.used_percent} isOver={usage.is_over} />
           <span
@@ -254,7 +252,7 @@ function BudgetRow({ row, category, period, actions }: BudgetRowProps) {
           </span>
         </span>
       </td>
-      {actions && <td className={stackedActionsClass}>{actions}</td>}
+      {actions && <td className={narrowStacked.actions}>{actions}</td>}
     </tr>
   );
 }
@@ -282,7 +280,9 @@ function UsedBar({ percent, isOver }: { percent: number; isOver: boolean }) {
 /** The period every category amount is for. It saves as soon as it changes. */
 function PeriodChoice({ saved }: { saved: BudgetPeriod }) {
   const [shown, show] = useSavedValue(saved);
+  // Not disabled while saving, which would drop the keyboard's focus; changes go in order.
   const save = useApiMutation(useBudgetsSaveCategoryPeriod, {
+    inOrder: 'category-period',
     successMessage: (settings) =>
       `Category budgets are now ${settings.category_period}. Each amount stays the same.`,
     onError: () => {
@@ -294,7 +294,6 @@ function PeriodChoice({ saved }: { saved: BudgetPeriod }) {
     <SelectField
       label="Budget period"
       value={shown}
-      disabled={save.isPending}
       onChange={(event) => {
         const period = event.target.value as BudgetPeriod;
         show(period);

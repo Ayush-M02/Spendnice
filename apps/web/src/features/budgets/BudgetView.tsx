@@ -25,10 +25,18 @@ interface BudgetViewProps {
   /** The earliest start date the API takes. */
   earliestDate: string;
   tab: BudgetTab;
+  /** The month as the address has it, if it has one. */
+  addressMonth?: string | undefined;
 }
 
 /** The Budget page for one month: its stepper, and the overall budget (PRODUCT_SPEC.md §6). */
-export function BudgetView({ overview, categories, earliestDate, tab }: BudgetViewProps) {
+export function BudgetView({
+  overview,
+  categories,
+  earliestDate,
+  tab,
+  addressMonth,
+}: BudgetViewProps) {
   const { month, settings } = overview;
   // The API offers no later month than the current one.
   const isCurrent = month.later_month === null;
@@ -56,7 +64,7 @@ export function BudgetView({ overview, categories, earliestDate, tab }: BudgetVi
       <section aria-label="Budgets" className="rounded-lg bg-surface p-5 shadow-card">
         <BudgetTabs
           tab={tab}
-          month={isCurrent ? undefined : month.month}
+          month={addressMonth}
           overall={
             <div className="grid items-start gap-6 xl:grid-cols-12">
               <div className="flex flex-col gap-4 xl:col-span-5">

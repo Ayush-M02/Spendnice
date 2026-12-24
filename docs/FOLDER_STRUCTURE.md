@@ -166,7 +166,7 @@ spendnice/
         │   ├── settings/            # Settings and its sections; each choice saves itself
         │   └── profile/             # Profile: details that turn into a form
         ├── components/
-        │   ├── ui/                  # design-system primitives (see DESIGN_SYSTEM.md), such as Stepper (previous and next period, for Wallet View and Budget), IconButton, table.ts (tables that become cards on phones)
+        │   ├── ui/                  # design-system primitives (see DESIGN_SYSTEM.md), such as Stepper (previous and next period, for Wallet View and Budget), IconButton, table.ts (tables that become cards on phones, or when their own box is narrow)
         │   ├── charts/              # Donut, BarChart
         │   ├── layout/              # Sidebar, TopBar, BottomTabs, PageHeader, PageSkeleton, ThemeButton, ThemeSync, LiveSync, ErrorCard, Providers
         │   └── category/            # CategoryIcon, CategoryTag (from the /categories response)

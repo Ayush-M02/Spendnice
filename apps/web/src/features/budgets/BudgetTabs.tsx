@@ -3,15 +3,15 @@
 import { PiggyBank, Wallet } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
 
 import { Tabs } from '@/components/ui/Tabs';
 import type { BudgetTab } from '@/lib/period';
 import { budgetHref } from '@/lib/period';
+import { useSavedValue } from '@/lib/useSavedValue';
 
 interface BudgetTabsProps {
   tab: BudgetTab;
-  /** The month in the address, so switching tabs keeps it. None for the current month. */
+  /** The month exactly as the address has it (`2026-12`), or none: switching tabs keeps it. */
   month: string | undefined;
   overall: ReactNode;
   category: ReactNode;
@@ -20,7 +20,8 @@ interface BudgetTabsProps {
 /** Overall and Category-wise. The tab lives in the address, so stepping months keeps it. */
 export function BudgetTabs({ tab, month, overall, category }: BudgetTabsProps) {
   const router = useRouter();
-  const [shown, setShown] = useState(tab);
+  // The address can change the tab too, such as the sidebar's link to Budget.
+  const [shown, setShown] = useSavedValue(tab);
   return (
     <Tabs
       label="Budget type"

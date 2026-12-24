@@ -38,6 +38,7 @@ async function Budget({ params, tab }: { params: BudgetsGetParams; tab: BudgetTa
       categories={categories}
       earliestDate={config.earliest_transaction_date}
       tab={tab}
+      addressMonth={params.month ?? undefined}
     />
   );
 }

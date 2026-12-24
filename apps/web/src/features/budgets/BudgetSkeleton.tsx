@@ -14,6 +14,10 @@ export function BudgetSkeleton() {
         {BUDGET_INTRO}
       </PageHeader>
       <div className="grid gap-6 rounded-lg bg-surface p-5 shadow-card xl:grid-cols-12">
+        <div className="flex gap-3 xl:col-span-12">
+          <Skeleton className="h-8 w-24" />
+          <Skeleton className="h-8 w-32" />
+        </div>
         <div className="flex flex-col gap-4 xl:col-span-5">
           <Skeleton className="h-6 w-48" />
           <Skeleton className="h-12" />

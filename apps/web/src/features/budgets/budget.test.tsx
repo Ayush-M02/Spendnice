@@ -86,7 +86,7 @@ beforeEach(() => {
 
 const view = (details = overview()) => (
   <Providers>
-    <BudgetView overview={details} earliestDate="2026-09-01" />
+    <BudgetView overview={details} categories={[]} earliestDate="2026-09-01" tab="overall" />
   </Providers>
 );
 const field = (label: string) => screen.getByLabelText(label);

@@ -42,6 +42,46 @@ test('set the overall budget, then look back at an earlier month', async ({ page
   expect(problems).toEqual([]);
 });
 
+test('add, edit and remove a category budget', async ({ page }, testInfo) => {
+  const problems = watchForProblems(page);
+  // The projects share the account and run side by side, so each has its own category.
+  const [id, name] =
+    testInfo.project.name === 'phone' ? ['ent', 'Entertainment'] : ['shop', 'Shopping'];
+  await page.goto('/budget?tab=category');
+  // Left over from an earlier try, so a retry starts clean.
+  await page.evaluate(async (categoryId) => {
+    await fetch(`/api/v1/budgets/categories/${categoryId}`, { method: 'DELETE' });
+  }, id);
+  await page.reload();
+  await expect(page.getByRole('tab', { name: 'Category-wise' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+
+  await page.getByRole('button', { name: 'Add category budget' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Add category budget' });
+  await dialog.getByLabel('Category').selectOption(id);
+  await dialog.getByLabel(/^Amount a (month|week)$/).fill('3,000');
+  await dialog.getByRole('button', { name: 'Add budget' }).click();
+  await expect(toast(page, 'Category budget added')).toBeVisible();
+  const row = page.getByRole('row').filter({ hasText: name });
+  await expect(row.getByText('₹3,000', { exact: true })).toBeVisible();
+  await expectNoSidewaysScroll(page);
+
+  await row.getByRole('button', { name: `Edit ${name} budget` }).click();
+  const edit = page.getByRole('dialog', { name: `Edit ${name} budget` });
+  await edit.getByLabel(/^Amount a (month|week)$/).fill('3,500');
+  await edit.getByRole('button', { name: 'Save changes' }).click();
+  await expect(toast(page, 'Category budget updated')).toBeVisible();
+  await expect(row.getByText('₹3,500', { exact: true })).toBeVisible();
+
+  await row.getByRole('button', { name: `Remove ${name} budget` }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+  await expect(toast(page, 'Category budget removed')).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: name })).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
 test('a month that cannot be shown leads to this month', async ({ page }) => {
   await page.goto('/budget?month=2020-01');
   await expect(page).toHaveURL(/\/budget$/);

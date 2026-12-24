@@ -1,12 +1,16 @@
 import { CalendarClock, History } from 'lucide-react';
 
-import type { BudgetOverview } from '@/api';
+import type { BudgetOverview, CategoryDetails } from '@/api';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Banner } from '@/components/ui/Banner';
 import { ButtonLink } from '@/components/ui/Button';
 import { Stepper } from '@/components/ui/Stepper';
 import { formatDate, formatMonth } from '@/lib/format';
+import type { BudgetTab } from '@/lib/period';
 import { budgetHref } from '@/lib/period';
+
+import { BudgetTabs } from './BudgetTabs';
+import { CategoryBudgets } from './CategoryBudgets';
 
 import { OverallBudgetForm } from './OverallBudgetForm';
 import { OverallSummary } from './OverallSummary';
@@ -16,12 +20,15 @@ export const BUDGET_INTRO =
 
 interface BudgetViewProps {
   overview: BudgetOverview;
+  /** The registry, for category names, icons and colours. */
+  categories: readonly CategoryDetails[];
   /** The earliest start date the API takes. */
   earliestDate: string;
+  tab: BudgetTab;
 }
 
 /** The Budget page for one month: its stepper, and the overall budget (PRODUCT_SPEC.md §6). */
-export function BudgetView({ overview, earliestDate }: BudgetViewProps) {
+export function BudgetView({ overview, categories, earliestDate, tab }: BudgetViewProps) {
   const { month, settings } = overview;
   // The API offers no later month than the current one.
   const isCurrent = month.later_month === null;
@@ -39,46 +46,57 @@ export function BudgetView({ overview, earliestDate }: BudgetViewProps) {
           <Stepper
             label={formatMonth(month.month)}
             unit="month"
-            earlierHref={month.earlier_month ? budgetHref(month.earlier_month) : null}
-            laterHref={month.later_month ? budgetHref(month.later_month) : null}
+            earlierHref={month.earlier_month ? budgetHref(month.earlier_month, tab) : null}
+            laterHref={month.later_month ? budgetHref(month.later_month, tab) : null}
           />
         }
       >
         {BUDGET_INTRO}
       </PageHeader>
-      <section
-        aria-label="Overall budget"
-        className="grid items-start gap-6 rounded-lg bg-surface p-5 shadow-card xl:grid-cols-12"
-      >
-        <div className="flex flex-col gap-4 xl:col-span-5">
-          {isCurrent ? (
-            <>
-              {planned && (
-                <Banner variant="info">
-                  {overview.overall
-                    ? `Your new budget starts on ${formatDate(planned)}. Until then, the earlier one applies.`
-                    : `Your budget starts on ${formatDate(planned)}. This month has none.`}
-                </Banner>
-              )}
-              <OverallBudgetForm
-                settings={settings}
-                firstDay={month.month}
-                earliestDate={earliestDate}
-              />
-            </>
-          ) : (
-            <PastMonthNote month={month.month} />
-          )}
-        </div>
-        <div className="min-w-0 xl:col-span-7">
-          <OverallSummary overview={overview} isCurrent={isCurrent} />
-        </div>
+      <section aria-label="Budgets" className="rounded-lg bg-surface p-5 shadow-card">
+        <BudgetTabs
+          tab={tab}
+          month={isCurrent ? undefined : month.month}
+          overall={
+            <div className="grid items-start gap-6 xl:grid-cols-12">
+              <div className="flex flex-col gap-4 xl:col-span-5">
+                {isCurrent ? (
+                  <>
+                    {planned && (
+                      <Banner variant="info">
+                        {overview.overall
+                          ? `Your new budget starts on ${formatDate(planned)}. Until then, the earlier one applies.`
+                          : `Your budget starts on ${formatDate(planned)}. This month has none.`}
+                      </Banner>
+                    )}
+                    <OverallBudgetForm
+                      settings={settings}
+                      firstDay={month.month}
+                      earliestDate={earliestDate}
+                    />
+                  </>
+                ) : (
+                  <PastMonthNote month={month.month} tab={tab} />
+                )}
+              </div>
+              <div className="min-w-0 xl:col-span-7">
+                <OverallSummary overview={overview} isCurrent={isCurrent} />
+              </div>
+            </div>
+          }
+          category={
+            <div className="flex flex-col gap-4">
+              {!isCurrent && <PastMonthNote month={month.month} tab={tab} />}
+              <CategoryBudgets overview={overview} categories={categories} isCurrent={isCurrent} />
+            </div>
+          }
+        />
       </section>
     </div>
   );
 }
 
-function PastMonthNote({ month }: { month: string }) {
+function PastMonthNote({ month, tab }: { month: string; tab: BudgetTab }) {
   return (
     <div className="flex flex-col items-start gap-3">
       <h2 className="flex items-center gap-2 text-section-title">
@@ -89,7 +107,7 @@ function PastMonthNote({ month }: { month: string }) {
         A budget applies from the month it is saved in, so earlier months keep the budgets they had.
         Set or change your budget in this month.
       </p>
-      <ButtonLink href={budgetHref()} variant="secondary">
+      <ButtonLink href={budgetHref(undefined, tab)} variant="secondary">
         <CalendarClock aria-hidden className="size-4" />
         Go to this month
       </ButtonLink>

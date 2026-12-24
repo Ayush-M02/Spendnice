@@ -6,7 +6,7 @@ import { useId } from 'react';
 import { Toggle } from '@/components/ui/Toggle';
 
 import { SettingsRow } from './SettingsRow';
-import { useSavedPreference } from './useSavedPreference';
+import { useSavedPreference } from '@/lib/useSavedPreference';
 
 interface PreferenceToggleProps {
   field: 'large_expense_alert' | 'email_monthly' | 'email_weekly' | 'email_product';

@@ -4,6 +4,8 @@ export interface ToastMessage {
   id: number;
   variant: 'success' | 'error' | 'warning' | 'info';
   title: string;
+  /** A second line, such as what a budget alert says. */
+  description?: string;
   action?: { label: string; onClick: () => void };
 }
 

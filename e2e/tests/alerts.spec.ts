@@ -5,23 +5,30 @@ import { expectNoSidewaysScroll, SIGNED_IN, watchForProblems } from './support';
 
 test.use({ storageState: SIGNED_IN });
 
-const MARKER = 'Alert check';
-
-/** Through the API, as the signed-in page: clears what an earlier try left, then sets the budget. */
-function prepare(page: Page, categoryId: string) {
+/**
+ * Through the API, as the signed-in page: deletes every transaction in the category, which is
+ * this project's own, then sets its budget, or removes it.
+ */
+function resetCategory(page: Page, categoryId: string, budget: 'set' | 'remove') {
   return page.evaluate(
-    async ({ id, marker }) => {
+    async ({ id, action }) => {
       const json = { 'content-type': 'application/json' };
+      const query = `category_id=${id}&page_size=100`;
+      const { items } = (await (await fetch(`/api/v1/transactions?${query}`)).json()) as {
+        items: { id: string }[];
+      };
+      for (const item of items) {
+        await fetch(`/api/v1/transactions/${item.id}`, { method: 'DELETE' });
+      }
+      if (action === 'remove') {
+        await fetch(`/api/v1/budgets/categories/${id}`, { method: 'DELETE' });
+        return null;
+      }
       await fetch('/api/v1/preferences', {
         method: 'PATCH',
         headers: json,
         body: JSON.stringify({ alerts_enabled: true }),
       });
-      const found = await fetch(`/api/v1/transactions?q=${encodeURIComponent(marker)}`);
-      const { items } = (await found.json()) as { items: { id: string; category_id: string }[] };
-      for (const item of items.filter(({ category_id }) => category_id === id)) {
-        await fetch(`/api/v1/transactions/${item.id}`, { method: 'DELETE' });
-      }
       await fetch(`/api/v1/budgets/categories/${id}`, {
         method: 'PUT',
         headers: json,
@@ -32,21 +39,7 @@ function prepare(page: Page, categoryId: string) {
       };
       return overview.categories.find(({ category_id }) => category_id === id)!.usage;
     },
-    { id: categoryId, marker: MARKER },
-  );
-}
-
-function cleanUp(page: Page, categoryId: string) {
-  return page.evaluate(
-    async ({ id, marker }) => {
-      const found = await fetch(`/api/v1/transactions?q=${encodeURIComponent(marker)}`);
-      const { items } = (await found.json()) as { items: { id: string; category_id: string }[] };
-      for (const item of items.filter(({ category_id }) => category_id === id)) {
-        await fetch(`/api/v1/transactions/${item.id}`, { method: 'DELETE' });
-      }
-      await fetch(`/api/v1/budgets/categories/${id}`, { method: 'DELETE' });
-    },
-    { id: categoryId, marker: MARKER },
+    { id: categoryId, action: budget },
   );
 }
 
@@ -59,7 +52,7 @@ test('an expense that crosses a budget raises a toast, the bell and an alert', a
   const [id, name] =
     testInfo.project.name === 'phone' ? ['edu', 'Education'] : ['health', 'Healthcare'];
   await page.goto('/wallet');
-  const usage = await prepare(page, id);
+  const usage = (await resetCategory(page, id, 'set'))!;
   // Just enough to go over, whatever this month has spent in it already.
   const rupees = Math.floor((usage.budget_paise - usage.spent_paise) / 100) + 50;
 
@@ -70,9 +63,6 @@ test('an expense that crosses a budget raises a toast, the bell and an alert', a
     const dialog = page.getByRole('dialog', { name: 'Add transaction' });
     await dialog.getByLabel('Amount').fill(String(rupees));
     await dialog.getByLabel('Category').selectOption({ label: name });
-    await dialog
-      .getByLabel('Description or merchant')
-      .fill(`${MARKER} ${crypto.randomUUID().slice(0, 8)}`);
     await dialog.getByRole('button', { name: 'Save transaction' }).click();
 
     // The overall budget may cross at the same time, which makes one toast for both.
@@ -111,7 +101,7 @@ test('an expense that crosses a budget raises a toast, the bell and an alert', a
     ).toBeVisible();
     await expectNoSidewaysScroll(page);
   } finally {
-    await cleanUp(page, id);
+    await resetCategory(page, id, 'remove');
   }
   expect(problems).toEqual([]);
 });

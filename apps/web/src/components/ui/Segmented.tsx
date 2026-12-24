@@ -11,7 +11,10 @@ interface SegmentedProps<T extends string> {
   disabled?: boolean;
 }
 
-/** A pill of two or more choices, one of them chosen. */
+/**
+ * A pill of two or more choices, one of them chosen. With three or more, phones show only the
+ * labels, so the pill fits a 360px screen.
+ */
 export function Segmented<T extends string>({
   label,
   value,
@@ -19,6 +22,7 @@ export function Segmented<T extends string>({
   onChange,
   disabled = false,
 }: SegmentedProps<T>) {
+  const crowded = options.length > 2;
   return (
     <RadioGroup.Root
       value={value}
@@ -37,7 +41,9 @@ export function Segmented<T extends string>({
           value={option.value}
           className="inline-flex min-h-11 items-center gap-1.5 rounded-pill px-4 text-small font-medium text-ink-2 enabled:hover:bg-hover disabled:cursor-not-allowed disabled:opacity-60 data-[state=checked]:bg-brand-weak data-[state=checked]:text-ink"
         >
-          {option.icon}
+          {option.icon && (
+            <span className={crowded ? 'contents max-sm:hidden' : 'contents'}>{option.icon}</span>
+          )}
           {option.label}
         </RadioGroup.Item>
       ))}

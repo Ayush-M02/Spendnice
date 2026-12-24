@@ -260,7 +260,8 @@ function TransactionsBrowser({ dateFrom, dateTo, categoryId }: TransactionsBrows
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-3 sm:grid-cols-[14rem]">
+      {/* One grid from tablets up: Sort by, then the filters, which join it. */}
+      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
         <SelectField
           ref={sortBox}
           label="Sort by"
@@ -276,96 +277,96 @@ function TransactionsBrowser({ dateFrom, dateTo, categoryId }: TransactionsBrows
             </option>
           ))}
         </SelectField>
-      </div>
-      {/* Phones show the rest on request, so the transactions come first. */}
-      <Button
-        variant="secondary"
-        size="sm"
-        className="self-start md:hidden"
-        aria-expanded={showFilters}
-        aria-controls={filtersId}
-        icon={<SlidersHorizontal aria-hidden className="size-4" />}
-        onClick={() => setShowFilters((shown) => !shown)}
-      >
-        {filterCount > 0 ? `Filters (${filterCount})` : 'Filters'}
-      </Button>
-      <div
-        id={filtersId}
-        className={`gap-3 sm:grid-cols-2 md:grid lg:grid-cols-3 ${showFilters ? 'grid' : 'hidden'}`}
-      >
-        <SelectField
-          label="Type"
-          value={filters.type}
-          onChange={(event) => change('type', event.target.value as Filters['type'])}
+        {/* Phones show the rest on request, so the transactions come first. */}
+        <Button
+          variant="secondary"
+          size="sm"
+          className="justify-self-start md:hidden"
+          aria-expanded={showFilters}
+          aria-controls={filtersId}
+          icon={<SlidersHorizontal aria-hidden className="size-4" />}
+          onClick={() => setShowFilters((shown) => !shown)}
         >
-          <option value="">All types</option>
-          {Object.entries(TYPE_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          label="Category"
-          value={filters.category_id}
-          onChange={(event) => change('category_id', event.target.value)}
+          {filterCount > 0 ? `Filters (${filterCount})` : 'Filters'}
+        </Button>
+        <div
+          id={filtersId}
+          className={`gap-3 sm:grid-cols-2 md:contents ${showFilters ? 'grid' : 'hidden'}`}
         >
-          <option value="">All categories</option>
-          {(['expense', 'income', 'transfer'] as const).map((type) => (
-            <optgroup key={type} label={TYPE_LABELS[type]}>
-              {categories.data
-                ?.filter((category) => category.type === type)
-                .map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
-            </optgroup>
-          ))}
-        </SelectField>
-        <SelectField
-          label="Payment method"
-          value={filters.payment_method}
-          onChange={(event) =>
-            change('payment_method', event.target.value as Filters['payment_method'])
-          }
-        >
-          <option value="">All methods</option>
-          {Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          label="Source"
-          value={filters.source}
-          onChange={(event) => change('source', event.target.value as Filters['source'])}
-        >
-          <option value="">All sources</option>
-          {Object.entries(SOURCE_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </SelectField>
-        <TextField
-          label="From"
-          type="date"
-          value={filters.date_from}
-          {...((filters.date_to || dateTo) && { max: filters.date_to || dateTo })}
-          {...(dateFrom && { min: dateFrom })}
-          onChange={(event) => change('date_from', event.target.value)}
-        />
-        <TextField
-          label="To"
-          type="date"
-          value={filters.date_to}
-          {...((filters.date_from || dateFrom) && { min: filters.date_from || dateFrom })}
-          {...(dateTo && { max: dateTo })}
-          error={refusal}
-          onChange={(event) => change('date_to', event.target.value)}
-        />
+          <SelectField
+            label="Type"
+            value={filters.type}
+            onChange={(event) => change('type', event.target.value as Filters['type'])}
+          >
+            <option value="">All types</option>
+            {Object.entries(TYPE_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField
+            label="Category"
+            value={filters.category_id}
+            onChange={(event) => change('category_id', event.target.value)}
+          >
+            <option value="">All categories</option>
+            {(['expense', 'income', 'transfer'] as const).map((type) => (
+              <optgroup key={type} label={TYPE_LABELS[type]}>
+                {categories.data
+                  ?.filter((category) => category.type === type)
+                  .map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+              </optgroup>
+            ))}
+          </SelectField>
+          <SelectField
+            label="Payment method"
+            value={filters.payment_method}
+            onChange={(event) =>
+              change('payment_method', event.target.value as Filters['payment_method'])
+            }
+          >
+            <option value="">All methods</option>
+            {Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField
+            label="Source"
+            value={filters.source}
+            onChange={(event) => change('source', event.target.value as Filters['source'])}
+          >
+            <option value="">All sources</option>
+            {Object.entries(SOURCE_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </SelectField>
+          <TextField
+            label="From"
+            type="date"
+            value={filters.date_from}
+            {...((filters.date_to || dateTo) && { max: filters.date_to || dateTo })}
+            {...(dateFrom && { min: dateFrom })}
+            onChange={(event) => change('date_from', event.target.value)}
+          />
+          <TextField
+            label="To"
+            type="date"
+            value={filters.date_to}
+            {...((filters.date_from || dateFrom) && { min: filters.date_from || dateFrom })}
+            {...(dateTo && { max: dateTo })}
+            error={refusal}
+            onChange={(event) => change('date_to', event.target.value)}
+          />
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <p className="grow text-small text-ink-2" aria-live="polite">
@@ -572,7 +573,7 @@ function Row({ transaction, category, onEdit, onDelete }: RowProps) {
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`Receipt for ${name}`}
-            className="grid size-11 shrink-0 place-items-center rounded-pill text-ink-2 hover:bg-hover"
+            className="inline-grid size-11 shrink-0 place-items-center rounded-pill text-ink-2 hover:bg-hover"
           >
             <Paperclip aria-hidden className="size-4" />
           </a>

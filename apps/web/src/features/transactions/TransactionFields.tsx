@@ -1,7 +1,7 @@
 'use client';
 
-import { ArrowLeftRight, Paperclip, TrendingDown, TrendingUp } from 'lucide-react';
-import type { ReactNode, RefObject } from 'react';
+import { ArrowLeftRight, TrendingDown, TrendingUp } from 'lucide-react';
+import type { ReactNode } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useWatch } from 'react-hook-form';
 import { z } from 'zod';
@@ -9,7 +9,7 @@ import { z } from 'zod';
 import type { CategoryDetails, TransactionType } from '@/api';
 import { PaymentMethod, schemas } from '@/api';
 import { CategoryIcon } from '@/components/category/CategoryIcon';
-import { controlClass, Field } from '@/components/ui/Field';
+import { Field } from '@/components/ui/Field';
 import { Segmented } from '@/components/ui/Segmented';
 import { Select, SelectField } from '@/components/ui/Select';
 import { TextField } from '@/components/ui/TextField';
@@ -143,36 +143,4 @@ export const RECEIPT_TYPES =
 /** Why a receipt can't be sent, before sending it. The API checks the rest. */
 export function receiptProblem(file: File, maxBytes: number): string | undefined {
   return file.size > maxBytes ? `File is larger than ${formatFileSize(maxBytes)}.` : undefined;
-}
-
-interface ReceiptInputProps {
-  label: string;
-  hint: string;
-  error: string | undefined;
-  inputRef: RefObject<HTMLInputElement | null>;
-  onChoose: (file: File | undefined) => void;
-}
-
-/** Choose a photo or PDF of a receipt or bill. */
-export function ReceiptInput({ label, hint, error, inputRef, onChoose }: ReceiptInputProps) {
-  return (
-    <Field label={label} error={error} hint={<p className="text-small text-ink-3">{hint}</p>}>
-      {(control) => (
-        <div className="relative">
-          <Paperclip
-            aria-hidden
-            className="pointer-events-none absolute inset-y-0 left-4 my-auto size-4 text-ink-3"
-          />
-          <input
-            {...control}
-            ref={inputRef}
-            type="file"
-            accept={RECEIPT_TYPES}
-            className={`${controlClass} cursor-pointer py-3 pl-11 text-small file:mr-3 file:border-0 file:bg-transparent file:font-medium file:text-brand`}
-            onChange={(event) => onChoose(event.target.files?.[0])}
-          />
-        </div>
-      )}
-    </Field>
-  );
 }

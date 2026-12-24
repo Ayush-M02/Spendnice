@@ -105,6 +105,9 @@ describe('BudgetView', () => {
     expect(kpis().getByText('₹25,000')).toBeVisible();
     expect(kpis().getByRole('heading', { name: 'Left' })).toBeVisible();
     expect(kpis().getByText('₹15,000')).not.toHaveClass('text-expense');
+    expect(
+      screen.getByText('Changes apply from this month. Earlier months keep the budget they had.'),
+    ).toBeVisible();
   });
 
   it('saves the typed budget, says so and refreshes the page', async () => {
@@ -136,6 +139,11 @@ describe('BudgetView', () => {
     expect(field('Amount')).toHaveValue('');
     expect(field('Period')).toHaveValue('monthly');
     expect(field('Start date')).toHaveValue('2026-12-01');
+    expect(
+      screen.getByText(
+        'Your budget counts from its start date, even if that is in an earlier month.',
+      ),
+    ).toBeVisible();
     expect(kpis().getByText('None')).toBeVisible();
     expect(kpis().getByText('₹25,000')).toBeVisible();
     expect(kpis().queryByRole('heading', { name: 'Left' })).toBeNull();

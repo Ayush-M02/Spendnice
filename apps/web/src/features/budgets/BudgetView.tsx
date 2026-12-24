@@ -48,9 +48,9 @@ export function BudgetView({ overview, earliestDate }: BudgetViewProps) {
       </PageHeader>
       <section
         aria-label="Overall budget"
-        className="grid items-start gap-6 rounded-lg bg-surface p-5 shadow-card lg:grid-cols-12"
+        className="grid items-start gap-6 rounded-lg bg-surface p-5 shadow-card xl:grid-cols-12"
       >
-        <div className="flex flex-col gap-4 lg:col-span-5">
+        <div className="flex flex-col gap-4 xl:col-span-5">
           {isCurrent ? (
             <>
               {planned && (
@@ -70,7 +70,7 @@ export function BudgetView({ overview, earliestDate }: BudgetViewProps) {
             <PastMonthNote month={month.month} />
           )}
         </div>
-        <div className="min-w-0 lg:col-span-7">
+        <div className="min-w-0 xl:col-span-7">
           <OverallSummary overview={overview} isCurrent={isCurrent} />
         </div>
       </section>

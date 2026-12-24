@@ -16,12 +16,16 @@ export function OverallSummary({ overview, isCurrent }: OverallSummaryProps) {
     `Everything you spent from ${formatDate(month.month)} to ${formatDate(month.date_to)}.` +
     ' Transfers between your own accounts, card bill payments and savings are not counted.';
   return (
-    <section aria-labelledby="overall-summary-title" className="flex min-w-0 flex-col gap-3">
+    // Side by side only when the figures have room, whatever the window's width.
+    <section
+      aria-labelledby="overall-summary-title"
+      className="@container flex min-w-0 flex-col gap-3"
+    >
       <h2 id="overall-summary-title" className="text-section-title">
         {name} at a glance
       </h2>
       <div
-        className={`grid divide-line rounded-lg border border-line max-sm:divide-y sm:divide-x ${overall ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}
+        className={`grid divide-y divide-line rounded-lg border border-line ${overall ? '@2xl:grid-cols-3' : '@xl:grid-cols-2'} ${overall ? '@2xl:divide-x @2xl:divide-y-0' : '@xl:divide-x @xl:divide-y-0'}`}
       >
         {overall ? (
           <KpiCard

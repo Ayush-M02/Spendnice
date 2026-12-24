@@ -80,7 +80,9 @@ export function OverallBudgetForm({ settings, firstDay, earliestDate }: OverallB
         />
       </div>
       <p className="text-small text-ink-2">
-        A saved budget applies from this month. Earlier months keep the budget they had.
+        {settings.overall_amount_paise === null
+          ? 'Your budget counts from its start date, even if that is in an earlier month.'
+          : 'Changes apply from this month. Earlier months keep the budget they had.'}
       </p>
       <div>
         <Button

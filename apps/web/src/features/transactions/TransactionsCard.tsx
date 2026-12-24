@@ -37,6 +37,15 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
 import { ConfirmDialog } from '@/components/ui/Dialog';
+import { IconButton } from '@/components/ui/IconButton';
+import {
+  stackedActionsClass,
+  stackedBodyClass,
+  stackedCellClass,
+  stackedHeadClass,
+  stackedRowClass,
+  stackedTableClass,
+} from '@/components/ui/table';
 import { SelectField } from '@/components/ui/Select';
 import { TextField } from '@/components/ui/TextField';
 import { ApiError } from '@/lib/api/errors';
@@ -434,12 +443,8 @@ function TransactionsBrowser({ dateFrom, dateTo, categoryId }: TransactionsBrows
       )}
       {data && data.items.length > 0 && !isRefused && (
         <>
-          <table
-            ref={table}
-            aria-busy={list.isFetching || undefined}
-            className="w-full border-collapse text-left max-md:block"
-          >
-            <thead className="text-small text-ink-2 max-md:hidden">
+          <table ref={table} aria-busy={list.isFetching || undefined} className={stackedTableClass}>
+            <thead className={stackedHeadClass}>
               <tr className="border-b border-line">
                 <th scope="col" className="py-2 pr-3 font-medium">
                   Date
@@ -464,7 +469,7 @@ function TransactionsBrowser({ dateFrom, dateTo, categoryId }: TransactionsBrows
                 </th>
               </tr>
             </thead>
-            <tbody className="max-md:flex max-md:flex-col max-md:gap-3">
+            <tbody className={stackedBodyClass}>
               {data.items.map((transaction) => (
                 <Row
                   key={transaction.id}
@@ -553,14 +558,13 @@ interface RowProps {
 }
 
 // On phones each row is a small card, its cells labelled.
-const cellClass =
-  'py-3 pr-3 align-middle max-md:flex max-md:items-center max-md:justify-between max-md:gap-3 max-md:py-1 max-md:pr-0 max-md:before:text-small max-md:before:text-ink-2 max-md:before:content-[attr(data-label)]';
+const cellClass = stackedCellClass;
 
 function Row({ transaction, category, onEdit, onDelete }: RowProps) {
   const { type, description, attachment } = transaction;
   const sign = type === 'income' ? 'income' : type === 'expense' ? 'expense' : undefined;
   return (
-    <tr className="border-b border-line max-md:flex max-md:flex-col max-md:rounded-md max-md:border max-md:p-3">
+    <tr className={stackedRowClass}>
       <td data-label="Date" className={`${cellClass} whitespace-nowrap`}>
         {formatDate(transaction.date)}
       </td>
@@ -596,24 +600,18 @@ function Row({ transaction, category, onEdit, onDelete }: RowProps) {
       <td data-label="Source" className={`${cellClass} text-ink-2`}>
         {SOURCE_LABELS[transaction.source]}
       </td>
-      <td className="py-2 text-right whitespace-nowrap max-md:flex max-md:justify-end">
-        <button
-          type="button"
+      <td className={stackedActionsClass}>
+        <IconButton
           data-edit={transaction.id}
           aria-label={`Edit ${description}`}
           onClick={onEdit}
-          className="inline-grid size-11 place-items-center rounded-pill text-ink-2 hover:bg-hover"
-        >
-          <Pencil aria-hidden className="size-4" />
-        </button>
-        <button
-          type="button"
+          icon={<Pencil aria-hidden className="size-4" />}
+        />
+        <IconButton
           aria-label={`Delete ${description}`}
           onClick={onDelete}
-          className="inline-grid size-11 place-items-center rounded-pill text-ink-2 hover:bg-hover"
-        >
-          <Trash2 aria-hidden className="size-4" />
-        </button>
+          icon={<Trash2 aria-hidden className="size-4" />}
+        />
       </td>
     </tr>
   );

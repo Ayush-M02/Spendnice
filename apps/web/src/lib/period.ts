@@ -61,7 +61,20 @@ export function budgetParams(search: SearchParams): BudgetsGetParams {
   return month ? { month } : {};
 }
 
-/** The Budget page for the month starting on `firstDay`. Without one, the current month. */
-export function budgetHref(firstDay?: string): Route {
-  return (firstDay ? `/budget?month=${firstDay.slice(0, 'YYYY-MM'.length)}` : '/budget') as Route;
+/** The Budget page's tabs. Overall is the default and is left out of the address. */
+export type BudgetTab = 'overall' | 'category';
+
+/** The tab in the Budget page's search params. Anything else is Overall. */
+export function budgetTab(search: SearchParams): BudgetTab {
+  const raw = search.tab;
+  return (Array.isArray(raw) ? raw[0] : raw) === 'category' ? 'category' : 'overall';
+}
+
+/** The Budget page for the month starting on `firstDay` (the current month without one). */
+export function budgetHref(firstDay?: string, tab: BudgetTab = 'overall'): Route {
+  const query = new URLSearchParams();
+  if (tab !== 'overall') query.set('tab', tab);
+  if (firstDay) query.set('month', firstDay.slice(0, 'YYYY-MM'.length));
+  const text = query.toString();
+  return (text ? `/budget?${text}` : '/budget') as Route;
 }

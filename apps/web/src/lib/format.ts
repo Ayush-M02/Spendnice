@@ -102,6 +102,18 @@ export function formatMonthShort(isoDate: string): string {
   return `${MONTHS[monthNumber - 1]} ${year}`;
 }
 
+/**
+ * The months from one date to another: `Sep–Nov 2026`, `Nov 2026` for one month, and
+ * `Nov 2026–Jan 2027` across a year's end.
+ */
+export function formatMonthRange(fromIso: string, toIso: string): string {
+  const from = parseIsoDate(fromIso);
+  const to = parseIsoDate(toIso);
+  if (from.year === to.year && from.monthNumber === to.monthNumber) return formatMonthShort(toIso);
+  const start = from.year === to.year ? MONTHS[from.monthNumber - 1] : formatMonthShort(fromIso);
+  return `${start}${EN_DASH}${formatMonthShort(toIso)}`;
+}
+
 /** `9876543210` → `98765 43210` */
 export function formatPhone(digits: string): string {
   return `${digits.slice(0, 5)} ${digits.slice(5)}`;

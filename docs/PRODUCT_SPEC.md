@@ -131,10 +131,13 @@ Budgets keep their history. Each month shows the budgets it had: a change applie
 - An earlier month shows "{Month} is view-only" in place of the form, with **Go to this month**. The month lives in the address (`/budget?month=2026-11`); one the API refuses opens the current month.
 
 ### 6.2 Category-wise tab
-- Shared period for all category budgets (Monthly | Weekly).
-- Table: Category, Budget, Spent, Left / over, Used (bar), Actions (edit, remove). **No last-3-months column.**
-- Footnote: "₹{allocated} allocated to categories out of your ₹{overall} overall budget for {month}. The remaining ₹{x} covers rent and categories without their own budget." Warning if allocation exceeds the overall budget.
-- **Add category budget** dialog: category (only expense categories without a budget), amount > ₹0 ("Amount must be more than ₹0.", the same message as every amount). Under the amount: "You spent about ₹{avg} a month on {c} over {Sep–Nov}.", from the whole months before this one (up to 3, none before Sep 2026); hidden in Sep 2026, when there are none.
+The two tabs are **Overall** and **Category-wise**; the chosen one is in the address (`/budget?tab=category`), so stepping months keeps it.
+- Shared period for all category budgets (Monthly | Weekly). It saves as soon as it changes: "Category budgets are now weekly. Each amount stays the same."
+- Table: Category, Budget (**Budget / week** when weekly, with "₹{x} this month" under each amount), Spent, Left / over ("₹{x} left", or "₹{x} over" in red), Used (bar and %, red when over), Actions (edit, remove). **No last-3-months column.** The bar is not amber near the limit here; alerts (§6.3) say that.
+- Footnote: "₹{allocated} allocated to categories out of your ₹{overall} overall budget for {month}." then "The remaining ₹{x} covers rent and categories without their own budget.", "Nothing is left for rent and categories without their own budget." when it is exactly used, or a warning "Category budgets add up to more than your overall budget." Without an overall budget: "₹{allocated} allocated to categories for {month}, which has no overall budget."
+- **Remove** asks first: "Remove the {c} budget?" — "From this month, {c} has no budget of its own. Earlier months keep theirs."
+- Empty: "No category budgets yet" with **Add category budget**. An earlier month shows its budgets without the period, Add or the actions.
+- **Add category budget** dialog: category (only expense categories without a budget), amount > ₹0 ("Amount must be more than ₹0.", the same message as every amount). Under the amount: "You spent about ₹{avg} a month on {c} over {Sep–Nov}.", from the whole months before this one (up to 3, none before Sep 2026); hidden in Sep 2026, when there are none. With no spending then: "You spent nothing on {c} over {Sep–Nov}." **Edit** shows the same dialog with the category fixed.
 
 ### 6.3 Alerts and comparison section
 Two tabs; **Budget alerts** is the default, **Budget vs actual** is behind the second tab.

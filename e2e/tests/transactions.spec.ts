@@ -68,21 +68,21 @@ test('a transaction is found, edited, deleted, brought back and exported', async
   const problems = watchForProblems(page);
   const description = `Groceries ${crypto.randomUUID().slice(0, 8)}`;
   await page.goto('/wallet');
-  // Added through the API: this test is about the list.
-  const status = await page.evaluate(async (text) => {
-    const response = await fetch('/api/v1/transactions', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        amount: '1240.50',
-        category_id: 'groc',
-        description: text,
-        date: '2026-12-01',
-      }),
-    });
-    return response.status;
+  // Added through the API: this test is about the list. The second one stays, so deleting
+  // the first never leaves the month empty, which would swap the list for the empty state.
+  const statuses = await page.evaluate(async (text) => {
+    const add = (body: object) =>
+      fetch('/api/v1/transactions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }).then((response) => response.status);
+    return [
+      await add({ amount: '1240.50', category_id: 'groc', description: text, date: '2026-12-01' }),
+      await add({ amount: '60', category_id: 'food', description: 'Chai', date: '2026-12-01' }),
+    ];
   }, description);
-  expect(status).toBe(201);
+  expect(statuses).toEqual([201, 201]);
 
   await page.reload();
   await page.getByRole('button', { name: 'Show transactions' }).click();

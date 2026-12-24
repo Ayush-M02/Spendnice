@@ -1114,23 +1114,6 @@
         "operationId": "transactions_list",
         "parameters": [
           {
-            "name": "q",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "maxLength": 100
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Q"
-            }
-          },
-          {
             "name": "type",
             "in": "query",
             "required": false,
@@ -1319,74 +1302,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TransactionSaved"
-                }
-              }
-            }
-          },
-          "4XX": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "5XX": {
-            "description": "Something went wrong",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/transactions/suggestions": {
-      "get": {
-        "tags": [
-          "transactions"
-        ],
-        "summary": "Suggest Descriptions",
-        "description": "Descriptions matching what has been typed: the user's own, then known merchants.",
-        "operationId": "transactions_suggestions",
-        "parameters": [
-          {
-            "name": "q",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 100,
-              "title": "Q"
-            }
-          },
-          {
-            "name": "type",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "$ref": "#/components/schemas/ManualType",
-              "default": "expense"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/SuggestionDetails"
-                  },
-                  "title": "Response Transactions Suggestions"
                 }
               }
             }
@@ -2568,23 +2483,6 @@
         "operationId": "exports_transactions_csv",
         "parameters": [
           {
-            "name": "q",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "maxLength": 100
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Q"
-            }
-          },
-          {
             "name": "type",
             "in": "query",
             "required": false,
@@ -3424,11 +3322,6 @@
         ],
         "title": "DateRangeDetails"
       },
-      "Description": {
-        "type": "string",
-        "maxLength": 140,
-        "minLength": 1
-      },
       "Email": {
         "type": "string",
         "maxLength": 254,
@@ -3617,8 +3510,6 @@
           "Pick a date.",
           "Date can't be in the future.",
           "Date is too far back.",
-          "Add a short description so you recognise it later.",
-          "Use 140 characters or fewer.",
           "The start date must be on or before the end date."
         ],
         "title": "FieldMessage",
@@ -3645,8 +3536,6 @@
           "DATE_MISSING",
           "DATE_IN_FUTURE",
           "DATE_TOO_EARLY",
-          "DESCRIPTION_MISSING",
-          "DESCRIPTION_TOO_LONG",
           "DATE_RANGE_REVERSED"
         ]
       },
@@ -4571,24 +4460,6 @@
         "title": "SuggestedEssentials",
         "description": "The average a month of essential spending, to the nearest ₹500. Zero without any."
       },
-      "SuggestionDetails": {
-        "properties": {
-          "description": {
-            "type": "string",
-            "title": "Description"
-          },
-          "category_id": {
-            "type": "string",
-            "title": "Category Id"
-          }
-        },
-        "type": "object",
-        "required": [
-          "description",
-          "category_id"
-        ],
-        "title": "SuggestionDetails"
-      },
       "TargetMonths": {
         "type": "integer",
         "enum": [
@@ -4622,9 +4493,6 @@
           "date": {
             "$ref": "#/components/schemas/TransactionDate"
           },
-          "description": {
-            "$ref": "#/components/schemas/Description"
-          },
           "payment_method": {
             "$ref": "#/components/schemas/PaymentMethod",
             "default": "upi"
@@ -4635,8 +4503,7 @@
         "required": [
           "amount",
           "category_id",
-          "date",
-          "description"
+          "date"
         ],
         "title": "TransactionCreate"
       },
@@ -4655,10 +4522,6 @@
             "type": "string",
             "format": "date",
             "title": "Date"
-          },
-          "description": {
-            "type": "string",
-            "title": "Description"
           },
           "type": {
             "$ref": "#/components/schemas/TransactionType"
@@ -4692,7 +4555,6 @@
         "required": [
           "id",
           "date",
-          "description",
           "type",
           "category_id",
           "amount_paise",
@@ -4745,10 +4607,6 @@
             "format": "date",
             "title": "Date"
           },
-          "description": {
-            "type": "string",
-            "title": "Description"
-          },
           "type": {
             "$ref": "#/components/schemas/TransactionType"
           },
@@ -4798,7 +4656,6 @@
         "required": [
           "id",
           "date",
-          "description",
           "type",
           "category_id",
           "amount_paise",
@@ -4852,9 +4709,6 @@
           },
           "date": {
             "$ref": "#/components/schemas/TransactionDate"
-          },
-          "description": {
-            "$ref": "#/components/schemas/Description"
           },
           "payment_method": {
             "$ref": "#/components/schemas/PaymentMethod"

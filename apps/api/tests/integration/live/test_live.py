@@ -264,7 +264,6 @@ PASSWORD = "a short sentence"
 LUNCH = {
     "amount": "450.50",
     "category_id": "food",
-    "description": "Lunch",
     "date": "2026-12-01",
 }
 

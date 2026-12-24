@@ -11,21 +11,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from spendnice.core.dates import utc_now
 from spendnice.core.db import SessionFactory
 from spendnice.core.errors import NotFoundError, ValidationError
-from spendnice.core.limits import DELETED_TRANSACTION_RETENTION, MAX_SUGGESTIONS
+from spendnice.core.limits import DELETED_TRANSACTION_RETENTION
 from spendnice.core.live_sync import notify_user_changed
 from spendnice.core.logging import get_logger
 from spendnice.core.money import Paise
 from spendnice.core.storage import Storage, delete_unused
 from spendnice.modules import profile
-from spendnice.modules.categories import CATEGORIES_BY_ID, KNOWN_MERCHANTS, TransactionType
+from spendnice.modules.categories import CATEGORIES_BY_ID, TransactionType
 from spendnice.modules.transactions import repository
 from spendnice.modules.transactions.domain.normalise import normalise_description
 from spendnice.modules.transactions.domain.rules import category_problem, date_problem
-from spendnice.modules.transactions.domain.suggestions import Suggestion, pick_suggestions
 from spendnice.modules.transactions.models import PaymentMethod, Source, Transaction
 from spendnice.modules.transactions.schemas import (
-    SuggestionDetails,
-    SuggestionQuery,
     TransactionCreate,
     TransactionDetails,
     TransactionFilters,
@@ -39,22 +36,19 @@ from spendnice.modules.transactions.watch import ExpenseChange, SaveAlerts, Writ
 
 log = get_logger(__name__)
 
-# Built-in merchants as suggestions. They are all expenses.
-_MERCHANTS = tuple(Suggestion(m.name, m.category_id) for m in KNOWN_MERCHANTS)
-# The person's own matches to consider before repeats are dropped.
-_HISTORY_ROWS = 50
-
 
 @dataclass(frozen=True, slots=True)
 class NewTransaction:
     """A transaction to record without a form: the demo seed now, statement imports in M5."""
 
     date: dt.date
-    description: str
     type: TransactionType
     category_id: str
     amount_paise: Paise
     payment_method: PaymentMethod
+    # The bank's text, from a statement, kept for duplicate checks and never shown. None when
+    # typed in by hand.
+    description: str | None = None
 
 
 async def create_transaction(
@@ -63,7 +57,6 @@ async def create_transaction(
     """Save one transaction typed in by hand, with the alerts it sets off."""
     entry = NewTransaction(
         date=request.date,
-        description=request.description,
         type=request.type,
         category_id=request.category_id,
         amount_paise=request.amount,
@@ -115,7 +108,9 @@ def _add(
         user_id,
         {
             **asdict(entry),
-            "description_norm": normalise_description(entry.description),
+            "description_norm": (
+                None if entry.description is None else normalise_description(entry.description)
+            ),
             "source": source,
         },
     )
@@ -133,11 +128,7 @@ async def find_page(
     session: AsyncSession, user_id: uuid.UUID, filters: TransactionFilters
 ) -> TransactionPage:
     """Return one page of matching transactions, inside the caller's database transaction."""
-    term = normalise_description(filters.q) if filters.q else None
-    if filters.q and not term:
-        # Only a reference number or separators, which descriptions never keep: nothing matches.
-        return TransactionPage(items=[], total=0, page=filters.page, page_size=filters.page_size)
-    rows, total = await repository.list_transactions(session, user_id, filters, term=term)
+    rows, total = await repository.list_transactions(session, user_id, filters)
     items = [TransactionDetails.model_validate(row) for row in rows]
     return TransactionPage(items=items, total=total, page=filters.page, page_size=filters.page_size)
 
@@ -167,8 +158,6 @@ async def update_transaction(
         _refuse(problems)
         if "amount" in changes:
             changes["amount_paise"] = changes.pop("amount")
-        if "description" in changes:
-            changes["description_norm"] = normalise_description(changes["description"])
         for field, value in changes.items():
             setattr(transaction, field, value)
         await session.flush()
@@ -220,27 +209,6 @@ async def restore_transaction(
         return TransactionDetails.model_validate(transaction)
 
 
-async def suggest_descriptions(
-    session: AsyncSession, user_id: uuid.UUID, query: SuggestionQuery
-) -> list[SuggestionDetails]:
-    """Return descriptions matching what the person has typed, with a category for each."""
-    term = normalise_description(query.q)
-    if not term:
-        return []
-    async with session.begin():
-        past = await repository.find_past_descriptions(
-            session, user_id, query.type, term, limit=_HISTORY_ROWS
-        )
-    merchants = _MERCHANTS if query.type is TransactionType.EXPENSE else ()
-    picked = pick_suggestions(
-        term,
-        history=[Suggestion(description, category) for description, category in past],
-        merchants=merchants,
-        limit=MAX_SUGGESTIONS,
-    )
-    return [SuggestionDetails.model_validate(suggestion) for suggestion in picked]
-
-
 async def get_stats(session: AsyncSession, user_id: uuid.UUID) -> TransactionStats:
     """Return the counts shown on the profile."""
     async with session.begin():
@@ -257,11 +225,8 @@ async def export_transactions(
     session: AsyncSession, user_id: uuid.UUID, query: TransactionQuery
 ) -> list[TransactionDetails]:
     """Return every transaction matching the query, for a download."""
-    term = normalise_description(query.q) if query.q else None
-    if query.q and not term:
-        return []
     async with session.begin():
-        rows = await repository.list_all_transactions(session, user_id, query, term=term)
+        rows = await repository.list_all_transactions(session, user_id, query)
         return [TransactionDetails.model_validate(row) for row in rows]
 
 

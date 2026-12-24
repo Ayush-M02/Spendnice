@@ -40,7 +40,6 @@ def expense(rupees: str, category_id: str = "food", day: dt.date = THIS) -> dict
         "amount": rupees,
         "category_id": category_id,
         "date": day.isoformat(),
-        "description": "Spend",
         "payment_method": "upi",
     }
 

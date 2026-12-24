@@ -54,12 +54,6 @@ class Transaction(UuidPrimaryKey, Timestamps, Base):
         Index(None, "user_id", "category_id", "date"),
         Index(None, "user_id", "type", "date"),
         Index(None, "user_id", "date", "amount_paise"),
-        Index(
-            "ix_transactions_description_norm_trgm",
-            "description_norm",
-            postgresql_using="gin",
-            postgresql_ops={"description_norm": "gin_trgm_ops"},
-        ),
         # For the daily purge of rows deleted long ago.
         Index(
             "ix_transactions_deleted_at",
@@ -70,8 +64,10 @@ class Transaction(UuidPrimaryKey, Timestamps, Base):
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     date: Mapped[dt.date]
-    description: Mapped[str] = mapped_column(String(MAX_DESCRIPTION_CHARS))
-    description_norm: Mapped[str] = mapped_column(String(MAX_DESCRIPTION_CHARS))
+    # The bank's text, from a statement import (M5), for duplicate checks. Never shown, and
+    # null for a transaction typed in by hand.
+    description: Mapped[str | None] = mapped_column(String(MAX_DESCRIPTION_CHARS))
+    description_norm: Mapped[str | None] = mapped_column(String(MAX_DESCRIPTION_CHARS))
     type: Mapped[TransactionType] = mapped_column(pg_enum(TransactionType, "transaction_type"))
     category_id: Mapped[str] = mapped_column(Text)
     amount_paise: Mapped[int] = mapped_column(BigInteger)

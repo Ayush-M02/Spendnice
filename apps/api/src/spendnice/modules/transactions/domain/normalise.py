@@ -1,4 +1,4 @@
-"""The form of a description used for search and, from M5, duplicate checks (DATA_MODEL.md §2)."""
+"""A bank description's form for duplicate checks in statement imports (DATA_MODEL.md §2)."""
 
 import re
 import unicodedata

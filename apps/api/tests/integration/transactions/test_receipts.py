@@ -22,7 +22,7 @@ from spendnice.modules.transactions.models import Attachment, Transaction
 from spendnice.modules.transactions.router import RECEIPTS_PER_USER
 
 URL = "/api/v1/transactions"
-LUNCH = {"amount": "450", "category_id": "food", "date": "2026-12-11", "description": "Zomato"}
+LUNCH = {"amount": "450", "category_id": "food", "date": "2026-12-11"}
 PDF = b"%PDF-1.7\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n"
 
 

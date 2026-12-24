@@ -2,13 +2,15 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import { toastStore } from '@/lib/toast';
 import { Providers } from '@/components/layout/Providers';
 import { todayIn } from '@/lib/dates';
 
 import { AddTransactionButton, AddTransactionMenu } from '.';
-import { categories, failure, fakeApi, saved } from './testing';
+import { categories, failure, fakeApi, saved, savedWrite } from './testing';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }) }));
+const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn(), push: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
 const { fetchMock, answer, reset, writes } = fakeApi();
 beforeEach(reset);
@@ -69,7 +71,7 @@ it('explains an amount it cannot read', async () => {
 
 it('saves, says what was saved, and gets ready for the next one', async () => {
   answer('POST', '/transactions', () =>
-    Response.json({ ...saved, payment_method: 'cash' }, { status: 201 }),
+    Response.json(savedWrite({ ...saved, payment_method: 'cash' }), { status: 201 }),
   );
   const dialog = await openForm();
   // Today, in the person's time zone.
@@ -282,4 +284,34 @@ it('opens the same dialog from an empty page, and gives the focus back there', a
   await userEvent.keyboard('{Escape}');
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(button).toHaveFocus();
+});
+
+it('says when a save takes a budget over, with a way to it', async () => {
+  answer('POST', '/transactions', () =>
+    Response.json(
+      savedWrite(saved, {
+        breaches: [
+          {
+            category_id: 'food',
+            state: 'over',
+            used_percent: 112,
+            title: 'Food & Dining budget crossed',
+            message: 'Food & Dining is at 112% of its budget.',
+          },
+        ],
+      }),
+      { status: 201 },
+    ),
+  );
+  const dialog = await openForm();
+  await fillIn(dialog);
+  await userEvent.click(dialog.getByRole('button', { name: 'Save transaction' }));
+  await vi.waitFor(() =>
+    expect(toastStore.getSnapshot().map(({ title }) => title)).toEqual([
+      'Transaction saved · −₹450 · Food & Dining · 11 Dec 2026',
+      'Food & Dining budget crossed',
+    ]),
+  );
+  toastStore.getSnapshot()[1]!.action!.onClick();
+  expect(router.push).toHaveBeenCalledWith('/budget');
 });

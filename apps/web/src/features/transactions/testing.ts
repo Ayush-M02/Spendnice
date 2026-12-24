@@ -1,7 +1,7 @@
 /** Shared by this feature's tests: a fake API that answers by method and path. */
 import { vi } from 'vitest';
 
-import type { CategoryDetails, TransactionDetails } from '@/api';
+import type { CategoryDetails, TransactionDetails, TransactionSaved } from '@/api';
 import { dismissToast, toastStore } from '@/lib/toast';
 
 import { closeAddTransaction } from './opener';
@@ -33,6 +33,12 @@ export const saved: TransactionDetails = {
   source: 'manual',
   attachment: null,
 };
+
+/** What a create or edit returns: the transaction, and what it set off (nothing, here). */
+export const savedWrite = (
+  transaction: TransactionDetails = saved,
+  alerts: Partial<Pick<TransactionSaved, 'breaches' | 'large_expense'>> = {},
+): TransactionSaved => ({ ...transaction, breaches: [], large_expense: null, ...alerts });
 
 export const failure = (status: number, code: string, field_errors = {}, message = 'No') =>
   Response.json({ error: { code, message, field_errors, request_id: 'r' } }, { status });
@@ -67,7 +73,7 @@ export function fakeApi() {
     );
     answer('GET', '/profile', () => Response.json({ timezone: 'Asia/Kolkata' }));
     answer('GET', '/transactions/suggestions', () => Response.json([]));
-    answer('POST', '/transactions', () => Response.json(saved, { status: 201 }));
+    answer('POST', '/transactions', () => Response.json(savedWrite(), { status: 201 }));
     fetchMock.mockReset();
     fetchMock.mockImplementation(async (input, init) => {
       const url = String(input);

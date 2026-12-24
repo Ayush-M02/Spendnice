@@ -22,10 +22,12 @@ interface SidebarProps {
   fullName: string;
   photoUrl: string | null;
   initiallyCollapsed: boolean;
+  /** Drawn on the Budget link's icon, such as how many alerts need attention. */
+  budgetBadge?: ReactNode;
 }
 
 /** Navigation from tablets up. Tablets always get icons only; desktops can choose. */
-export function Sidebar({ fullName, photoUrl, initiallyCollapsed }: SidebarProps) {
+export function Sidebar({ fullName, photoUrl, initiallyCollapsed, budgetBadge }: SidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(initiallyCollapsed);
   const CollapseIcon = isCollapsed ? PanelLeftOpen : PanelLeftClose;
 
@@ -44,7 +46,13 @@ export function Sidebar({ fullName, photoUrl, initiallyCollapsed }: SidebarProps
       </Link>
       <nav aria-label="Main" className="flex grow flex-col gap-1">
         {MAIN_PAGES.map(({ href, label, icon: Icon }) => (
-          <SidebarLink key={href} href={href} title={label} icon={<Icon aria-hidden />}>
+          <SidebarLink
+            key={href}
+            href={href}
+            title={label}
+            icon={<Icon aria-hidden />}
+            badge={href === '/budget' ? budgetBadge : undefined}
+          >
             {label}
           </SidebarLink>
         ))}
@@ -91,10 +99,11 @@ interface SidebarLinkProps {
   href: (typeof MAIN_PAGES | typeof PERSONAL_PAGES)[number]['href'];
   title: string;
   icon: ReactNode;
+  badge?: ReactNode;
   children: ReactNode;
 }
 
-function SidebarLink({ href, title, icon, children }: SidebarLinkProps) {
+function SidebarLink({ href, title, icon, badge, children }: SidebarLinkProps) {
   const isCurrent = isOpen(href, usePathname());
   return (
     <Link
@@ -103,7 +112,10 @@ function SidebarLink({ href, title, icon, children }: SidebarLinkProps) {
       aria-current={isCurrent ? 'page' : undefined}
       className={itemClass}
     >
-      <span className="-mx-1.5 grid size-8 shrink-0 place-items-center [&>svg]:size-5">{icon}</span>
+      <span className="relative -mx-1.5 grid size-8 shrink-0 place-items-center [&>svg]:size-5">
+        {icon}
+        {badge}
+      </span>
       <span className={`min-w-0 ${labelClass}`}>
         <span className="block truncate">{children}</span>
       </span>

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { budgetHref, budgetParams, paramsOf, periodHref, periodParams, stepHref } from './period';
+import {
+  budgetHref,
+  budgetParams,
+  budgetTab,
+  paramsOf,
+  periodHref,
+  periodParams,
+  stepHref,
+} from './period';
 
 describe('periodParams', () => {
   it('keeps the period keys that hold something', () => {
@@ -62,5 +70,20 @@ describe('the Budget page month', () => {
   it('links to a month by its first day, or to the current month', () => {
     expect(budgetHref('2026-11-01')).toBe('/budget?month=2026-11');
     expect(budgetHref()).toBe('/budget');
+  });
+});
+
+describe('the Budget page tab', () => {
+  it('reads the Category-wise tab, and anything else as Overall', () => {
+    expect(budgetTab({ tab: 'category' })).toBe('category');
+    expect(budgetTab({ tab: 'overall' })).toBe('overall');
+    expect(budgetTab({ tab: 'nope' })).toBe('overall');
+    expect(budgetTab({})).toBe('overall');
+  });
+
+  it('keeps the tab in the address, and leaves Overall out', () => {
+    expect(budgetHref('2026-11-01', 'category')).toBe('/budget?tab=category&month=2026-11');
+    expect(budgetHref(undefined, 'category')).toBe('/budget?tab=category');
+    expect(budgetHref('2026-11-01', 'overall')).toBe('/budget?month=2026-11');
   });
 });

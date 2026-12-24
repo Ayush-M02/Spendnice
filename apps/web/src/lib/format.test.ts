@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  formatMonthRange,
   firstName,
   formatAmountInput,
   formatCount,
@@ -126,5 +127,15 @@ describe('formatTenths', () => {
 
   it('refuses parts of a tenth', () => {
     expect(() => formatTenths(12.5)).toThrow(RangeError);
+  });
+});
+
+describe('formatMonthRange', () => {
+  it.each([
+    ['2026-09-01', '2026-11-30', 'Sep–Nov 2026'],
+    ['2026-11-01', '2026-11-30', 'Nov 2026'],
+    ['2026-11-01', '2027-01-31', 'Nov 2026–Jan 2027'],
+  ])('%s to %s is %s', (from, to, text) => {
+    expect(formatMonthRange(from, to)).toBe(text);
   });
 });

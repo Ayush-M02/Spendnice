@@ -285,7 +285,7 @@ Example: essentials ₹25,000, saved ₹50,000, 6 months, ₹5,000/month → tar
 The API sends coverage as whole tenths **rounded down** (`coverage_tenths`, 20 = 2.0), so the card never reads "6.0 of 6 months covered" while the chip still says Building well; the status compares the exact amounts. It sends the goal as `goal` (`reached`, `month` or `never`) with `goal_month` (the first day of that month) only for `month`; the web shows "Reached", the month, or "—". With no essentials there is nothing to cover, so a new user sees "—", not "Reached"; a month past year 9999 is `never` too. The suggestion covers the three whole calendar months before the current one; half of ₹500 rounds up.
 
 ### 4.7 Duplicate key — `imports/domain/dedupe.py`
-A row is a possible duplicate if an existing non-deleted transaction (or an earlier row in the same file) has the same `bank_reference`, or the same `date`, `amount_paise`, `type` and `description_norm`. When either side has no description (one typed in by hand), the same `date`, `amount_paise` and `type` is enough.
+A row is a possible duplicate if an existing non-deleted transaction (or an earlier row in the same file) has the same `bank_reference`, or the same `date`, `amount_paise`, `type` and `description_norm`. When the existing transaction was typed in by hand (`source` is `manual`), or either side has no description, the same `date`, `amount_paise` and `type` is enough.
 
 ## 5. Data lifecycle
 

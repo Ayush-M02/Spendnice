@@ -93,6 +93,7 @@ test('a transaction is found, edited, given a receipt, deleted, brought back and
 
   await page.reload();
   await page.getByRole('button', { name: 'Show transactions' }).click();
+  await expect(page.getByRole('table')).toBeVisible();
   await expect(page.getByLabel('Search')).toHaveCount(0);
   await expect(page.getByRole('columnheader', { name: 'Description' })).toHaveCount(0);
   // Phones keep the filters behind a button.

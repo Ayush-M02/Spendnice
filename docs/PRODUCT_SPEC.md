@@ -116,7 +116,7 @@ Changing the type clears the category, since categories belong to one type. **Ed
 
 **Old rows:** statement rows dated before 01 Sep 2026 are skipped, and the review screen says "{n} rows before 01 Sep 2026 were skipped."
 
-**Duplicate rule:** same user, same date, same amount, same type and normalised description (or same bank reference) as an existing transaction → Possible duplicate. A transaction typed in by hand has no description, so against one of those the same date, amount and type is enough.
+**Duplicate rule:** same user, same date, same amount, same type and normalised description (or same bank reference) as an existing transaction → Possible duplicate. Against a transaction typed in by hand (whose old text, if any, is never compared), or when either side has no description, the same date, amount and type is enough.
 
 ## 6. Budget (`/budget`)
 

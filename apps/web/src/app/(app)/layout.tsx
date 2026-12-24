@@ -6,7 +6,7 @@ import { LiveSync } from '@/components/layout/LiveSync';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { ThemeSync } from '@/components/layout/ThemeSync';
 import { TopBar } from '@/components/layout/TopBar';
-import { AlertBell } from '@/features/alerts';
+import { AlertBadge, AlertBell } from '@/features/alerts';
 import { VerifyEmailBanner } from '@/features/auth';
 import { AddTransactionMenu } from '@/features/transactions';
 import { currentUser } from '@/lib/api/server';
@@ -29,6 +29,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         fullName={user.full_name}
         photoUrl={user.photo_url}
         initiallyCollapsed={isSidebarCollapsed(sidebar)}
+        budgetBadge={<AlertBadge />}
       />
       <div className="flex min-w-0 grow flex-col">
         <TopBar fullName={user.full_name} photoUrl={user.photo_url} theme={user.theme}>
@@ -44,7 +45,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           {!user.is_email_verified && <VerifyEmailBanner email={user.email} />}
           {children}
         </main>
-        <BottomTabs theme={user.theme} />
+        <BottomTabs theme={user.theme} budgetBadge={<AlertBadge />} />
       </div>
     </div>
   );

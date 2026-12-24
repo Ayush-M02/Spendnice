@@ -3,6 +3,7 @@
 import { Ellipsis } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 
 import { Dialog } from '@/components/ui/Dialog';
@@ -18,7 +19,7 @@ const rowClass =
   'flex min-h-12 w-full items-center gap-3 rounded-sm px-3 text-body-strong hover:bg-hover [&>svg]:size-5 [&>svg]:text-ink-2';
 
 /** Navigation on phones. */
-export function BottomTabs({ theme }: { theme: Theme }) {
+export function BottomTabs({ theme, budgetBadge }: { theme: Theme; budgetBadge?: ReactNode }) {
   const pathname = usePathname();
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const isPersonal = PERSONAL_PAGES.some(({ href }) => isOpen(href, pathname));
@@ -34,7 +35,10 @@ export function BottomTabs({ theme }: { theme: Theme }) {
           aria-current={isOpen(href, pathname) ? 'page' : undefined}
           className={tabClass}
         >
-          <Icon aria-hidden />
+          <span className="relative">
+            <Icon aria-hidden className="size-5" />
+            {href === '/budget' && budgetBadge}
+          </span>
           {label}
         </Link>
       ))}

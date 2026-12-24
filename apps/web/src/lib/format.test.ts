@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  formatMonthAbbr,
   formatMonthRange,
   firstName,
   formatAmountInput,
@@ -137,5 +138,12 @@ describe('formatMonthRange', () => {
     ['2026-11-01', '2027-01-31', 'Nov 2026–Jan 2027'],
   ])('%s to %s is %s', (from, to, text) => {
     expect(formatMonthRange(from, to)).toBe(text);
+  });
+});
+
+describe('formatMonthAbbr', () => {
+  it('names the month only', () => {
+    expect(formatMonthAbbr('2026-12-01')).toBe('Dec');
+    expect(formatMonthAbbr('2027-01-31')).toBe('Jan');
   });
 });

@@ -1,13 +1,15 @@
 'use client';
 
 import { Check } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
-import type { TransactionDetails } from '@/api';
+import type { TransactionSaved } from '@/api';
 import { PaymentMethod, useTransactionsAttachReceipt, useTransactionsCreate } from '@/api';
 import { Banner } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
+import { announceSaveAlerts } from '@/features/alerts';
 import { formResolver } from '@/lib/api/form';
 import { useFormMutation } from '@/lib/api/formMutation';
 import { useApiMutation } from '@/lib/api/mutation';
@@ -15,6 +17,7 @@ import { formatDate, formatFileSize, formatINR } from '@/lib/format';
 import { showToast } from '@/lib/toast';
 
 import type { EntryData } from './EntryData';
+import { closeAddTransaction } from './opener';
 import type { TransactionValues } from './TransactionFields';
 import {
   ReceiptInput,
@@ -47,6 +50,7 @@ export function ManualEntryForm({
     payment_method: PaymentMethod.upi,
   };
   const form = useForm({ resolver: formResolver(transactionForm), defaultValues: blank });
+  const router = useRouter();
 
   const [receipt, setReceipt] = useState<File | null>(null);
   const [receiptError, setReceiptError] = useState<string>();
@@ -88,7 +92,7 @@ export function ManualEntryForm({
     setEntriesSaved((count) => count + 1);
   };
 
-  const announce = (saved: TransactionDetails) => {
+  const announce = (saved: TransactionSaved) => {
     const category = categories.find(({ id }) => id === saved.category_id);
     const amount = formatINR(saved.amount_paise, {
       sign: saved.type === 'income' ? 'income' : 'expense',
@@ -118,8 +122,13 @@ export function ManualEntryForm({
     create.send({ data: { ...typed, type: typed.type === 'income' ? 'income' : 'expense' } });
   };
 
-  const afterSave = (saved: TransactionDetails) => {
+  const afterSave = (saved: TransactionSaved) => {
     announce(saved);
+    announceSaveAlerts(saved, () => {
+      // The dialog stays open for the next entry; going to Budget closes it.
+      closeAddTransaction();
+      router.push('/budget');
+    });
     // Cleared even if the receipt fails, so saving again cannot add it twice. The type,
     // date and payment method stay, for the next of a few similar entries.
     startOver({ type: saved.type, date: saved.date, payment_method: saved.payment_method });

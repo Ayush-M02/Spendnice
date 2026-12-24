@@ -44,7 +44,16 @@ function ToastItem({ toast }: { toast: ToastMessage }) {
       className="flex items-center gap-3 rounded-md bg-surface py-2 pr-2 pl-4 text-ink shadow-pop"
     >
       <Icon aria-hidden className={`size-5 shrink-0 ${color}`} />
-      <Toast.Title className="grow">{toast.title}</Toast.Title>
+      <div className="flex grow flex-col gap-0.5 py-1">
+        <Toast.Title className={toast.description ? 'text-body-strong' : ''}>
+          {toast.title}
+        </Toast.Title>
+        {toast.description && (
+          <Toast.Description className="text-small text-ink-2">
+            {toast.description}
+          </Toast.Description>
+        )}
+      </div>
       {toast.action && (
         <Toast.Action
           altText={toast.action.label}

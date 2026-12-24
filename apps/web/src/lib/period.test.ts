@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   budgetHref,
   budgetParams,
-  budgetTab,
+  budgetAddress,
   paramsOf,
   periodHref,
   periodParams,
@@ -68,22 +68,34 @@ describe('the Budget page month', () => {
   });
 
   it('links to a month by its first day, or to the current month', () => {
-    expect(budgetHref('2026-11-01')).toBe('/budget?month=2026-11');
+    expect(budgetHref({ month: '2026-11-01' })).toBe('/budget?month=2026-11');
     expect(budgetHref()).toBe('/budget');
   });
 });
 
-describe('the Budget page tab', () => {
-  it('reads the Category-wise tab, and anything else as Overall', () => {
-    expect(budgetTab({ tab: 'category' })).toBe('category');
-    expect(budgetTab({ tab: 'overall' })).toBe('overall');
-    expect(budgetTab({ tab: 'nope' })).toBe('overall');
-    expect(budgetTab({})).toBe('overall');
+describe('the Budget page tabs', () => {
+  it('reads the tabs, and anything unknown as the default', () => {
+    expect(budgetAddress({ tab: 'category', view: 'actual', month: '2026-11' })).toEqual({
+      month: '2026-11',
+      tab: 'category',
+      view: 'actual',
+    });
+    expect(budgetAddress({ tab: 'nope', view: 'nope' })).toEqual({
+      month: undefined,
+      tab: 'overall',
+      view: 'alerts',
+    });
   });
 
-  it('keeps the tab in the address, and leaves Overall out', () => {
-    expect(budgetHref('2026-11-01', 'category')).toBe('/budget?tab=category&month=2026-11');
-    expect(budgetHref(undefined, 'category')).toBe('/budget?tab=category');
-    expect(budgetHref('2026-11-01', 'overall')).toBe('/budget?month=2026-11');
+  it('keeps the tabs in the address, and leaves the defaults out', () => {
+    expect(budgetHref({ month: '2026-11-01', tab: 'category' })).toBe(
+      '/budget?tab=category&month=2026-11',
+    );
+    expect(budgetHref({ tab: 'category', view: 'actual' })).toBe(
+      '/budget?tab=category&view=actual',
+    );
+    expect(budgetHref({ month: '2026-11', tab: 'overall', view: 'alerts' })).toBe(
+      '/budget?month=2026-11',
+    );
   });
 });

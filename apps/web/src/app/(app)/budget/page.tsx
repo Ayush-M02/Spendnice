@@ -1,44 +1,52 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
-import type { BudgetsGetParams } from '@/api';
-import { budgetsGet, categoriesList, systemConfig } from '@/api';
+import { alertsGet, budgetsGet, budgetsVsActual, categoriesList, systemConfig } from '@/api';
 import { BudgetSkeleton, BudgetView } from '@/features/budgets';
 import { loadOrLeave, serverApi } from '@/lib/api/server';
-import type { BudgetTab } from '@/lib/period';
-import { budgetHref, budgetParams, budgetTab } from '@/lib/period';
+import type { BudgetAddress } from '@/lib/period';
+import { budgetAddress, budgetHref } from '@/lib/period';
 
 export const metadata: Metadata = { title: 'Budget' };
 
 export default async function BudgetPage({ searchParams }: PageProps<'/budget'>) {
-  const search = await searchParams;
-  const params = budgetParams(search);
-  const tab = budgetTab(search);
+  const address = budgetAddress(await searchParams);
   // Keyed by the month, so another month shows skeletons. A refresh after a save keeps the
-  // key, so the figures update in place. The tab is not in the key: switching it is instant.
+  // key, so the figures update in place. The tabs are not in the key: switching is instant.
   return (
-    <Suspense key={params.month ?? 'current'} fallback={<BudgetSkeleton />}>
-      <Budget params={params} tab={tab} />
+    <Suspense key={address.month ?? 'current'} fallback={<BudgetSkeleton />}>
+      <Budget address={address} />
     </Suspense>
   );
 }
 
-async function Budget({ params, tab }: { params: BudgetsGetParams; tab: BudgetTab }) {
-  const [overview, categories, config] = await Promise.all([
-    loadOrLeave(() => serverApi((options) => budgetsGet(params, options)), {
-      hasParams: params.month !== undefined,
-      fallback: budgetHref(undefined, tab),
-    }),
+async function Budget({ address }: { address: BudgetAddress }) {
+  const params = address.month ? { month: address.month } : {};
+  const [[overview, alerts, vsActual], categories, config] = await Promise.all([
+    // One load for the month, so a month the API refuses leaves once, whichever call says so.
+    loadOrLeave(
+      () =>
+        Promise.all([
+          serverApi((options) => budgetsGet(params, options)),
+          serverApi((options) => alertsGet(params, options)),
+          serverApi((options) => budgetsVsActual(params, options)),
+        ]),
+      {
+        hasParams: address.month !== undefined,
+        fallback: budgetHref({ ...address, month: undefined }),
+      },
+    ),
     serverApi(categoriesList),
     serverApi(systemConfig),
   ]);
   return (
     <BudgetView
       overview={overview}
+      alerts={alerts}
+      vsActual={vsActual}
       categories={categories}
       earliestDate={config.earliest_transaction_date}
-      tab={tab}
-      addressMonth={params.month ?? undefined}
+      address={address}
     />
   );
 }

@@ -12,7 +12,7 @@ import { formatINR } from '@/lib/format';
 
 import { PreferenceToggle } from './PreferenceToggle';
 import { SettingsRow } from './SettingsRow';
-import { useSavedPreference } from './useSavedPreference';
+import { useSavedPreference } from '@/lib/useSavedPreference';
 
 const TONES = [
   { value: 'humorous', label: 'Humorous' },

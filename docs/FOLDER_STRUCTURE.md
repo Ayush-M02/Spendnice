@@ -142,6 +142,7 @@ spendnice/
         ├── instrumentation.ts       # validates env at startup
         ├── api/
         │   ├── index.ts             # the only import path for the client: `@/api`
+        │   ├── fixtures.ts          # responses for tests, shared by features (alerts, budget vs actual)
         │   └── generated/           # Orval output. Never edit by hand
         ├── app/
         │   ├── layout.tsx  global-error.tsx  not-found.tsx
@@ -161,13 +162,13 @@ spendnice/
         │   ├── imports/             # UploadDropzone, PasswordPrompt, ImportProgress, ReviewTable
         │   ├── wallet/              # PeriodFilter, BalanceBand (the KPIs), SpendSplitBar, ChangeChip, SpendDonut, CategoryPanel, WalletSkeleton, labels
         │   ├── emergency-fund/      # EmergencyFundCard (four inputs that save themselves, and the result), MonthsMeter
-        │   ├── budgets/             # BudgetView (one month: stepper, overall budget, view-only past months), OverallBudgetForm, OverallSummary (the KPIs), BudgetSkeleton, BudgetTabs (Overall and Category-wise, in the address), CategoryBudgets (the table, period and footnote), CategoryBudgetDialog (add and edit), labels; later BudgetVsActual
-        │   ├── alerts/              # AlertCard, AlertBell, BreachToast
+        │   ├── budgets/             # BudgetView (one month: stepper, overall budget, view-only past months), OverallBudgetForm, OverallSummary (the KPIs), BudgetSkeleton, BudgetSections (the two cards and their tabs, both kept in the address), CategoryBudgets (the table, period and footnote), CategoryBudgetDialog (add and edit), MonthBars and CategoryComparison (Budget vs actual), Legend, labels
+        │   ├── alerts/              # BudgetAlerts (the cards and the humour switch), AlertCard, CrossedBanner, AlertBell and AlertBadge (this month's count), saveAlerts (toasts after a save), labels
         │   ├── settings/            # Settings and its sections; each choice saves itself
         │   └── profile/             # Profile: details that turn into a form
         ├── components/
         │   ├── ui/                  # design-system primitives (see DESIGN_SYSTEM.md), such as Stepper (previous and next period, for Wallet View and Budget), IconButton, table.ts (tables that become cards on phones, or when their own box is narrow)
-        │   ├── charts/              # Donut, BarChart
+        │   ├── charts/              # Donut
         │   ├── layout/              # Sidebar, TopBar, BottomTabs, PageHeader, PageSkeleton, ThemeButton, ThemeSync, LiveSync, ErrorCard, Providers
         │   └── category/            # CategoryIcon, CategoryTag (from the /categories response)
         ├── lib/
@@ -190,6 +191,7 @@ spendnice/
         │   │   └── errors.ts        # ApiError type, applyFieldErrors()
         │   ├── useLiveSync.ts       # one WebSocket, refetch on signal and reconnect
         │   ├── useRefreshAll.ts     # load everything on screen again, after a save or a signal
+        │   ├── useSavedPreference.ts # one preference that saves as it changes (Settings, the alerts' humour switch)
         │   ├── logger.ts            # pino (server only), same fields and redaction list as the API
         │   └── report-error.ts      # Sentry wrapper
         └── styles/

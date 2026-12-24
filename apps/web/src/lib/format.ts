@@ -102,6 +102,11 @@ export function formatMonthShort(isoDate: string): string {
   return `${MONTHS[monthNumber - 1]} ${year}`;
 }
 
+/** `2026-12-01` → `Dec`, for a chart's month axis. */
+export function formatMonthAbbr(isoDate: string): string {
+  return MONTHS[parseIsoDate(isoDate).monthNumber - 1] ?? '';
+}
+
 /**
  * The months from one date to another: `Sep–Nov 2026`, `Nov 2026` for one month, and
  * `Nov 2026–Jan 2027` across a year's end.

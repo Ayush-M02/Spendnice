@@ -3,12 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import type { TransactionDetails } from '@/api';
+import { toastStore } from '@/lib/toast';
 import { Providers } from '@/components/layout/Providers';
 
 import { showTransactions, TransactionsCard } from '.';
-import { failure, fakeApi, saved } from './testing';
+import { failure, fakeApi, saved, savedWrite } from './testing';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }) }));
+const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn(), push: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
 const { answer, reset, writes, reads, bodies } = fakeApi();
 
@@ -191,7 +193,9 @@ it('offers Try again when the list cannot load', async () => {
 }, 15_000);
 
 it('edits only what changed, with the amount filled in as typed', async () => {
-  answer('PATCH', '/transactions/t1', () => Response.json({ ...saved, amount_paise: 50000 }));
+  answer('PATCH', '/transactions/t1', () =>
+    Response.json(savedWrite({ ...saved, amount_paise: 50000 })),
+  );
   await showCard();
   await userEvent.click(screen.getByRole('button', { name: 'Edit Swiggy' }));
   const dialog = within(await screen.findByRole('dialog', { name: 'Edit transaction' }));
@@ -208,7 +212,7 @@ it('edits only what changed, with the amount filled in as typed', async () => {
 });
 
 it('makes a transaction a transfer, which needs a transfer category', async () => {
-  answer('PATCH', '/transactions/t1', () => Response.json(saved));
+  answer('PATCH', '/transactions/t1', () => Response.json(savedWrite()));
   await showCard();
   await userEvent.click(screen.getByRole('button', { name: 'Edit Swiggy' }));
   const dialog = within(await screen.findByRole('dialog', { name: 'Edit transaction' }));
@@ -298,4 +302,35 @@ it('says when exporting is refused', async () => {
   await showCard();
   await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
   expect(await screen.findByText('Too many exports. Try again in a while.')).toBeVisible();
+});
+
+it('says when an edit makes a large expense', async () => {
+  answer('PATCH', '/transactions/t1', () =>
+    Response.json(
+      savedWrite(
+        { ...saved, amount_paise: 600_000 },
+        {
+          large_expense: {
+            amount_paise: 600_000,
+            threshold_paise: 500_000,
+            title: 'Large expense',
+            message: '₹6,000 on Food & Dining.',
+          },
+        },
+      ),
+    ),
+  );
+  await showCard();
+  await userEvent.click(screen.getByRole('button', { name: 'Edit Swiggy' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Edit transaction' }));
+  const amount = await dialog.findByLabelText('Amount');
+  await userEvent.clear(amount);
+  await userEvent.type(amount, '6000');
+  await userEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+  await vi.waitFor(() =>
+    expect(toastStore.getSnapshot().map(({ title }) => title)).toEqual([
+      'Transaction updated',
+      'Large expense',
+    ]),
+  );
 });

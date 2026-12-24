@@ -120,7 +120,7 @@ The receipt uploads after the transaction is saved. If it fails, the transaction
 
 ## 6. Budget (`/budget`)
 
-Header: month stepper (previous / next month, cannot go past current month). Red banner when any budget has crossed its limit: "{names} has crossed the limit".
+Header: month stepper (previous / next month, cannot go past current month). Red banner, while alerts are on and any of the month's budgets is over its limit: "{names} has crossed the limit in {Month}." It names up to two ("Your overall budget and Shopping have crossed…"), then "Food & Dining, Shopping and {n} more"; under it, the first one's comment in the person's tone and **See all alerts**. A budget that is repeatedly over but under its limit this month does not count.
 
 Budgets keep their history. Each month shows the budgets it had: a change applies from the month it is saved in, and earlier months keep theirs. So saving, editing and removing happen on the current month; an earlier month shows its budgets read-only, with a link back to this month. The overall budget counts from its **Start date**: a budget saved with a later start date (planning next month) leaves the current one in force until then, a month that ends before the first budget's start date has none, and a first budget's start date earlier than the save takes it back to that date. A category budget counts from the month it was added.
 
@@ -133,18 +133,18 @@ Budgets keep their history. Each month shows the budgets it had: a change applie
 ### 6.2 Category-wise tab
 The two tabs are **Overall** and **Category-wise**; the chosen one is in the address (`/budget?tab=category`), so stepping months keeps it.
 - Shared period for all category budgets (Monthly | Weekly). It saves as soon as it changes: "Category budgets are now weekly. Each amount stays the same."
-- Table: Category, Budget (**Budget / week** when weekly, with "₹{x} this month" under each amount), Spent, Left / over ("₹{x} left", or "₹{x} over" in red), Used (bar and %, red when over), Actions (edit, remove). **No last-3-months column.** The bar is not amber near the limit here; alerts (§6.3) say that.
+- Table: Category, Budget (**Budget / week** when weekly, with "₹{x} this month" under each amount), Spent, Left / over ("₹{x} left", or "₹{x} over" in red), Used (bar and %: red when over; amber with a warning icon when its alert says the budget is close to the limit, that is `near`, or `repeat` while still under it, and only while alerts are on), Actions (edit, remove). **No last-3-months column.**
 - Footnote: "₹{allocated} allocated to categories out of your ₹{overall} overall budget for {month}." then "The remaining ₹{x} covers rent and categories without their own budget.", "Nothing is left for rent and categories without their own budget." when it is exactly used, or a warning "Category budgets add up to more than your overall budget." Without an overall budget: "₹{allocated} allocated to categories for {month}, which has no overall budget."
 - **Remove** asks first: "Remove the {c} budget?" — "From this month, {c} has no budget of its own. Earlier months keep theirs."
 - Empty: "No category budgets yet" with **Add category budget**. An earlier month shows its budgets without the period, Add or the actions.
 - **Add category budget** dialog: category (only expense categories without a budget), amount > ₹0 ("Amount must be more than ₹0.", the same message as every amount). Under the amount: "You spent about ₹{avg} a month on {c} over {Sep–Nov}.", from the whole months before this one (up to 3, none before Sep 2026); hidden in Sep 2026, when there are none. With no spending then: "You spent nothing on {c} over {Sep–Nov}." **Edit** shows the same dialog with the category fixed.
 
 ### 6.3 Alerts and comparison section
-Two tabs; **Budget alerts** is the default, **Budget vs actual** is behind the second tab.
+Two tabs; **Budget alerts** is the default, **Budget vs actual** is behind the second tab. The chosen one is in the address (`/budget?view=actual`), so stepping months keeps it, as it keeps the upper tab.
 
-**Budget alerts:** one card per budget (overall + each category), sorted repeat, over, near, pace, ok. Each card shows the state chip, the comment (humorous or serious), and the facts line: "₹{spent} of ₹{budget} · {p}% · ₹{x} left/over · over in {h} of the last 3 months". A toggle switches humour on or off (same setting as Settings › Alert tone). If alerts are off: empty state "Budget alerts are off" with **Turn alerts on**.
+**Budget alerts:** one card per budget (overall + each category), sorted repeat, over, near, pace, ok. Each card shows the state chip, the comment (humorous or serious), and the facts line: "₹{spent} of ₹{budget} · {p}% · ₹{x} left/over · over in {h} of the last {n} months" ("over last month" when only one month is compared), the last part only when it was over in any of the months compared (up to 3, none before Sep 2026). A **Funny comments** switch changes the tone at once and saves it (same setting as Settings › Alert tone). If alerts are off: empty state "Budget alerts are off" with **Turn alerts on**. A month without budgets: "{Month} has no budgets, so there is nothing to flag."
 
-**Budget vs actual:** Overall → grouped bars per month (budget in `plan`, actual in brand; over-budget months in `expense`). Category → per-category budget vs spent rows sorted by % used.
+**Budget vs actual:** a legend (Planned budget, Actual spend, Over budget) beside the heading. Overall → "Budget vs actual by month": a pair of bars for each of up to 6 months ending with the one on show (budget in `plan`, actual in brand; over-budget months in `expense`), the month on show highlighted, the current month marked "*" ("* This month so far."). Pointing at, tapping or tabbing to a month shows its figures in words under the chart: "November 2026: budget ₹40,000, spent ₹45,000, 113%, ₹5,000 over", "(to date)" for the current month, "no overall budget, spent ₹x" for a month without one. Bars never navigate. Category → "Budget vs actual by category · {Month}": each category's budget bar above its spending bar on one scale, most used first, with "Plan ₹x" and "₹{s} · {p}%" (and "· ₹{x} over" in red); "Add category budgets to compare them with your spending." when there are none.
 
 ### 6.4 Alert states (engine defined in `DATA_MODEL.md` §4.4)
 | State | When | Tone |
@@ -176,7 +176,9 @@ Serious copy:
 Placeholders: `{c}` category name (or "overall"), `{p}` % used, `{s}` spent, `{b}` budget, `{r}` remaining, `{x}` over by, `{d}` days left (written "1 day" or "{d} days"), `{h}` months over, `{date}` projected crossing date (`DD MMM`).
 
 ### 6.5 Breach notification
-When saving a transaction or import pushes a budget into `near` or `over` (it was not before), show a toast immediately with a link to Budget. The API sends each one's heading and text, in the person's alert tone: "Food & Dining just crossed its budget" or "Food & Dining budget at 84%" (overall: "You just crossed your overall budget", "Overall budget at 80%"), then the alert's comment. Not on delete or Undo. The bell keeps the count of non-ok alerts for the current month.
+When saving a transaction or import pushes a budget into `near` or `over` (it was not before), show a toast immediately with a link to Budget. The API sends each one's heading and text, in the person's alert tone: "Food & Dining just crossed its budget" or "Food & Dining budget at 84%" (overall: "You just crossed your overall budget", "Overall budget at 80%"), then the alert's comment, and **See budget** (which closes the Add dialog). Several at once make one toast: "{n} budgets need attention", the first one's comment and every heading. Not on delete or Undo.
+
+**Bell and badge:** the bell shows the count of this month's non-ok alerts (screen readers hear "{n} budgets need attention"), and the Budget nav item the same count. The bell opens a list of those alerts with their comments, up to 5, and **See all on Budget**. With alerts off it says so, with a link to Settings.
 
 **Large expense:** saving an expense of ₹5,000 or more (or editing one up to it), with Settings › Large expense alert on, also shows "Large expense: ₹12,000" — "₹12,000 on Shopping. You asked to hear about any single expense of ₹5,000 or more."
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { ExternalLink, Paperclip } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useRef } from 'react';
 import { useForm } from 'react-hook-form';
 
@@ -13,6 +14,7 @@ import {
 import { Banner } from '@/components/ui/Banner';
 import { Button, ButtonAnchor } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
+import { announceSaveAlerts } from '@/features/alerts';
 import { formResolver } from '@/lib/api/form';
 import { useFormMutation } from '@/lib/api/formMutation';
 import { useApiMutation } from '@/lib/api/mutation';
@@ -99,9 +101,13 @@ function EditForm({ transaction, onClose, categories, today, earliestDate }: Edi
       payment_method: transaction.payment_method,
     },
   });
+  const router = useRouter();
   const update = useFormMutation(useTransactionsUpdate, form, {
     successMessage: 'Transaction updated',
-    onSuccess: onClose,
+    onSuccess: (saved) => {
+      onClose();
+      announceSaveAlerts(saved, () => router.push('/budget'));
+    },
   });
 
   // Read while rendering, which is when the form starts tracking it.

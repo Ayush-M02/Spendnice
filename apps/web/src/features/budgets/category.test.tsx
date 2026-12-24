@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
+  AlertsOverview,
+  BudgetVsActual,
   BudgetOverview,
   CategoryBudgetDetails,
   CategoryDetails,
@@ -14,6 +16,7 @@ import { Providers } from '@/components/layout/Providers';
 import { dismissToast, toastStore } from '@/lib/toast';
 
 import { BudgetView } from '.';
+import { alert, alertsOverview, vsActual } from '@/api/fixtures';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn(), push: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
@@ -129,17 +132,31 @@ beforeEach(() => {
   toastStore.getSnapshot().forEach(({ id }) => dismissToast(id));
 });
 
+interface ViewOptions {
+  tab?: 'overall' | 'category';
+  addressMonth?: string;
+  section?: 'alerts' | 'actual';
+  alerts?: AlertsOverview;
+  comparison?: BudgetVsActual;
+}
 const view = (
   details = overview(),
-  { tab = 'category', addressMonth }: { tab?: 'overall' | 'category'; addressMonth?: string } = {},
+  {
+    tab = 'category',
+    addressMonth,
+    section = 'alerts',
+    alerts = alertsOverview(),
+    comparison = vsActual(),
+  }: ViewOptions = {},
 ) => (
   <Providers>
     <BudgetView
       overview={details}
       categories={CATEGORIES}
+      alerts={alerts}
+      vsActual={comparison}
       earliestDate="2026-09-01"
-      tab={tab}
-      addressMonth={addressMonth}
+      address={{ month: addressMonth, tab, view: section }}
     />
   </Providers>
 );
@@ -459,5 +476,142 @@ describe('Category-wise budgets', () => {
     expect(period).toHaveFocus();
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(period).toHaveFocus();
+  });
+});
+
+describe('Alerts on the Budget page', () => {
+  const FOOD_NEAR = alert({ category_id: 'food', state: 'near', used_percent: 85 });
+
+  it('turns a bar amber, with an icon, where an alert says the budget is close', () => {
+    render(
+      view(
+        overview({ categories: [row('food', 500_000, 425_000), row('shop', 1_000_000, 900_000)] }),
+        {
+          alerts: alertsOverview({ alerts: [FOOD_NEAR] }),
+        },
+      ),
+    );
+    const [food, shop] = rows();
+    expect(within(food!).getByRole('img', { name: 'Close to the limit' })).toBeVisible();
+    expect(within(food!).getByText('85%')).toHaveClass('text-warning');
+    expect(
+      within(shop!).queryByRole('img', { name: 'Close to the limit' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps bars plain when alerts are off', () => {
+    render(
+      view(overview({ categories: [row('food', 500_000, 425_000)] }), {
+        alerts: alertsOverview({ alerts_enabled: false, alerts: [FOOD_NEAR] }),
+      }),
+    );
+    expect(within(rows()[0]!).queryByRole('img')).not.toBeInTheDocument();
+  });
+
+  it('shows the red banner when a budget is over', () => {
+    render(
+      view(overview(), {
+        alerts: alertsOverview({
+          alerts: [alert({ category_id: 'food', state: 'over', is_over: true, used_percent: 112 })],
+        }),
+      }),
+    );
+    expect(screen.getByText('Food & Dining has crossed the limit in December 2026.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'See all alerts' })).toHaveAttribute(
+      'href',
+      '/budget?tab=category#alerts',
+    );
+  });
+});
+
+describe('Budget vs actual', () => {
+  const month = (first: string, budget: number | null, spent: number, isPartial = false) => ({
+    month: first,
+    is_partial: isPartial,
+    spent_paise: spent,
+    overall: budget === null ? null : usage(budget, spent),
+  });
+  const MONTHS = [
+    month('2026-10-01', null, 1_200_000),
+    month('2026-11-01', 4_000_000, 4_500_000),
+    month('2026-12-01', 4_000_000, 2_500_000, true),
+  ];
+
+  it('keeps the lower tab in the address, and when stepping months', async () => {
+    render(
+      view(overview({ month: NOVEMBER }), {
+        tab: 'overall',
+        addressMonth: '2026-11',
+        section: 'actual',
+      }),
+    );
+    expect(screen.getByRole('link', { name: 'Next month' })).toHaveAttribute(
+      'href',
+      '/budget?view=actual&month=2026-12',
+    );
+    await userEvent.click(screen.getByRole('tab', { name: 'Budget alerts' }));
+    expect(router.replace).toHaveBeenLastCalledWith('/budget?month=2026-11', { scroll: false });
+  });
+
+  it('keeps both tabs when they are chosen quickly, one after the other', async () => {
+    render(view(overview(), { tab: 'overall' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Category-wise' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Budget vs actual' }));
+    // The address has not caught up with either; the second link keeps the first choice.
+    expect(router.replace).toHaveBeenLastCalledWith('/budget?tab=category&view=actual', {
+      scroll: false,
+    });
+    expect(
+      screen.getByRole('heading', { name: 'Budget vs actual by category · December 2026' }),
+    ).toBeVisible();
+  });
+
+  it('shows each month against its budget, with figures in words', async () => {
+    render(
+      view(overview(), {
+        tab: 'overall',
+        section: 'actual',
+        comparison: vsActual({ months: MONTHS }),
+      }),
+    );
+    expect(screen.getByRole('heading', { name: 'Budget vs actual by month' })).toBeVisible();
+    const bars = within(screen.getByRole('group', { name: 'Budget and spending by month' }));
+    expect(
+      bars.getByRole('button', { name: 'October 2026: no overall budget, spent ₹12,000' }),
+    ).toBeVisible();
+    const december = bars.getByRole('button', {
+      name: 'December 2026 (to date): budget ₹40,000, spent ₹25,000, 63%, ₹15,000 left',
+    });
+    expect(december).toHaveAttribute('aria-current', 'date');
+    // The chosen month's figures show first; another bar's on focus or a tap.
+    expect(screen.getByText(/^December 2026 \(to date\): budget/)).toBeVisible();
+    await userEvent.click(bars.getByRole('button', { name: /^November 2026/ }));
+    expect(
+      screen.getByText('November 2026: budget ₹40,000, spent ₹45,000, 113%, ₹5,000 over'),
+    ).toBeVisible();
+    expect(screen.getByText('* This month so far.')).toBeVisible();
+  });
+
+  it('compares category budgets on the Category-wise tab', () => {
+    render(
+      view(overview(), {
+        section: 'actual',
+        comparison: vsActual({
+          categories: [row('food', 500_000, 560_000), row('shop', 1_000_000, 250_000)],
+        }),
+      }),
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Budget vs actual by category · December 2026' }),
+    ).toBeVisible();
+    expect(screen.getByText('₹5,600 · 112% · ₹600 over')).toHaveClass('text-expense');
+    expect(screen.getByText('Plan ₹10,000')).toBeVisible();
+  });
+
+  it('asks for category budgets when there are none to compare', () => {
+    render(view(overview(), { section: 'actual' }));
+    expect(
+      screen.getByText('Add category budgets to compare them with your spending.'),
+    ).toBeVisible();
   });
 });

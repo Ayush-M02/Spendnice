@@ -61,20 +61,42 @@ export function budgetParams(search: SearchParams): BudgetsGetParams {
   return month ? { month } : {};
 }
 
-/** The Budget page's tabs. Overall is the default and is left out of the address. */
+/** The Budget page's upper tabs. Overall is the default and is left out of the address. */
 export type BudgetTab = 'overall' | 'category';
+/** The lower tabs: Budget alerts (the default) or Budget vs actual. */
+export type BudgetSection = 'alerts' | 'actual';
 
-/** The tab in the Budget page's search params. Anything else is Overall. */
-export function budgetTab(search: SearchParams): BudgetTab {
-  const raw = search.tab;
-  return (Array.isArray(raw) ? raw[0] : raw) === 'category' ? 'category' : 'overall';
+/** Where the Budget page is: its month as the address has it (`2026-12`), and its tabs. */
+export interface BudgetAddress {
+  month?: string | undefined;
+  tab: BudgetTab;
+  view: BudgetSection;
 }
 
-/** The Budget page for the month starting on `firstDay` (the current month without one). */
-export function budgetHref(firstDay?: string, tab: BudgetTab = 'overall'): Route {
+const first = (raw: string | string[] | undefined) => (Array.isArray(raw) ? raw[0] : raw);
+
+/** The tabs in the Budget page's search params. Anything unknown is the default. */
+export function budgetAddress(search: SearchParams): BudgetAddress {
+  return {
+    month: budgetParams(search).month ?? undefined,
+    tab: first(search.tab) === 'category' ? 'category' : 'overall',
+    view: first(search.view) === 'actual' ? 'actual' : 'alerts',
+  };
+}
+
+/**
+ * The Budget page at a place. A `month` is the month's first day or `2026-12`; without one,
+ * the current month. Default tabs are left out.
+ */
+export function budgetHref({
+  month,
+  tab = 'overall',
+  view = 'alerts',
+}: Partial<BudgetAddress> = {}): Route {
   const query = new URLSearchParams();
   if (tab !== 'overall') query.set('tab', tab);
-  if (firstDay) query.set('month', firstDay.slice(0, 'YYYY-MM'.length));
+  if (view !== 'alerts') query.set('view', view);
+  if (month) query.set('month', month.slice(0, 'YYYY-MM'.length));
   const text = query.toString();
   return (text ? `/budget?${text}` : '/budget') as Route;
 }

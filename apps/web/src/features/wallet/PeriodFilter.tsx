@@ -1,14 +1,14 @@
 'use client';
 
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 
 import type { PeriodDetails, PeriodMode } from '@/api';
 import { FieldMessage } from '@/api';
-import { Button, ButtonLink } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import { Segmented } from '@/components/ui/Segmented';
+import { Stepper } from '@/components/ui/Stepper';
 import { periodHref, stepHref } from '@/lib/period';
 
 import { stepperLabel } from './labels';
@@ -50,44 +50,23 @@ export function PeriodFilter({ period, today, firstTransactionDate }: PeriodFilt
       {isCustom ? (
         <CustomRange period={period} min={firstTransactionDate} max={today} />
       ) : (
-        <Stepper period={period} />
+        <PeriodStepper period={period} />
       )}
     </div>
   );
 }
 
-function Stepper({ period }: { period: PeriodDetails }) {
+function PeriodStepper({ period }: { period: PeriodDetails }) {
   if (period.mode === 'custom') return null;
-  const unit = period.mode === 'month' ? 'month' : 'week';
-  const arrow = (firstDay: string | null, label: string, icon: React.ReactNode) =>
-    firstDay ? (
-      <ButtonLink
-        href={stepHref(period.mode as 'month' | 'week', firstDay)}
-        scroll={false}
-        variant="ghost"
-        size="sm"
-        aria-label={label}
-        className="px-2"
-      >
-        {icon}
-      </ButtonLink>
-    ) : (
-      <Button variant="ghost" size="sm" aria-label={label} disabled className="px-2">
-        {icon}
-      </Button>
-    );
+  const mode = period.mode;
+  const href = (firstDay: string | null) => (firstDay ? stepHref(mode, firstDay) : null);
   return (
-    <div className="inline-flex items-center gap-1 rounded-pill bg-surface p-1 shadow-card">
-      {arrow(
-        period.earlier_from,
-        `Previous ${unit}`,
-        <ChevronLeft aria-hidden className="size-5" />,
-      )}
-      <span className="min-w-36 text-center text-body-strong whitespace-nowrap">
-        {stepperLabel(period)}
-      </span>
-      {arrow(period.later_from, `Next ${unit}`, <ChevronRight aria-hidden className="size-5" />)}
-    </div>
+    <Stepper
+      label={stepperLabel(period)}
+      unit={mode}
+      earlierHref={href(period.earlier_from)}
+      laterHref={href(period.later_from)}
+    />
   );
 }
 

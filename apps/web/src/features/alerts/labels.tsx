@@ -36,16 +36,17 @@ export function alertName(
   return categories?.find(({ id }) => id === alert.category_id)?.name ?? alert.category_id;
 }
 
-/** "₹5,600 of ₹5,000 · 112% · ₹600 over · over in 2 of the last 3 months" */
+/** "₹5,600 of ₹5,000 · 112% · ₹600 over · over in 2 of the last 3 months" ("over last month" after one). */
 export function alertFacts(alert: AlertDetails): string {
   const parts = [
     `${formatINR(alert.spent_paise)} of ${formatINR(alert.budget_paise)}`,
     `${alert.used_percent}%`,
     alert.is_over ? `${formatINR(-alert.left_paise)} over` : `${formatINR(alert.left_paise)} left`,
   ];
-  if (alert.months_over > 0 && alert.months_compared > 0) {
-    const months = alert.months_compared === 1 ? 'month' : `${alert.months_compared} months`;
-    parts.push(`over in ${alert.months_over} of the last ${months}`);
+  if (alert.months_over > 0 && alert.months_compared === 1) {
+    parts.push('over last month');
+  } else if (alert.months_over > 0) {
+    parts.push(`over in ${alert.months_over} of the last ${alert.months_compared} months`);
   }
   return parts.join(' · ');
 }

@@ -96,9 +96,8 @@ export function MonthBars({ months, selected }: MonthBarsProps) {
         })}
       </div>
       {shown && (
-        <p aria-live="polite" className="text-small text-ink-2 tabular-nums">
-          {describe(shown)}
-        </p>
+        // Not live: each bar's name already says the same.
+        <p className="text-small text-ink-2 tabular-nums">{describe(shown)}</p>
       )}
       {months.some(({ is_partial }) => is_partial) && (
         <p className="text-small text-ink-3">* This month so far.</p>

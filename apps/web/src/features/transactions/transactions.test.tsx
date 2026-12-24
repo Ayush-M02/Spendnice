@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 
@@ -312,6 +312,8 @@ it('says when a save takes a budget over, with a way to it', async () => {
       'Food & Dining budget crossed',
     ]),
   );
-  toastStore.getSnapshot()[1]!.action!.onClick();
+  act(() => toastStore.getSnapshot()[1]!.action!.onClick());
   expect(router.push).toHaveBeenCalledWith('/budget');
+  // The form stays open for the next entry, so going to Budget closes it.
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });

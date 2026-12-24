@@ -79,10 +79,12 @@ test('an expense that crosses a budget raises a toast, the bell and an alert', a
     await expect(
       page.getByText(new RegExp(`^(${name} just crossed its budget|\\d budgets need attention)$`)),
     ).toBeVisible();
-    // Escape would dismiss the newest toast first.
-    await dialog.getByRole('button', { name: 'Close' }).click();
+    // The form stays open for the next entry; See budget closes it on the way.
+    await page.getByRole('button', { name: 'See budget' }).click();
     await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(/\/budget$/);
 
+    await page.goto('/wallet');
     const bell = page.getByRole('button', { name: 'Budget alerts' });
     await expect(bell).toHaveAccessibleDescription(/^\d+ budgets? needs? attention$/);
     await bell.click();
@@ -91,6 +93,9 @@ test('an expense that crosses a budget raises a toast, the bell and an alert', a
     await list.getByRole('link', { name: 'See all on Budget' }).click();
 
     await expect(page).toHaveURL(/\/budget#alerts$/);
+    await expect(
+      page.getByRole('heading', { name: 'Budget alerts', exact: true }),
+    ).toBeInViewport();
     await expect(page.getByText(/crossed the limit in \w+ \d{4}\.$/)).toBeVisible();
     const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name }) });
     await expect(card.getByText(/^(Budget crossed|Repeatedly over)$/)).toBeVisible();

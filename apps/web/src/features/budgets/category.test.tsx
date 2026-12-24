@@ -553,6 +553,19 @@ describe('Budget vs actual', () => {
     expect(router.replace).toHaveBeenLastCalledWith('/budget?month=2026-11', { scroll: false });
   });
 
+  it('keeps both tabs when they are chosen quickly, one after the other', async () => {
+    render(view(overview(), { tab: 'overall' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Category-wise' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Budget vs actual' }));
+    // The address has not caught up with either; the second link keeps the first choice.
+    expect(router.replace).toHaveBeenLastCalledWith('/budget?tab=category&view=actual', {
+      scroll: false,
+    });
+    expect(
+      screen.getByRole('heading', { name: 'Budget vs actual by category · December 2026' }),
+    ).toBeVisible();
+  });
+
   it('shows each month against its budget, with figures in words', async () => {
     render(
       view(overview(), {

@@ -162,13 +162,13 @@ spendnice/
         │   ├── imports/             # UploadDropzone, PasswordPrompt, ImportProgress, ReviewTable
         │   ├── wallet/              # PeriodFilter, BalanceBand (the KPIs), SpendSplitBar, ChangeChip, SpendDonut, CategoryPanel, WalletSkeleton, labels
         │   ├── emergency-fund/      # EmergencyFundCard (four inputs that save themselves, and the result), MonthsMeter
-        │   ├── budgets/             # BudgetView (one month: stepper, overall budget, view-only past months), OverallBudgetForm, OverallSummary (the KPIs), BudgetSkeleton, AddressTabs (tabs kept in the address: Overall and Category-wise, Budget alerts and Budget vs actual), CategoryBudgets (the table, period and footnote), CategoryBudgetDialog (add and edit), MonthBars and CategoryComparison (Budget vs actual), Legend, labels
+        │   ├── budgets/             # BudgetView (one month: stepper, overall budget, view-only past months), OverallBudgetForm, OverallSummary (the KPIs), BudgetSkeleton, BudgetSections (the two cards and their tabs, both kept in the address), CategoryBudgets (the table, period and footnote), CategoryBudgetDialog (add and edit), MonthBars and CategoryComparison (Budget vs actual), Legend, labels
         │   ├── alerts/              # BudgetAlerts (the cards and the humour switch), AlertCard, CrossedBanner, AlertBell and AlertBadge (this month's count), saveAlerts (toasts after a save), labels
         │   ├── settings/            # Settings and its sections; each choice saves itself
         │   └── profile/             # Profile: details that turn into a form
         ├── components/
         │   ├── ui/                  # design-system primitives (see DESIGN_SYSTEM.md), such as Stepper (previous and next period, for Wallet View and Budget), IconButton, table.ts (tables that become cards on phones, or when their own box is narrow)
-        │   ├── charts/              # Donut, BarChart
+        │   ├── charts/              # Donut
         │   ├── layout/              # Sidebar, TopBar, BottomTabs, PageHeader, PageSkeleton, ThemeButton, ThemeSync, LiveSync, ErrorCard, Providers
         │   └── category/            # CategoryIcon, CategoryTag (from the /categories response)
         ├── lib/

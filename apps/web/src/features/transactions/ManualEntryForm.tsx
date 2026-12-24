@@ -17,6 +17,7 @@ import { formatDate, formatFileSize, formatINR } from '@/lib/format';
 import { showToast } from '@/lib/toast';
 
 import type { EntryData } from './EntryData';
+import { closeAddTransaction } from './opener';
 import type { TransactionValues } from './TransactionFields';
 import {
   ReceiptInput,
@@ -123,7 +124,11 @@ export function ManualEntryForm({
 
   const afterSave = (saved: TransactionSaved) => {
     announce(saved);
-    announceSaveAlerts(saved, () => router.push('/budget'));
+    announceSaveAlerts(saved, () => {
+      // The dialog stays open for the next entry; going to Budget closes it.
+      closeAddTransaction();
+      router.push('/budget');
+    });
     // Cleared even if the receipt fails, so saving again cannot add it twice. The type,
     // date and payment method stay, for the next of a few similar entries.
     startOver({ type: saved.type, date: saved.date, payment_method: saved.payment_method });

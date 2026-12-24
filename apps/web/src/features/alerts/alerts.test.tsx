@@ -101,7 +101,7 @@ describe('Budget alerts', () => {
     expect(within(cards[2]!).getByText('Ahead of pace')).toBeVisible();
     expect(within(cards[3]!).getByRole('heading', { name: 'Overall budget' })).toBeVisible();
     expect(within(cards[3]!).getByText('Repeatedly over')).toBeVisible();
-    expect(within(cards[3]!).getByText(/over in 1 of the last month$/)).toBeVisible();
+    expect(within(cards[3]!).getByText(/· over last month$/)).toBeVisible();
   });
 
   it('says On track, and leaves out the history when no months were compared', () => {
@@ -172,7 +172,7 @@ describe('The crossed banner', () => {
       />,
     );
     expect(
-      screen.getByText('Your overall budget, Shopping have crossed the limit in December 2026.'),
+      screen.getByText('Your overall budget and Shopping have crossed the limit in December 2026.'),
     ).toBeVisible();
     unmount();
     banner(alertsOverview({ alerts: [over('food'), over('shop'), over('fuel'), over(null)] }));
@@ -244,6 +244,20 @@ describe('The bell and the Budget badge', () => {
     expect(
       await screen.findByText('No alerts. They appear here when a budget is close to its limit.'),
     ).toBeVisible();
+    expect(screen.getByTestId('badge')).toBeEmptyDOMElement();
+  });
+
+  it('says when alerts are off, with no count', async () => {
+    answer = (_method, path) =>
+      path.endsWith('/categories')
+        ? Response.json(CATEGORIES)
+        : Response.json(alertsOverview({ alerts_enabled: false }));
+    shell();
+    const bell = screen.getByRole('button', { name: 'Budget alerts' });
+    await userEvent.click(bell);
+    expect(await screen.findByText(/Budget alerts are off/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+    expect(bell).not.toHaveAccessibleDescription();
     expect(screen.getByTestId('badge')).toBeEmptyDOMElement();
   });
 

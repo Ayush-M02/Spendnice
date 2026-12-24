@@ -25,15 +25,17 @@ export function CrossedBanner({ overview, categories, alertsHref }: CrossedBanne
       ? 'Your overall budget'
       : (categories.find(({ id }) => id === alert.category_id)?.name ?? alert.category_id),
   );
-  const shown = names.slice(0, 2).join(', ');
-  const more = names.length > 2 ? ` and ${names.length - 2} more` : '';
+  // "A", "A and B", "A, B and 2 more".
+  const listed =
+    names.length > 2
+      ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`
+      : names.join(' and ');
   const verb = names.length > 1 ? 'have' : 'has';
   return (
     <Banner variant="error">
       <span className="flex flex-col gap-1">
         <b className="font-semibold">
-          {shown}
-          {more} {verb} crossed the limit in {formatMonth(overview.month)}.
+          {listed} {verb} crossed the limit in {formatMonth(overview.month)}.
         </b>
         <span className="text-small text-ink-2">
           {alertText(first, overview.humour_enabled)}{' '}

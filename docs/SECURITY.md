@@ -125,7 +125,7 @@ Exceeding a limit raises `RateLimitError` (429 with `Retry-After`) and logs `war
 ## 10. Data protection and privacy (DPDP Act 2023)
 
 - Plain-language privacy notice and consent at sign-up. Record when each user accepted the Terms and Privacy Policy.
-- **Export my data** (a ZIP of JSON and CSV; receipts and the photo are listed, not included) and **Delete my account** in Settings, both after the password. Deletion removes the rows at once; the files under `attachments/{user_id}/` and `profile-photos/{user_id}/` go in a job that retries, and a daily sweep repeats it for accounts deleted in the last two days, so files are gone within 24 h. The audit trail keeps only the deleted account's id, for one year.
+- **Export my data** (a ZIP of JSON and CSV; receipts and the photo are listed, not included) and **Delete my account** in Settings, both after the password. Deletion removes the rows at once; the files under `attachments/{user_id}/` and `profile-photos/{user_id}/` go in a job that retries, and a daily sweep repeats it for accounts deleted in the last two days, so files are gone within 24 h. The audit trail keeps the deleted account's security records (event, time, browser and a hash of the address, under the account's id, never the email) for their year.
 - Database and storage in an India region where possible; TLS 1.2+ in transit; encryption at rest.
 - No third-party analytics or ad trackers on signed-in pages. Any future analytics must not receive amounts, descriptions or emails.
 - Backups encrypted, kept 30 days, restore tested quarterly.

@@ -28,6 +28,8 @@ interface ApiMutationOptions<TData> {
   onError?: (error: ApiError) => boolean;
   /** Mutations with the same name run one at a time, so the last choice is the one saved. */
   inOrder?: string;
+  /** The request ends the session, e.g. deleting the account: go to sign-in, not refresh. */
+  endsSession?: boolean;
 }
 
 /**
@@ -36,7 +38,13 @@ interface ApiMutationOptions<TData> {
  */
 export function useApiMutation<THook extends GeneratedMutation>(
   useGeneratedMutation: THook,
-  { successMessage, onSuccess, onError, inOrder }: ApiMutationOptions<MutationData<THook>> = {},
+  {
+    successMessage,
+    onSuccess,
+    onError,
+    inOrder,
+    endsSession,
+  }: ApiMutationOptions<MutationData<THook>> = {},
 ): UseMutationResult<MutationData<THook>, ApiError, MutationVariables<THook>> {
   // The same hook with its types spelled out. TypeScript cannot infer them from the original,
   // which is generic itself.
@@ -56,7 +64,8 @@ export function useApiMutation<THook extends GeneratedMutation>(
           showToast({ variant: 'success', title });
         }
         onSuccess?.(data);
-        await refreshAll();
+        if (endsSession) leaveApp();
+        else await refreshAll();
       },
       onError: (error) => {
         if (error.code === 'UNAUTHENTICATED') {

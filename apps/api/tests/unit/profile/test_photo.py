@@ -28,6 +28,30 @@ def test_crops_to_a_small_square_webp(kind: str) -> None:
     assert (photo.format, photo.size) == ("WEBP", (512, 512))
 
 
+@pytest.mark.parametrize("size", [(1000, 3000), (3000, 1000), (1080, 2400)])
+def test_tall_and_wide_photos_still_fill_the_square(size: tuple[int, int]) -> None:
+    assert prepare(image_bytes(size)).size == (512, 512)
+
+
+def test_keeps_palette_colours_when_shrinking() -> None:
+    palette = io.BytesIO()
+    open_image(image_bytes((1200, 1200), kind="PNG")).convert("P").save(palette, "PNG")
+    photo = prepare(palette.getvalue()).convert("RGB")
+    left, right = photo.getpixel((100, 256)), photo.getpixel((400, 256))
+    assert isinstance(left, tuple)
+    assert isinstance(right, tuple)
+    # WebP is lossy, so near the colour, not exactly it.
+    assert left[0] > 240 > max(left[1:])
+    assert right[2] > 240 > max(right[:2])
+
+
+def test_refuses_a_photo_just_over_the_pixel_limit() -> None:
+    # 5,001 x 5,000 is 25,005,000 pixels, one row over the 25 million allowed.
+    with pytest.raises(StatementImportError):
+        prepare_photo(io.BytesIO(image_bytes((5_001, 5_000), kind="PNG")))
+    assert prepare(image_bytes((5_000, 5_000), kind="PNG")).size == (512, 512)
+
+
 def test_keeps_small_photos_small() -> None:
     assert prepare(image_bytes((300, 200))).size == (200, 200)
 

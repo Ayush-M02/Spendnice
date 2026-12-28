@@ -1,6 +1,7 @@
 """Turn an uploaded image into a small, square profile photo with no metadata."""
 
 import io
+import math
 import struct
 import warnings
 from typing import IO
@@ -50,17 +51,25 @@ def prepare_photo(file: IO[bytes]) -> bytes:
 
 
 def _encode(image: Image.Image) -> bytes:
-    # Shrink first, in place: a JPEG decodes straight at a fraction of its size, and every
-    # step below copies only a small image. A 50 MP photo otherwise took 400 MB.
-    working = 2 * PROFILE_PHOTO_SIDE_PX
-    image.thumbnail((working, working), Image.Resampling.LANCZOS)
+    # Small copies only: a 50 MP photo once took 590 to 970 MB here. A JPEG decodes straight
+    # at a fraction of its size, as long as its short side stays at least twice the photo's.
+    short = min(image.size)
+    scale = min(1.0, 2 * PROFILE_PHOTO_SIDE_PX / short)
+    image.draft(None, (math.ceil(image.width * scale), math.ceil(image.height * scale)))
+    # The middle square, the same whichever way is up, so before turning it upright.
+    side = min(image.size)
+    left, top = (image.width - side) // 2, (image.height - side) // 2
+    square = image.crop((left, top, left + side, top + side))
+    mode = "RGBA" if square.has_transparency_data else "RGB"
+    final = min(PROFILE_PHOTO_SIDE_PX, side)
+    # Palette images resize by nearest neighbour, so they get their colours first.
+    if square.mode == "P":
+        square = square.convert(mode)
+    square = square.resize((final, final), Image.Resampling.LANCZOS).convert(mode)
     # Phones store photos sideways and say which way is up in EXIF, which is about to go.
-    upright = ImageOps.exif_transpose(image)
-    mode = "RGBA" if upright.has_transparency_data else "RGB"
-    side = min(PROFILE_PHOTO_SIDE_PX, upright.width, upright.height)
-    square = ImageOps.fit(upright.convert(mode), (side, side), Image.Resampling.LANCZOS)
+    upright = ImageOps.exif_transpose(square)
     output = io.BytesIO()
-    square.save(output, "WEBP", quality=_QUALITY)
+    upright.save(output, "WEBP", quality=_QUALITY)
     return output.getvalue()
 
 

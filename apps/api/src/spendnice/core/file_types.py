@@ -51,7 +51,8 @@ _IMAGE_MIME_TYPES: Final = {
 
 def require_file_type(file: IO[bytes], allowed: frozenset[FileType]) -> FileType:
     """Return the file's real type, or raise if it is unknown or not allowed here."""
-    found = sniff_file_type(file)
+    # Opening a ZIP is the slowest check and the easiest to attack, so only when it may pass.
+    found = sniff_file_type(file, open_zip=FileType.XLSX in allowed)
     if found is None or found not in allowed:
         raise StatementImportError(
             "file type not allowed",
@@ -61,24 +62,27 @@ def require_file_type(file: IO[bytes], allowed: frozenset[FileType]) -> FileType
     return found
 
 
-def sniff_file_type(file: IO[bytes]) -> FileType | None:
-    """Identify a seekable file by content, leaving it rewound to the start."""
+def sniff_file_type(file: IO[bytes], *, open_zip: bool = True) -> FileType | None:
+    """Identify a seekable file by content, leaving it rewound to the start.
+
+    With `open_zip=False` a ZIP is not opened to look for a workbook, and counts as unknown.
+    """
     file.seek(0)
     header = file.read(_HEADER_BYTES)
     file.seek(0)
     try:
-        return _sniff(header, file)
+        return _sniff(header, file, open_zip=open_zip)
     finally:
         file.seek(0)
 
 
-def _sniff(header: bytes, file: IO[bytes]) -> FileType | None:
+def _sniff(header: bytes, file: IO[bytes], *, open_zip: bool) -> FileType | None:
     if header.startswith(b"%PDF-"):
         return FileType.PDF
     if header.startswith(_OLE2_MAGIC):
         return FileType.XLS
     if header.startswith(b"PK\x03\x04"):
-        return FileType.XLSX if _is_xlsx(file) else None
+        return FileType.XLSX if open_zip and _is_xlsx(file) else None
     image = filetype.guess(header)
     if image is not None:
         return _IMAGE_MIME_TYPES.get(image.mime)
@@ -89,7 +93,8 @@ def _is_xlsx(file: IO[bytes]) -> bool:
     try:
         with zipfile.ZipFile(file) as archive:
             names = set(archive.namelist())
-    except zipfile.BadZipFile:
+    # A crafted archive also raises these: an unknown ZIP version, a name that is not UTF-8.
+    except (zipfile.BadZipFile, NotImplementedError, UnicodeDecodeError, ValueError, EOFError):
         return False
     # Word and PowerPoint files also have [Content_Types].xml; macro workbooks are refused.
     has_workbook = {"[Content_Types].xml", "xl/workbook.xml"} <= names

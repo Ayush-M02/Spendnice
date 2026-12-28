@@ -2,7 +2,10 @@
 
 import datetime as dt
 import hashlib
+import io
 import json
+import zipfile
+from collections.abc import AsyncIterator
 from typing import Any
 
 import httpx
@@ -258,3 +261,78 @@ async def test_limits_uploads(client: AsyncClient, sign_in_as: SignInAs) -> None
     for _ in range(RECEIPTS_PER_USER.max_hits):
         assert (await client.post(path, content=PDF)).status_code == 404
     assert (await client.post(path, content=PDF)).status_code == 429
+
+
+SVG = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+HTML = b"<!doctype html><script>fetch('/api/v1/auth/me')</script>"
+
+
+def zip_of_unknown_version() -> bytes:
+    """An archive Python's zipfile raises NotImplementedError for, not BadZipFile."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("[Content_Types].xml", "x")
+    data = bytearray(buffer.getvalue())
+    at = data.find(b"PK\x01\x02") + 6
+    data[at : at + 2] = b"\xff\x00"
+    return bytes(data)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [SVG, HTML, zip_of_unknown_version(), image_bytes(kind="GIF")],
+    ids=["svg with script", "html", "crafted zip", "gif"],
+)
+async def test_refuses_files_a_browser_could_run_or_that_are_not_receipts(
+    client: AsyncClient, sign_in_as: SignInAs, data: bytes
+) -> None:
+    await sign_in_as("Ananya Iyer")
+    transaction = await add(client)
+    response = await attach(client, transaction["id"], data, "image/png")
+    assert (response.status_code, response.json()["error"]["code"]) == (422, "UNSUPPORTED_FILE")
+
+
+@pytest.mark.parametrize(
+    ("data", "mime"),
+    [
+        (image_bytes() + HTML, "image/jpeg"),
+        (
+            PDF.replace(b"<< >>", b"<< /OpenAction << /S /JavaScript /JS (app.alert(1)) >> >>"),
+            "application/pdf",
+        ),
+    ],
+    ids=["jpeg with html behind it", "pdf with javascript"],
+)
+async def test_a_receipt_with_a_payload_inside_only_ever_downloads(
+    client: AsyncClient, sign_in_as: SignInAs, data: bytes, mime: str
+) -> None:
+    # Kept as uploaded, as SECURITY.md §5 says. The browser saves it, never shows it inline,
+    # and as its real type, so the HTML is never read as a page.
+    await sign_in_as("Ananya Iyer")
+    transaction = await add(client)
+    attachment = (await attach(client, transaction["id"], data, "text/html")).json()["attachment"]
+    file = await download(client, attachment["url"])
+    assert file.headers["content-type"] == mime
+    assert file.headers["content-disposition"].startswith("attachment;")
+
+
+async def test_a_body_without_a_length_is_still_cut_off_at_the_limit(
+    client: AsyncClient, sign_in_as: SignInAs
+) -> None:
+    await sign_in_as("Ananya Iyer")
+    transaction = await add(client)
+    sent = 0
+
+    async def endless() -> AsyncIterator[bytes]:
+        nonlocal sent
+        yield image_bytes()
+        while sent < 4 * MAX_ATTACHMENT_BYTES:
+            sent += 64 * 1024
+            yield b"\0" * 64 * 1024
+
+    response = await client.post(
+        f"{URL}/{transaction['id']}/attachment",
+        content=endless(),
+        headers={"Content-Type": "image/jpeg"},
+    )
+    assert response.status_code == 413

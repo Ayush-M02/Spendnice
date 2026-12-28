@@ -12,9 +12,6 @@ export function AuthCard({ children }: { children: ReactNode }) {
         </div>
         {children}
       </div>
-      <p className="text-center text-small text-ink-2">
-        Your statements are read once, then deleted.
-      </p>
     </main>
   );
 }

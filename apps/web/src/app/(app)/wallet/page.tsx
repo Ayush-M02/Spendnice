@@ -98,7 +98,7 @@ async function WalletView({ title, params }: { title: string; params: WalletSumm
         >
           <p>Spendnice needs a few transactions before it can show where your money goes.</p>
           <ol className="mt-3 list-decimal pl-5 text-left">
-            <li>Add or upload transactions</li>
+            <li>Add your transactions</li>
             <li>Set a monthly budget</li>
             <li>Check your emergency fund cover</li>
           </ol>

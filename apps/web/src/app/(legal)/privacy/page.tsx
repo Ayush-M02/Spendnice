@@ -30,12 +30,6 @@ export default function PrivacyPage() {
         </li>
       </ul>
 
-      <h2>Bank statements</h2>
-      <p>
-        We read a statement once to find its transactions, then delete the file. We never keep the
-        password of a protected PDF, and never ask for your bank login.
-      </p>
-
       <h2>How we use it</h2>
       <p>
         To run Spendnice for you, keep your account safe and send the emails you need or choose. We

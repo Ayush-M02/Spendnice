@@ -13,8 +13,8 @@ export default function TermsPage() {
 
       <h2>What Spendnice does</h2>
       <p>
-        Spendnice helps you record income and expenses, read your own bank statements, set budgets
-        and see where your money goes. It cannot move money, and it never asks for your bank login.
+        Spendnice helps you record income and expenses, set budgets and see where your money goes.
+        It cannot move money, and it never asks for your bank login.
       </p>
 
       <h2>It is not financial advice</h2>
@@ -30,15 +30,8 @@ export default function TermsPage() {
         <li>Use one account per person.</li>
       </ul>
 
-      <h2>Your statements and data</h2>
-      <ul>
-        <li>Your data stays yours. We use it only to run Spendnice for you.</li>
-        <li>Upload only statements for accounts that belong to you.</li>
-        <li>
-          Reading a statement can go wrong, so check the transactions before you save them. If they
-          differ from your bank’s records, trust the bank.
-        </li>
-      </ul>
+      <h2>Your data</h2>
+      <p>Your data stays yours. We use it only to run Spendnice for you.</p>
 
       <h2>What you must not do</h2>
       <ul>

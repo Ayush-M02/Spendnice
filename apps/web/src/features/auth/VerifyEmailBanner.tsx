@@ -7,7 +7,7 @@ export function VerifyEmailBanner({ email }: { email: string }) {
   return (
     <Banner variant="warning">
       <p className="mb-2">
-        Verify your email to upload statements. We sent a link to{' '}
+        Verify your email so this account stays yours. We sent a link to{' '}
         <strong className="break-all">{email}</strong>.
       </p>
       <ResendButton email={email} variant="secondary" size="sm" />

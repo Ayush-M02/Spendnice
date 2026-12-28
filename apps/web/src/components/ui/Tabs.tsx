@@ -7,7 +7,14 @@ interface TabsProps<T extends string> {
   label: string;
   value: T;
   onChange: (value: T) => void;
-  tabs: readonly { value: T; label: string; icon?: ReactNode; content: ReactNode }[];
+  tabs: readonly {
+    value: T;
+    label: string;
+    icon?: ReactNode;
+    /** Beside the label, from tablets up. */
+    badge?: ReactNode;
+    content: ReactNode;
+  }[];
 }
 
 /** Panels of one page, one shown at a time. Arrow keys move between the tabs. */
@@ -30,6 +37,7 @@ export function Tabs<T extends string>({ label, value, onChange, tabs }: TabsPro
           >
             {tab.icon}
             {tab.label}
+            {tab.badge && <span className="max-md:hidden">{tab.badge}</span>}
           </RadixTabs.Trigger>
         ))}
       </RadixTabs.List>

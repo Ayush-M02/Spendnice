@@ -25,8 +25,7 @@ export function CheckEmail({ email, onUseDifferentEmail }: CheckEmailProps) {
       }
     >
       <p className="text-small text-ink-3">
-        Can’t find it? Look in Spam or Promotions. You can use Spendnice right away, but you need to
-        verify before uploading statements.
+        Can’t find it? Look in Spam or Promotions. You can use Spendnice right away.
       </p>
       <ResendButton email={email} />
       <Button variant="secondary" onClick={onUseDifferentEmail}>

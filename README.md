@@ -1,7 +1,7 @@
 # Spendnice
 
-A personal finance web app for people in India: record income and expenses, import bank
-statements, set budgets, and see how many months your savings would cover.
+A personal finance web app for people in India: record income and expenses, set budgets,
+and see how many months your savings would cover. Importing bank statements comes after launch.
 
 | Part | Stack |
 |---|---|

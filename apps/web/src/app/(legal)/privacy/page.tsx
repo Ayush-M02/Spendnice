@@ -58,8 +58,9 @@ export default function PrivacyPage() {
       <h2>Your choices</h2>
       <p>
         You can see, correct and export your data, and delete your account, in Settings. Deletion
-        finishes within 24 hours. Encrypted backups are gone within 30 days. You can also withdraw
-        your consent at any time by deleting your account.
+        removes your data at once, and receipts and your photo within 24 hours. Encrypted backups
+        are gone within 30 days. Security records stay for their year, without your email. You can
+        also withdraw your consent at any time by deleting your account.
       </p>
 
       <h2>Contact</h2>

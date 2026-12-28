@@ -190,9 +190,9 @@ When saving a transaction or import pushes a budget into `near` or `over` (it wa
 - **Notifications:** Budget alerts on/off; Alert tone Humorous | Serious; Warn me at 70 / 80 / 90% used; Large expense alert for any single expense of ₹5,000 or more.
 - **Region:** Currency ₹ INR; Date and number format DD MMM YYYY, 1,50,000 (read-only in v1).
 - **Support:** Contact us, Help and support (FAQ), Report an issue. Hidden until there is a real support address.
-- **Account actions:** Log out (confirm). Also **Export my data** and **Delete my account** (needed for DPDP compliance), both after the password; people who only use Google add one first, through the link Settings already offers.
+- **Account actions:** Log out (confirm). Also **Export my data** and **Delete my account** (needed for DPDP compliance), both after the password, each in its own dialog; people who only use Google are asked to add one first, and the dialog offers the same link as the Password row.
   - **Export my data** downloads `spendnice-data-{date}.zip`: `spendnice-data.json` (account, sign-ins, profile, preferences, transactions, budget history, emergency fund, security events; amounts in paise) and `transactions.csv` (as the list's export). Receipts and the photo are listed, not included. It shares the CSV export's limit of 10 an hour.
-  - **Delete my account** also asks to type DELETE ("Type DELETE to confirm."). Everything goes at once and every device is signed out; files follow within 24 hours. The same email can sign up again as a new account.
+  - **Delete my account** also asks to type DELETE ("Type DELETE to confirm."). Everything goes at once and every device is signed out; files follow within 24 hours. The same email can sign up again as a new account. Afterwards the page goes to sign-in with the toast "Your account has been deleted." Security records stay for their year, without the email (SECURITY.md §10).
 
 ## 8. Profile (`/profile`)
 Photo (upload/remove, image ≤ 2 MB), full name, email (verified chip; changing email requires re-verification), phone (+91, optional), city, "Which best describes you?" (College student, Young working professional, Married couple, Family, Freelancer or self-employed), account created date, stats (transactions recorded, months tracked; from M2, when there are transactions to count). Edit and save; Reset discards changes.

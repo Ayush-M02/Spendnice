@@ -191,7 +191,7 @@ Security rules for the connection are in `SECURITY.md` §8.
 | production | Managed Postgres in an India region, PITR, daily backups | Private bucket, SSE, 24 h lifecycle on `statements/` | Sentry on, `LOG_LEVEL=INFO` |
 
 ## 10. Scaling path (when needed, not before)
-1. Monthly rollup table (`monthly_category_spend`) if aggregates slow down. Decide from the M6 load test (5 years of data), not by guessing.
+1. Monthly rollup table (`monthly_category_spend`) if aggregates slow down. Not needed at launch: the M6 load test (below) found the queries fast with five years of data. Run `make load-test` again before adding one.
 2. More worker replicas (Procrastinate locks jobs safely).
 3. More API replicas behind Caddy (stateless; sessions are in Postgres).
 4. Redis only if rate limiting or the rollup table in Postgres becomes a bottleneck. A cache of totals needs per-user keys and must be cleared on every write; a short TTL alone would show old totals.
@@ -246,3 +246,4 @@ Security rules for the connection are in `SECURITY.md` §8.
 | 23 Dec 2026 | Breaches come back from transaction writes through a port: `transactions` defines `WriteWatch` (before the write, after the flush, same database transaction) and the `breaches` response types, `alerts` implements it as `BudgetWatch`, and `app_factory` puts it on `app.state.write_watch`. `alerts` reads spending through `transactions` and `budgets`, so `transactions` cannot import it |
 | 23 Dec 2026 | A breach is a rise in spending level (under, near, over), not a change of alert state, so a budget already `repeat` still reports going over (`DATA_MODEL.md` §4.5). Create and edit report breaches; restore (Undo) does not |
 | 23 Dec 2026 | `GET /alerts` sends both the humorous and the serious text, so the humour switch changes the cards at once while the preference saves; breach toasts get only the text in the person's tone. The web builds the facts line from the figures |
+| 29 Dec 2026 | No rollup table or cache at launch. M6 load test (`make load-test`): 200 people with data from Sep 2026 to Aug 2031 (the clock moved there), 10 of them heavy at about 9,700 transactions each, 376,000 rows in all with 3% deleted. At 50 people making about one request a second each, on one API process, every page read's p95 was 27–49 ms (target 300 ms) and heavy users were no slower than others. Without pauses one process served about 167 requests a second, with every read equally slow, so the limit is the process's CPU, not the queries: add API processes first (§10.3). A heavy user's full export takes about 4 s; ten at once delay other requests by up to 0.7 s |

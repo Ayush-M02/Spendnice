@@ -19,7 +19,7 @@ from spendnice.core.urls import API_PREFIX
 from spendnice.modules.profile import repository
 from spendnice.modules.profile.models import Profile
 from spendnice.modules.profile.photo import PHOTO_CONTENT_TYPE, prepare_photo
-from spendnice.modules.profile.schemas import ProfileDetails, ProfileUpdate
+from spendnice.modules.profile.schemas import ProfileDetails, ProfileRecord, ProfileUpdate
 
 log = get_logger(__name__)
 
@@ -66,7 +66,7 @@ async def replace_photo(
     async with received_file(body, max_bytes=MAX_PROFILE_PHOTO_BYTES) as file:
         photo = await asyncio.to_thread(prepare_photo, file)
     # A new key every time, so a cached old photo can never stand in for this one.
-    key = f"profile-photos/{user_id}/{uuid.uuid4()}"
+    key = f"{photos_prefix(user_id)}{uuid.uuid4()}"
     await storage.put_private(key, io.BytesIO(photo), content_type=PHOTO_CONTENT_TYPE)
     async with session.begin():
         old_key = await repository.swap_photo(session, user_id, key)
@@ -75,6 +75,16 @@ async def replace_photo(
     log.info("profile.photo_changed")
     await delete_unused(storage, old_key, event="profile.old_photo_not_deleted")
     return details
+
+
+def photos_prefix(user_id: uuid.UUID) -> str:
+    """Where the user's photos are stored: every key starts with this."""
+    return f"profile-photos/{user_id}/"
+
+
+async def delete_all_photos(storage: Storage, user_id: uuid.UUID) -> int:
+    """Delete every photo file of a deleted account, including one still uploading."""
+    return await storage.delete_prefix(photos_prefix(user_id))
 
 
 async def remove_photo(session: AsyncSession, storage: Storage, user_id: uuid.UUID) -> None:
@@ -118,3 +128,11 @@ def _photo_url(profile: Profile) -> str | None:
     if profile.photo_key is None:
         return None
     return f"{PHOTO_PATH}?v={profile.photo_key.rsplit('/', 1)[-1]}"
+
+
+async def profile_record(session: AsyncSession, user_id: uuid.UUID) -> ProfileRecord:
+    """Return the profile for Export my data."""
+    async with session.begin():
+        details = await _read(session, user_id)
+    fields = details.model_dump(exclude={"photo_url"})
+    return ProfileRecord(**fields, has_photo=details.photo_url is not None)

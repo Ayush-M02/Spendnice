@@ -5,8 +5,8 @@ import os
 import subprocess
 import sys
 from base64 import b64encode
-from collections.abc import Awaitable, Callable, Iterator
-from contextlib import AbstractAsyncContextManager, contextmanager
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from contextlib import AbstractAsyncContextManager, asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -140,6 +140,16 @@ def migrated_database() -> Iterator[DatabaseUrls]:
         yield urls
 
 
+def using(storage: Storage) -> Callable[[], AbstractAsyncContextManager[Storage]]:
+    """For tasks that open storage: hands them this one."""
+
+    @asynccontextmanager
+    async def open_storage() -> AsyncIterator[Storage]:
+        yield storage
+
+    return open_storage
+
+
 def no_storage() -> AbstractAsyncContextManager[Storage]:
     """For tasks that must not touch storage."""
     raise AssertionError("this task should not open storage")
@@ -172,11 +182,16 @@ class Outbox(TaskQueue):
         self.jobs.append((task, args.model_dump(mode="json")))
         return len(self.jobs)
 
-    async def deliver(self) -> list[tuple[str, EmailContent]]:
-        """Run the queued jobs and return the emails they sent."""
+    async def deliver(self, storage: Storage | None = None) -> list[tuple[str, EmailContent]]:
+        """Run the queued jobs, with storage if given, and return the emails they sent."""
         jobs, self.jobs = self.jobs, []
         self.mailer.sent = []
-        resources = TaskResources(self.session_factory, self.mailer, APP_ORIGIN, no_storage)
+        resources = TaskResources(
+            self.session_factory,
+            self.mailer,
+            APP_ORIGIN,
+            no_storage if storage is None else using(storage),
+        )
         for task, args in jobs:
             await task.run(args, resources, attempts=0)
         return self.mailer.sent

@@ -350,6 +350,19 @@ export interface ComparisonDetails {
   total_expenses_change_tenths: number | null;
 }
 
+/**
+ * @pattern ^DELETE$
+ */
+export type DeleteConfirmation = string;
+
+/**
+ * The password, and the word DELETE typed out, so nobody deletes by accident.
+ */
+export interface DeleteAccountRequest {
+  current_password: ExistingPassword;
+  confirmation: DeleteConfirmation;
+}
+
 export interface EmailRequest {
   email: Email;
 }
@@ -442,6 +455,7 @@ export const FieldMessage = {
   PASSWORD_WRONG: 'That isn\'t your current password.',
   PASSWORD_BREACHED: 'This password has appeared in a data breach. Choose a different one.',
   PASSWORDS_DIFFER: 'Passwords don\'t match.',
+  DELETE_NOT_CONFIRMED: 'Type DELETE to confirm.',
   AMOUNT_MISSING: 'Enter an amount.',
   AMOUNT_INVALID: 'Enter an amount like 450 or 450.50.',
   AMOUNT_NOT_POSITIVE: 'Amount must be more than ₹0.',
@@ -600,6 +614,13 @@ export interface Me {
  * @pattern ^[0-9]{4}-(0[1-9]|1[0-2])$
  */
 export type Month = string;
+
+/**
+ * Exporting everything asks for the password again (SECURITY.md §2).
+ */
+export interface MyDataRequest {
+  current_password: ExistingPassword;
+}
 
 export type TransactionDate = string;
 
@@ -2305,6 +2326,82 @@ export function useAuthMe<TData = Awaited<ReturnType<typeof authMe>>, TError = E
 
 
 
+
+export const getAuthDeleteMeUrl = () => {
+
+
+
+
+  return `/api/v1/auth/me`
+}
+
+/**
+ * Delete the account and all its data, after checking the password. Signs out everywhere.
+ * @summary Delete Me
+ */
+export const authDeleteMe = async (deleteAccountRequest: DeleteAccountRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getAuthDeleteMeUrl(),
+  {
+    ...options,
+    method: 'DELETE',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(deleteAccountRequest)
+  }
+);}
+
+
+
+
+
+export const getAuthDeleteMeMutationKey = () => ['authDeleteMe'] as const;
+
+export const getAuthDeleteMeMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authDeleteMe>>, TError,AuthDeleteMeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof authDeleteMe>>, TError,AuthDeleteMeMutationVariables, TContext> => {
+
+const mutationKey = getAuthDeleteMeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authDeleteMe>>, AuthDeleteMeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authDeleteMe(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthDeleteMeMutationResult = NonNullable<Awaited<ReturnType<typeof authDeleteMe>>>
+    export type AuthDeleteMeMutationBody = DeleteAccountRequest
+    export type AuthDeleteMeMutationError = ErrorType<ErrorEnvelope>
+    export type AuthDeleteMeMutationVariables = {data: DeleteAccountRequest}
+
+    /**
+ * Delete the account and all its data, after checking the password. Signs out everywhere.
+ * @summary Delete Me
+ */
+export const useAuthDeleteMe = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authDeleteMe>>, TError,AuthDeleteMeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authDeleteMe>>,
+        TError,
+        AuthDeleteMeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthDeleteMeMutationOptions(options), queryClient);
+    }
 
 export const getProfileGetUrl = () => {
 
@@ -5228,3 +5325,85 @@ export function useExportsTransactionsCsv<TData = Awaited<ReturnType<typeof expo
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+
+
+export const getExportsMyDataUrl = () => {
+
+
+
+
+  return `/api/v1/exports/my-data`
+}
+
+/**
+ * Download everything Spendnice holds about you, as a ZIP of JSON and CSV.
+ * @summary Export My Data
+ */
+export const exportsMyData = async (myDataRequest: MyDataRequest, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getExportsMyDataUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(myDataRequest)
+  }
+);}
+
+
+
+
+
+export const getExportsMyDataMutationKey = () => ['exportsMyData'] as const;
+
+export const getExportsMyDataMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportsMyData>>, TError,ExportsMyDataMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof exportsMyData>>, TError,ExportsMyDataMutationVariables, TContext> => {
+
+const mutationKey = getExportsMyDataMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof exportsMyData>>, ExportsMyDataMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  exportsMyData(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExportsMyDataMutationResult = NonNullable<Awaited<ReturnType<typeof exportsMyData>>>
+    export type ExportsMyDataMutationBody = MyDataRequest
+    export type ExportsMyDataMutationError = ErrorType<ErrorEnvelope>
+    export type ExportsMyDataMutationVariables = {data: MyDataRequest}
+
+    /**
+ * Download everything Spendnice holds about you, as a ZIP of JSON and CSV.
+ * @summary Export My Data
+ */
+export const useExportsMyData = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportsMyData>>, TError,ExportsMyDataMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof exportsMyData>>,
+        TError,
+        ExportsMyDataMutationVariables,
+        TContext
+      > => {
+      return useMutation(getExportsMyDataMutationOptions(options), queryClient);
+    }

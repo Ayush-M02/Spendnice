@@ -112,10 +112,10 @@ import-linter contracts enforce: `core` must not import `modules`; `domain` must
 | `alerts` | Alert engine, humorous and serious copy, breach detection | `GET /alerts?month=`; `breaches` and `large_expense` inside transaction create and update responses, through `transactions.WriteWatch` |
 | `emergency_fund` | Calculator inputs and result, essentials suggestion | `GET/PUT /emergency-fund`, `GET /emergency-fund/suggested-essentials` |
 | `imports` | Upload, extraction task, parsers, bank adapters, categoriser, dedupe, review, commit | `POST /imports`, `GET /imports/{id}`, `PATCH /imports/{id}/rows`, `POST /imports/{id}/commit`, `POST /imports/{id}/cancel`, `POST /imports/{id}/password` |
-| `exports` | CSV export of the list's filters (Excel, PDF later), full data export (M6) | `GET /exports/transactions.csv`, `POST /exports/my-data` |
+| `exports` | CSV export of the list's filters (Excel, PDF later); Export my data, a ZIP of `spendnice-data.json` and `transactions.csv` after the password, sharing the CSV's limit of 10 an hour | `GET /exports/transactions.csv`, `POST /exports/my-data` |
 | `live` (M2b) | Open WebSocket connections and the Postgres listener; no tables | `WS /live` |
 | `system` | Health checks, public limits | `GET /health`, `/health/ready`, `/config` |
-| `account` | Use cases that span `auth`, `profile` and `preferences`: sign-up, who am I, delete account. It sits above them because they need `CurrentUser` from `auth`, so `auth` cannot import them back | `POST /auth/sign-up`, `GET /auth/me`, `GET /auth/google/callback` (finds, links or creates the account), `DELETE /me` (re-auth) |
+| `account` | Use cases that span `auth`, `profile`, `preferences` and `transactions`: sign-up, who am I, delete account (rows at once through `ON DELETE CASCADE` from `users`; receipts and photos by the `account.delete_files` job, with a daily `account.sweep_files` for the last two days' deletions). It sits above them because they need `CurrentUser` from `auth`, so `auth` cannot import them back | `POST /auth/sign-up`, `GET /auth/me`, `GET /auth/google/callback` (finds, links or creates the account), `DELETE /auth/me` (password and the typed word DELETE) |
 
 All routes are under `/api/v1`. Every route requires a session except the public list in `SECURITY.md` §1.
 

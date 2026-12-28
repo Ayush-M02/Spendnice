@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from typing import Annotated
 
 from fastapi import Depends, Request
-from sqlalchemy import String, delete, func
+from sqlalchemy import String, delete, func, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
@@ -57,6 +57,42 @@ def get_client_info(request: Request) -> ClientInfo:
 
 
 Client = Annotated[ClientInfo, Depends(get_client_info)]
+
+
+async def find_users_with_event(
+    session_factory: SessionFactory, event: str, *, since: datetime
+) -> list[uuid.UUID]:
+    """Return the users an event was recorded for since then, each once."""
+    async with session_factory() as session, session.begin():
+        rows = await session.scalars(
+            select(AuditEvent.user_id)
+            .where(
+                AuditEvent.event == event,
+                AuditEvent.created_at >= since,
+                AuditEvent.user_id.is_not(None),
+            )
+            .distinct()
+        )
+        return [user_id for user_id in rows if user_id is not None]
+
+
+@dataclass(frozen=True, slots=True)
+class SecurityEvent:
+    """One of the user's audit events, for Export my data: what happened, and when."""
+
+    event: str
+    created_at: datetime
+
+
+async def list_user_events(session: AsyncSession, user_id: uuid.UUID) -> list[SecurityEvent]:
+    """Return the user's audit events, oldest first."""
+    async with session.begin():
+        rows = await session.execute(
+            select(AuditEvent.event, AuditEvent.created_at)
+            .where(AuditEvent.user_id == user_id)
+            .order_by(AuditEvent.created_at)
+        )
+        return [SecurityEvent(event, created_at) for event, created_at in rows]
 
 
 def record_audit_event(

@@ -24,7 +24,12 @@ from spendnice.modules.auth.domain.session_rules import (
     session_lifetime,
 )
 from spendnice.modules.auth.models import User, UserSession
-from spendnice.modules.auth.schemas import SignedInUser, SignInRequest
+from spendnice.modules.auth.schemas import (
+    AccountRecord,
+    SessionRecord,
+    SignedInUser,
+    SignInRequest,
+)
 from spendnice.modules.auth.tasks import SendEmailArgs, send_email
 
 SIGN_IN_PER_EMAIL = Limit("sign_in.email", max_hits=5, window_seconds=15 * 60)
@@ -249,3 +254,37 @@ async def purge_dead_rows(session_factory: SessionFactory, *, now: datetime) -> 
             attempts=await repository.delete_old_attempts(session, now=now),
             links=await repository.delete_old_tokens(session, now=now),
         )
+
+
+async def delete_user(
+    session: AsyncSession, user_id: uuid.UUID, *, password_hash: str | None
+) -> None:
+    """Delete the account and everything that cascades from it, in the caller's transaction.
+
+    `password_hash` is the one the caller checked; if it changed meanwhile, nothing is deleted.
+    """
+    user = await repository.lock_user(session, user_id)
+    if user is None or user.password_hash != password_hash:
+        raise UnauthorizedError("account changed during the request")
+    await repository.delete_user(session, user_id)
+
+
+async def account_record(session: AsyncSession, user_id: uuid.UUID) -> AccountRecord:
+    """Return what the account holds about the user, for Export my data."""
+    async with session.begin():
+        user = await repository.find_user(session, user_id)
+        if user is None:
+            raise UnauthorizedError("account deleted during the request")
+        sessions = await repository.list_sessions(session, user_id)
+    has_password = user.password_hash is not None
+    return AccountRecord(
+        email=user.email,
+        pending_email=user.pending_email,
+        email_verified_at=user.email_verified_at,
+        signs_in_with_google=user.google_sub is not None,
+        has_password=has_password,
+        password_changed_at=user.password_changed_at if has_password else None,
+        terms_accepted_at=user.terms_accepted_at,
+        created_at=user.created_at,
+        sessions=[SessionRecord.model_validate(row) for row in sessions],
+    )

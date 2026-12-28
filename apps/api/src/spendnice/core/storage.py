@@ -17,6 +17,7 @@ from spendnice.core.logging import get_logger
 
 if TYPE_CHECKING:
     from types_aiobotocore_s3 import S3Client
+    from types_aiobotocore_s3.type_defs import ObjectIdentifierTypeDef
 
 log = get_logger(__name__)
 
@@ -85,6 +86,32 @@ class Storage:
         """Delete an object. Deleting one that is already gone succeeds."""
         with _translate_errors("delete"):
             await self._client.delete_object(Bucket=self._bucket, Key=key)
+
+    async def delete_prefix(self, prefix: str) -> int:
+        """Delete every object whose key starts with `prefix`, and return how many went.
+
+        Needs permission to list the bucket. Raises if any object stays, so a job can retry.
+        """
+        if not prefix.endswith("/"):
+            # "attachments/1" would also match "attachments/12...".
+            raise ValueError("a prefix must end with /")
+        deleted = 0
+        with _translate_errors("delete_prefix"):
+            paginator = self._client.get_paginator("list_objects_v2")
+            async for page in paginator.paginate(Bucket=self._bucket, Prefix=prefix):
+                keys: list[ObjectIdentifierTypeDef] = [
+                    {"Key": item["Key"]} for item in page.get("Contents", [])
+                ]
+                if not keys:
+                    continue
+                # A page holds at most 1,000 keys, the most one request may delete.
+                response = await self._client.delete_objects(
+                    Bucket=self._bucket, Delete={"Objects": keys, "Quiet": True}
+                )
+                if response.get("Errors"):
+                    raise ExternalServiceError("storage delete_prefix left objects")
+                deleted += len(keys)
+        return deleted
 
     async def signed_get_url(self, key: str, *, file_name: str, content_type: str) -> str:
         """Return a URL that downloads the object as an attachment and expires in a minute."""

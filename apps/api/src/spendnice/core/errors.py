@@ -47,6 +47,7 @@ class FieldMessage(StrEnum):
     PASSWORD_BREACHED = "This password has appeared in a data breach. Choose a different one."  # noqa: S105
     # Only the web form can check this one: the second password is never sent.
     PASSWORDS_DIFFER = "Passwords don't match."
+    DELETE_NOT_CONFIRMED = "Type DELETE to confirm."
     # Manual entry (PRODUCT_SPEC.md §5.1)
     AMOUNT_MISSING = "Enter an amount."
     AMOUNT_INVALID = "Enter an amount like 450 or 450.50."

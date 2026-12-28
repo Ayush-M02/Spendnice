@@ -283,6 +283,24 @@ export const AuthMeResponse = zod.object({
 
 
 /**
+ * Delete the account and all its data, after checking the password. Signs out everywhere.
+ * @summary Delete Me
+ */
+export const authDeleteMeBodyCurrentPasswordMin = 1;
+export const authDeleteMeBodyCurrentPasswordMax = 128;
+
+export const authDeleteMeBodyConfirmationRegExp = new RegExp('^DELETE$');
+
+
+export const AuthDeleteMeBody = zod.object({
+  "current_password": zod.string().min(authDeleteMeBodyCurrentPasswordMin).max(authDeleteMeBodyCurrentPasswordMax),
+  "confirmation": zod.string().regex(authDeleteMeBodyConfirmationRegExp)
+}).describe('The password, and the word DELETE typed out, so nobody deletes by accident.')
+
+export const AuthDeleteMeResponse = zod.void()
+
+
+/**
  * Return the user's details.
  * @summary Get Profile
  */
@@ -1078,3 +1096,19 @@ export const ExportsTransactionsCsvQueryParams = zod.object({
 })
 
 export const ExportsTransactionsCsvResponse = zod.unknown()
+
+
+/**
+ * Download everything Spendnice holds about you, as a ZIP of JSON and CSV.
+ * @summary Export My Data
+ */
+export const exportsMyDataBodyCurrentPasswordMin = 1;
+export const exportsMyDataBodyCurrentPasswordMax = 128;
+
+
+
+export const ExportsMyDataBody = zod.object({
+  "current_password": zod.string().min(exportsMyDataBodyCurrentPasswordMin).max(exportsMyDataBodyCurrentPasswordMax)
+}).describe('Exporting everything asks for the password again (SECURITY.md §2).')
+
+export const ExportsMyDataResponse = zod.unknown()

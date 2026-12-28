@@ -339,3 +339,9 @@ def _settings(history: BudgetHistory) -> BudgetSettingsDetails:
             if category_id in amounts
         ],
     )
+
+
+async def budget_history(session: AsyncSession, user_id: uuid.UUID) -> BudgetHistory:
+    """Return every budget change the user saved, oldest first, for Export my data."""
+    async with session.begin():
+        return await repository.find_history(session, user_id)

@@ -112,7 +112,7 @@ spendnice/
 │   │   │   │   └── domain/          # classify_type.py, categorise.py, dedupe.py (descriptions use transactions' normaliser)
 │   │   │   ├── exports/             # CSV of transactions; full data export in M6
 │   │   │   ├── live/                # WS /live: open sockets and the Postgres listener (no tables)
-│   │   │   ├── account/             # sign-up, /auth/me, delete my account, export my data
+│   │   │   ├── account/             # sign-up, /auth/me, delete my account (deletion.py, tasks.py)
 │   │   │   └── system/              # /health, /health/ready, /config (public, no tables)
 │   │   ├── worker/
 │   │   │   ├── app.py               # entry point: the worker's Procrastinate App

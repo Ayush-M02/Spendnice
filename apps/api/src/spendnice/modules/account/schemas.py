@@ -2,10 +2,12 @@
 
 import uuid
 from datetime import date
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AfterValidator, BaseModel, ConfigDict, WithJsonSchema
 
-from spendnice.core.validators import Email, FullName, NewPassword
+from spendnice.core.errors import FieldMessage
+from spendnice.core.validators import Email, ExistingPassword, FullName, NewPassword
 from spendnice.modules.preferences import Theme
 
 
@@ -30,3 +32,23 @@ class Me(BaseModel):
     password_changed_on: date | None
     theme: Theme
     photo_url: str | None
+
+
+def _confirmed(value: str) -> str:
+    if value != "DELETE":
+        raise ValueError(FieldMessage.DELETE_NOT_CONFIRMED)
+    return value
+
+
+type DeleteConfirmation = Annotated[
+    str, AfterValidator(_confirmed), WithJsonSchema({"type": "string", "pattern": "^DELETE$"})
+]
+
+
+class DeleteAccountRequest(BaseModel):
+    """The password, and the word DELETE typed out, so nobody deletes by accident."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    current_password: ExistingPassword
+    confirmation: DeleteConfirmation

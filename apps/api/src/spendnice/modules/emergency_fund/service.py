@@ -79,3 +79,9 @@ async def suggest(session: AsyncSession, user_id: uuid.UUID) -> SuggestedEssenti
 
 def _details(inputs: FundInputs, result: FundResult) -> EmergencyFundDetails:
     return EmergencyFundDetails(**asdict(inputs), result=FundResultDetails.model_validate(result))
+
+
+async def saved_inputs(session: AsyncSession, user_id: uuid.UUID) -> FundInputs | None:
+    """Return the four inputs as saved, or None if never saved, for Export my data."""
+    async with session.begin():
+        return await repository.find_inputs(session, user_id)

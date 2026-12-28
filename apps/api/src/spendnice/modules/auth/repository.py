@@ -71,6 +71,18 @@ async def lock_user(session: AsyncSession, user_id: uuid.UUID) -> User | None:
     )
 
 
+async def delete_user(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """Delete the user. Every table holding their data cascades from `users`."""
+    await session.execute(delete(User).where(User.id == user_id))
+
+
+async def list_sessions(session: AsyncSession, user_id: uuid.UUID) -> list[UserSession]:
+    rows = await session.scalars(
+        select(UserSession).where(UserSession.user_id == user_id).order_by(UserSession.created_at)
+    )
+    return list(rows)
+
+
 async def find_session(session: AsyncSession, token_hash: str) -> tuple[UserSession, User] | None:
     row = (
         await session.execute(

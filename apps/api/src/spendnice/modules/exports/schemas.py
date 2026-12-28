@@ -26,7 +26,9 @@ class MyData(BaseModel):
     """Everything Spendnice holds about the person (SECURITY.md §10), as `spendnice-data.json`.
 
     Amounts are whole paise (₹1 = 100). Receipts and the photo are listed, not included.
-    Left out on purpose: password and token hashes, the Google account id and file locations.
+    Left out on purpose: password and token hashes, the Google account id, file locations,
+    transactions deleted and waiting for their purge, and descriptions kept from before
+    24 Dec 2026, which are never shown (PRODUCT_SPEC.md §4.5).
     """
 
     exported_at: dt.datetime

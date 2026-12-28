@@ -11,8 +11,9 @@ from sqlalchemy import select
 from tests.images import image_bytes
 from tests.support import SignInAs
 
-from spendnice.core.audit import AuditEvent
+from spendnice.core.audit import AuditEvent, ClientInfo
 from spendnice.core.db import SessionFactory
+from spendnice.modules.auth import start_session
 from spendnice.modules.auth.models import User
 from spendnice.modules.exports.router import EXPORTS_PER_USER
 from spendnice.modules.transactions.models import Attachment
@@ -42,6 +43,17 @@ async def test_holds_everything_about_the_person_as_json_and_csv(
 ) -> None:
     await sign_in_as("Bobby Singh")
     await add(client, amount="777")
+    # A session of his that the next sign-in leaves alone, so hers can be told apart.
+    async with session_factory() as session, session.begin():
+        bobby = await session.scalar(select(User.id).where(User.email == "bobby@example.com"))
+        assert bobby is not None
+        await start_session(
+            session,
+            bobby,
+            keep_signed_in=True,
+            client=ClientInfo(ip_hash="test", user_agent="test"),
+            replaced_token=None,
+        )
     await sign_in_as("Ananya Iyer")
     lunch = await add(client, amount="1,234.50")
     jpeg: dict[str, Any] = {"content": image_bytes(), "headers": {"Content-Type": "image/jpeg"}}

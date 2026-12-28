@@ -39,8 +39,9 @@ MAX_PASSWORD_CHARS: Final = 128
 SIGNED_URL_TTL_SECONDS: Final = 60
 SLOW_QUERY_MS: Final = 500
 MAX_PROFILE_PHOTO_BODY_BYTES: Final = MAX_PROFILE_PHOTO_BYTES + MIB
-# Larger images are refused before they are decoded (SECURITY.md §5.13).
-MAX_PROFILE_PHOTO_PIXELS: Final = 50_000_000
+# Larger images are refused before they are decoded (SECURITY.md §5.13). A WebP decodes at
+# about 15 bytes a pixel, so this one took 390 MB; phone photos under 2 MB are smaller.
+MAX_PROFILE_PHOTO_PIXELS: Final = 25_000_000
 PROFILE_PHOTO_SIDE_PX: Final = 512
 
 # Sessions and lockout (SECURITY.md §2)

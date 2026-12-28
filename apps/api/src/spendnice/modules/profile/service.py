@@ -24,6 +24,8 @@ from spendnice.modules.profile.schemas import ProfileDetails, ProfileRecord, Pro
 log = get_logger(__name__)
 
 PHOTO_PATH = f"{API_PREFIX}/profile/photo"
+# One photo at a time in each process: a large one needs hundreds of MB while it is decoded.
+_PHOTO_SLOT = asyncio.Semaphore(1)
 
 
 def create_profile(session: AsyncSession, user_id: uuid.UUID, *, full_name: str) -> None:
@@ -63,7 +65,7 @@ async def replace_photo(
     session: AsyncSession, storage: Storage, user_id: uuid.UUID, body: AsyncIterator[bytes]
 ) -> ProfileDetails:
     """Save a new photo from an upload, and delete the one it replaces."""
-    async with received_file(body, max_bytes=MAX_PROFILE_PHOTO_BYTES) as file:
+    async with received_file(body, max_bytes=MAX_PROFILE_PHOTO_BYTES) as file, _PHOTO_SLOT:
         photo = await asyncio.to_thread(prepare_photo, file)
     # A new key every time, so a cached old photo can never stand in for this one.
     key = f"{photos_prefix(user_id)}{uuid.uuid4()}"

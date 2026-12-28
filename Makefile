@@ -15,7 +15,7 @@ API := cd apps/api &&
 WEB := cd apps/web &&
 E2E := cd e2e &&
 
-.PHONY: help setup dev down migrate migration seed api-client lint lint-api lint-web format test test-api test-web e2e check
+.PHONY: help setup dev down migrate migration seed api-client lint lint-api lint-web format test test-api test-web load-test e2e check
 
 help: ## List the targets
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
@@ -68,6 +68,9 @@ test-api:
 
 test-web:
 	$(WEB) pnpm test
+
+load-test: ## Load test the screens' reads with five years of data, on a throwaway database
+	sh apps/api/tests/load/run.sh
 
 e2e: ## Run Playwright against the running stack
 	$(E2E) pnpm exec playwright install chromium && pnpm test

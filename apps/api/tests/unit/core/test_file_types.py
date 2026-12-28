@@ -62,3 +62,35 @@ def test_only_allowed_types_pass() -> None:
         require_file_type(io.BytesIO(PNG), STATEMENT_TYPES)
     assert caught.value.code is ErrorCode.UNSUPPORTED_FILE
     assert FileType.PDF not in PROFILE_PHOTO_TYPES
+
+
+def _patched(data: bytes, marker: bytes, offset: int, value: bytes) -> bytes:
+    patched = bytearray(data)
+    at = patched.find(marker) + offset
+    patched[at : at + len(value)] = value
+    return bytes(patched)
+
+
+_CENTRAL = b"PK\x01\x02"
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        # Python's zipfile raises NotImplementedError for an unknown ZIP version.
+        _patched(archive(*WORKBOOK), _CENTRAL, 6, b"\xff\x00"),
+        # And UnicodeDecodeError for a name flagged UTF-8 that is not.
+        _patched(_patched(archive("ab"), _CENTRAL, 8, b"\x00\x08"), _CENTRAL, 46, b"\xff\xfe"),
+    ],
+    ids=["unknown version", "name not utf-8"],
+)
+def test_a_crafted_zip_is_unknown_not_an_error(data: bytes) -> None:
+    assert sniff_file_type(io.BytesIO(data)) is None
+
+
+def test_a_zip_is_not_opened_where_workbooks_are_not_allowed() -> None:
+    workbook = io.BytesIO(archive(*WORKBOOK))
+    assert require_file_type(workbook, STATEMENT_TYPES) is FileType.XLSX
+    assert sniff_file_type(workbook, open_zip=False) is None
+    with pytest.raises(StatementImportError):
+        require_file_type(workbook, ATTACHMENT_TYPES)

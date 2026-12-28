@@ -4,7 +4,7 @@ Spendnice holds bank statements and spending history: treat every byte as sensit
 
 ## 1. Principles
 
-1. **Deny by default.** Every API route needs a session unless it is on the short public list (sign-up, sign-in, sign-out, verify email and its resend and renew routes, forgot/reset password, health, config). Routers get `CurrentUser` as a router-level dependency.
+1. **Deny by default.** Every API route needs a session unless it is on the short public list (sign-up, sign-in, sign-out, verify email and its resend and renew routes, forgot/reset password, confirming a changed email, Google sign-in's start and callback, health, config). Routers get `CurrentUser` as a router-level dependency.
 2. **Never trust the client.** Re-validate everything in the API: ids, types, sizes, file contents, ownership. The web's validation is only for a better experience.
 3. **Least data.** Collect only what a feature needs; delete statements after extraction; never store full account or card numbers.
 4. **Least privilege.** The API's DB role cannot change the schema; Alembic runs with a separate migration role. Storage credentials can only touch the Spendnice bucket, and need to list it as well as read, write and delete: deleting an account deletes everything under its folders.
@@ -62,7 +62,7 @@ Two kinds: **statements** (PDF, CSV, XLS, XLSX ≤ 10 MB) and **attachments** (J
 1. **Caddy caps request bodies** (`request_body max_size 11MB` on `/api/v1/imports`, smaller elsewhere).
 2. **Auth and rate limit run before the body is read** (dependencies on the route).
 3. **Stream with a byte cap.** Read the upload in chunks into a `SpooledTemporaryFile`, counting bytes; stop and raise `PAYLOAD_TOO_LARGE` (413) past the limit. Never trust `Content-Length` alone.
-4. **Type by content.** `core/file_types.py` sniffs magic bytes (`filetype` + explicit checks: `%PDF-`, ZIP `PK\x03\x04` with `[Content_Types].xml` for XLSX, OLE2 `D0CF11E0` for XLS). CSV must decode as UTF-8 or UTF-16 with BOM via `charset-normalizer` and contain no NUL bytes. The extension and browser MIME type are hints only.
+4. **Type by content.** `core/file_types.py` sniffs magic bytes (`filetype` + explicit checks: `%PDF-`, ZIP `PK\x03\x04` with `[Content_Types].xml` for XLSX, OLE2 `D0CF11E0` for XLS). CSV must decode as UTF-8 (BOM optional) or UTF-16 with a BOM, contain no NUL bytes and have a delimiter. A ZIP is opened, to look for a workbook, only where XLSX is allowed: Python's `zipfile` raises more than `BadZipFile` for crafted archives, and those are caught too. The extension and browser MIME type are hints only.
 5. **Random storage keys** (`statements/{uuid}`, `attachments/{user_id}/{uuid}`). Never use the original file name in a key. Keep a sanitised display name (no path separators or control characters, max 120 chars).
 6. **Private bucket, server-side encryption, no public URLs.** Downloads go through `GET /api/v1/attachments/{id}`: ownership check (and the transaction must not be deleted), then a 302 to a signed URL valid for 60 seconds with `Content-Disposition: attachment`, the stored MIME type and our own file name (`receipt 11 Dec 2026.jpg`). Receipts are sent as the raw request body, like profile photos, so the session, ownership and limits are checked before the file is read. They are kept as uploaded (not re-encoded, so a photo's EXIF stays), because only their owner can download them.
 7. **Parse in the worker, never in the request.** Per job: 60 s wall time (`asyncio.timeout` + parse in a subprocess via `ProcessPoolExecutor` so a hung parser can be killed), 5,000 rows, 50 PDF pages, 512 MB container memory.
@@ -71,7 +71,7 @@ Two kinds: **statements** (PDF, CSV, XLS, XLSX ≤ 10 MB) and **attachments** (J
 10. **PDF:** `pdfplumber` text and table extraction only. Never render or execute embedded content. Cap pages and characters per page.
 11. **PDF password:** sent once over HTTPS to `POST /imports/{id}/password`, encrypted with AES-256-GCM (`core/crypto.py`, key from env, key id prefix for rotation) into the job's arguments, decrypted only in worker memory, never written to a table, never logged (redacted by name), and the finished job is deleted.
 12. **Delete the statement** in a `finally` block once extraction finishes or fails for good (`needs_password` keeps it until the password arrives); the bucket lifecycle deletes `statements/` objects older than 24 h as a backstop.
-13. **Images:** profile photos are sent as the raw request body (`PUT /profile/photo`), not a form, so the session and limits are checked before any of it is read. Pillow refuses images over 50 million pixels from the header alone, before decoding, turns them upright from EXIF, crops them square, shrinks them to at most 512 px and saves a new WebP, which leaves EXIF, GPS and everything else behind. Each photo gets a new key (`profile-photos/{user_id}/{uuid}`); the old object is deleted after the commit. `GET /profile/photo` streams it to its owner only, same origin, `Cache-Control: private, no-store`.
+13. **Images:** profile photos are sent as the raw request body (`PUT /profile/photo`), not a form, so the session and limits are checked before any of it is read. Pillow opens them only as JPEG, PNG or WebP, refuses images over 25 million pixels from the header alone, before decoding, shrinks them in place first (a JPEG decodes at a fraction of its size), one photo at a time per API process, then turns them upright from EXIF, crops them square, shrinks them to at most 512 px and saves a new WebP, which leaves EXIF, GPS and everything else behind. Each photo gets a new key (`profile-photos/{user_id}/{uuid}`); the old object is deleted after the commit. `GET /profile/photo` streams it to its owner only, same origin, `Cache-Control: private, no-store`.
 14. **Optional:** ClamAV scan of attachments in the worker.
 
 ## 6. Output safety
@@ -142,7 +142,7 @@ Exceeding a limit raises `RateLimitError` (429 with `Retry-After`) and logs `war
 
 ## 12. Security logging and monitoring
 
-Security events (sign-in success and failure, lockouts, password and email changes, exports, account deletion, rate-limit hits, ownership-check failures) are written to `audit_events` and logged. Alert on spikes in failed sign-ins and 5xx responses. See `ERROR_HANDLING_AND_LOGGING.md`.
+Security events (sign-up, sign-in success and failure, lockouts, sign-out, password and email changes and resets, email verification, Google linking, exports, account deletion) are written to `audit_events` and logged. Rate-limit hits (429) and refused sessions (401) are logged as warnings but not written to `audit_events`: one row per refused request would let anyone grow the table, and many have no user. A row that is not the user's is a plain 404, since user-scoped lookups cannot tell it from one that does not exist. Alert on spikes in failed sign-ins and 5xx responses. See `ERROR_HANDLING_AND_LOGGING.md`.
 
 ## 13. OWASP Top 10 (2025) checklist
 
@@ -167,3 +167,19 @@ Security events (sign-in success and failure, lockouts, password and email chang
 - [ ] New uploads follow §5
 - [ ] `pip-audit` and `pnpm audit --prod` clean
 - [ ] Claude Code `/security-review` run on the branch
+
+### Launch review (29 Dec 2026, M6)
+
+On the whole app rather than one branch: §§1–6, 8, 9 and 12 were checked, with the evidence below. §7's limits were read, not tested again (each has its own test), §10 was built and tested in M6 PR 1 (#31), §11 is CI, and §13 sums up the rest. Claude Code's `/security-review` covers one branch's changes, so it was not run for this.
+
+- **Fixed:** a crafted ZIP sent as a receipt, or a damaged profile photo, raised an error the handlers did not expect, so the API answered 500 instead of `UNSUPPORTED_FILE`. Found by fuzzing photos (`tests/unit/profile/test_photo.py`) and crafted archives (`tests/unit/core/test_file_types.py`).
+- **Fixed:** one 50-megapixel photo took 590–970 MB to process in the API process, and four at once over 2 GB. Photos are now cut to their middle square and shrunk before anything else, limited to 25 million pixels (larger ones are refused), opened only as JPEG, PNG or WebP, and processed one at a time per process. A 25-megapixel JPEG now takes about 20 MB, a PNG about 210 MB and the worst case, a WebP, about 400 MB, which Pillow decodes whole.
+- **Tested for every route in the OpenAPI schema, so new ones are covered** (`tests/integration/core/test_every_route.py`): a session is required off the public list (§1), every JSON body refuses unknown fields (§4), and no write is accepted from another site (§8, a middleware before routing). The two routes outside the schema have their own tests: the Google callback (`test_google.py`) and the live WebSocket (`test_live.py`). Every route with an id already had a cross-user test (§3).
+- **Hostile receipts:** SVG, HTML, GIF and crafted ZIPs are refused. A JPEG with HTML behind it and a PDF with JavaScript are accepted, as receipts are kept as uploaded, and only ever download, as an attachment with their real type. A body without a length is still cut off at the limit.
+- **Running stack:** the headers in §8 are set (the CSP's `'unsafe-eval'` is development only); `/imports` is not routed; a chunked 2 MB body to an ordinary route gets 413 from Caddy; docs are off in production (`test_system.py`).
+- **Dependencies:** `pnpm audit --prod` clean for web and e2e. `pip-audit` reports Pillow CVE-2026-137940, with no fixed release: it is in `ImageMath` with images from crafted TIFFs. Spendnice uses neither (`Image.open` is limited to JPEG, PNG and WebP), so uploads cannot reach it. CI ignores it until 05 Jan 2027.
+- **Logs (§12):** every argument passed to a `log` call, read from the code's syntax tree, is an id, a count, a code or a reason, or is redacted by name (`redact_sensitive`). `**exc.meta` carries only `retry_after`, `detected` and `limit`.
+- **Sessions (§2):** the cookie is `__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, as the tests in `tests/integration/auth/test_sessions.py` check.
+- **Output (§6):** every route declares its response; the only ones without a JSON schema are the photo, the CSV and the ZIP downloads.
+- **Secrets (§9):** every secret setting is a `SecretStr`, so it never prints; the web's only public variable is `NEXT_PUBLIC_APP_ORIGIN`.
+- **Open, not blocking launch:** receipts are not scanned for malware (§5.14 is optional); they reach only their owner, as downloads. Staging shows the API docs, as development does.

@@ -1,6 +1,6 @@
 # Build order
 
-Build in this order. Each milestone ends with `make check` green and a short demo. Give Claude Code one milestone (or one bullet) at a time and ask it to plan first. Within a milestone, build the API part with tests, run `make api-client`, then build the UI.
+Build in this order. Launch comes after M6; M5 moved after launch. Each milestone ends with `make check` green and a short demo. Give Claude Code one milestone (or one bullet) at a time and ask it to plan first. Within a milestone, build the API part with tests, run `make api-client`, then build the UI.
 
 ## M0 — Foundations
 - Monorepo skeleton: `apps/api` (uv, FastAPI, ruff, mypy, import-linter, pytest), `apps/web` (Next.js 16, pnpm, ESLint, Vitest), `e2e/` (Playwright), Makefile, CI workflow.
@@ -38,21 +38,22 @@ Build in this order. Each milestone ends with `make check` green and a short dem
 - Web: overall budget form + KPIs, category budgets table and dialog, alert cards with humour toggle, Budget vs actual tab, breach toast, bell count and nav badge.
 - Built in six PRs: budgets API (23 Dec 2026); budget history and start date (23 Dec 2026); alerts API with `breaches` from writes (23 Dec 2026); Budget page with the month stepper and overall budget (24 Dec 2026); category tab and dialog (24 Dec 2026); alerts, Budget vs actual, breach toast, bell and badge (24 Dec 2026). M4 is complete once these are merged.
 
-
-## Between M4 and M5
+## After M4
 - Transactions lost their description (24 Dec 2026): manual entry asks for amount, category, payment method and date only, receipts are added by editing, and the list has no Description column or search. The columns stay for statement imports, which use the bank's text to spot duplicates.
-
-## M5 — Statement import
-- API: upload route (streamed byte cap, magic bytes), storage, imports and import_rows, `imports.extract` task with timeouts and limits, parsers (CSV, XLSX, XLS, PDF with password), generic adapter then HDFC, ICICI, SBI; type classification, categorisation rules, dedupe, skip rows before 01 Sep 2026, review edits, commit, cancel, periodic purges.
-- Web: upload dropzone, password prompt, progress steps (polling), review table, all error states.
 
 ## M6 — Hardening and launch
 - Export my data and Delete my account (re-auth); audit review.
-- Security review (`SECURITY.md` §14), malicious-file tests, load test Wallet queries with 5 years of data (this decides whether totals need a rollup table or cache, `ARCHITECTURE.md` §10).
+- Security review (`SECURITY.md` §14), malicious-file tests for receipts and profile photos, load test Wallet queries with 5 years of data (this decides whether totals need a rollup table or cache, `ARCHITECTURE.md` §10).
 - Sentry, alerts, backups and restore test, production deploy with a migration release step, privacy notice.
 
 ## After launch
+- Statement import: M5, below.
 - Mobile app in `apps/mobile/` (React Native with Expo) on the same API. Agree its sign-in design first (`SECURITY.md` §2).
+
+## M5 — Statement import (after launch)
+- Moved after launch (28 Dec 2026): the launch version shows **Upload file** as Coming soon (PRODUCT_SPEC.md §5.2). It keeps the name M5, which code and docs refer to; the nullable description columns, `merchants.py` and the `bank_upload` source wait for it.
+- API: upload route (streamed byte cap, magic bytes), storage, imports and import_rows, `imports.extract` task with timeouts and limits, parsers (CSV, XLSX, XLS, PDF with password), generic adapter then HDFC, ICICI, SBI; type classification, categorisation rules, dedupe, skip rows before 01 Sep 2026, review edits, commit, cancel, periodic purges.
+- Web: upload dropzone, password prompt, progress steps (polling), review table, all error states.
 
 ## Prompts that work well with Claude Code
 - "Read docs/PRODUCT_SPEC.md §5.1 and docs/ARCHITECTURE.md §6.1. Plan manual entry across apps/api and apps/web: list the files to create or change. Don't write code yet."

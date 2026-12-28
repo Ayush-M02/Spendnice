@@ -4,7 +4,7 @@ Source of truth for behaviour. Visual source of truth: the **Spendnice Sage** wi
 
 ## 1. Product in one paragraph
 
-Spendnice helps a young earner in India see where their money goes and stay within budget without stress. They add transactions by hand or upload a bank statement, see a clear Wallet View for any period, set an overall and per-category budget, and get alerts that joke when they overspend and cheer when they are on track. A compact emergency fund calculator tells them how many months they are covered.
+Spendnice helps a young earner in India see where their money goes and stay within budget without stress. They add transactions by hand (uploading a bank statement comes after launch), see a clear Wallet View for any period, set an overall and per-category budget, and get alerts that joke when they overspend and cheer when they are on track. A compact emergency fund calculator tells them how many months they are covered.
 
 **Example user:** Ananya Iyer, young professional in Bengaluru. Salary ₹60,000 on the 1st, rent ₹12,000, ₹5,000 a month to an emergency fund, ₹10,000 SIP, budget ₹40,000.
 
@@ -69,13 +69,13 @@ Under Available balance: a thin bar split into spent / saved / available.
 - **Export** downloads CSV of the current filters (columns: Date, Category, Type, Payment method, Amount, Source; Account joins them when accounts arrive after M2). Dates as `11 Dec 2026`; amounts in rupees, negative for expenses. Excel and PDF are later.
 
 ### 4.6 Empty state (new user)
-"Let's build your money picture" with **Upload a statement** and **Add a transaction** buttons and 3 steps: add or upload transactions, set a monthly budget, check your emergency fund cover.
+"Let's build your money picture" with an **Add a transaction** button and 3 steps: add your transactions, set a monthly budget, check your emergency fund cover. **Upload a statement** joins it when statement import arrives (after launch).
 
 ## 5. Add transaction
 
 Opened from the top bar button (desktop) or + (phone). A menu offers:
 - **Manual entry** — "Add one income or expense"
-- **Upload file** — "Import a bank statement"
+- **Upload file** — "Bank statement as PDF, CSV or Excel", with a **Coming soon** chip until statement import arrives
 
 Each opens a wide dialog with two tabs (Manual entry | Upload file).
 
@@ -96,6 +96,8 @@ Buttons, on the right: **Clear**, then **Save transaction**. On save: toast "Tra
 Changing the type clears the category, since categories belong to one type. **Edit** has the same fields (with Transfer as a type) and the receipt: add, view, replace or remove it.
 
 ### 5.2 Upload file (statement import)
+> **Not in the launch version (decided 28 Dec 2026).** Until it is built (M5, after launch), the menu item and the dialog's tab carry a **Coming soon** chip (the tab's is hidden on phones, where there is no room), and the tab shows "Statement upload is coming soon" and points to Manual entry. The rest of this section is the design for later.
+
 1. **Choose file:** drag and drop or Browse. PDF, CSV, XLS or XLSX, up to 10 MB, one statement at a time. Note: "Statements are read once to extract transactions, then deleted. Password-protected PDFs need the password."
 2. **Password:** if the PDF is encrypted, ask for the password (never stored).
 3. **Progress:** steps shown in order: Uploading file → Reading statement → Detecting income, expenses and transfers → Categorising transactions → Checking for duplicates. **Cancel upload** asks for confirmation.
@@ -196,7 +198,7 @@ Photo (upload/remove, image ≤ 2 MB), full name, email (verified chip; changing
 ## 9. Auth pages
 Screens, as in the final design: sign in, sign up, check your email, email verified, verification link expired, forgot password, reset email sent, set a new password, reset link expired, password updated. Two columns on desktop; below 900px only the card, with the logo on top.
 
-- **Sign up:** name, email, password (12 characters or more, with a strength hint). Links to the Terms and Privacy Policy. Always leads to "Check your email", which has **Resend email** (once a minute), **Use a different email** and **Sign in**. People can sign in before verifying, but must verify before uploading statements.
+- **Sign up:** name, email, password (12 characters or more, with a strength hint). Links to the Terms and Privacy Policy. Always leads to "Check your email", which has **Resend email** (once a minute), **Use a different email** and **Sign in**. People can sign in and use Spendnice before verifying. Until they verify, a banner asks them to ("Verify your email so this account stays yours."): an address nobody has proved is theirs gives way to a Google sign-in with it (SECURITY.md §2). Once statement import arrives, uploading will need a verified email.
 - **Sign in:** "Keep me signed in" is ticked by default. Bad credentials: "Email or password is incorrect." Too many attempts: sign-in pauses for 15 minutes and suggests a password reset.
 - **Links:** verification works for 24 hours and reset for 1 hour, once each. An expired or used link offers a new one.
 - **Google:** "Continue with Google" shows only when Google sign-in is set up. It appears under the sign-in and sign-up forms, follows "Keep me signed in", and creates an account on first use (no password; Settings offers to email a link to add one). If Google sends the person back, sign-in explains why: cancelled, an email Google has not verified, or anything else.

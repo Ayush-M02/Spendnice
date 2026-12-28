@@ -1,6 +1,6 @@
 # CLAUDE.md — Spendnice
 
-Spendnice is a personal finance web app for people in India. Users add income and expenses (by hand or by uploading a bank statement), see where their money went, set budgets, get friendly budget alerts, and check their emergency fund cover. Everything is in ₹ (INR).
+Spendnice is a personal finance web app for people in India. Users add income and expenses by hand (uploading a bank statement comes after launch; until then it shows as Coming soon), see where their money went, set budgets, get friendly budget alerts, and check their emergency fund cover. Everything is in ₹ (INR).
 
 The product has **two screens**: **Wallet View** and **Budget**, plus Settings and Profile at the bottom of the sidebar. Read `docs/PRODUCT_SPEC.md` before building any feature.
 

@@ -1,4 +1,12 @@
-import { CalendarDays, IndianRupee, KeyRound, LogOut as LogOutIcon, Mail } from 'lucide-react';
+import {
+  CalendarDays,
+  Download,
+  IndianRupee,
+  KeyRound,
+  LogOut as LogOutIcon,
+  Mail,
+  Trash2,
+} from 'lucide-react';
 
 import type { Me, PreferencesDetails } from '@/api';
 import { Chip } from '@/components/ui/Chip';
@@ -6,6 +14,8 @@ import { formatDate } from '@/lib/format';
 
 import { AddPassword } from './AddPassword';
 import { ChangePassword } from './ChangePassword';
+import { DeleteAccount } from './DeleteAccount';
+import { ExportData } from './ExportData';
 import { LogOut } from './LogOut';
 import { NotificationSettings } from './NotificationSettings';
 import { PreferenceToggle } from './PreferenceToggle';
@@ -18,8 +28,9 @@ interface SettingsProps {
   preferences: PreferencesDetails;
 }
 
-/** Support joins once there is a support address, and Export and Delete in M6. */
+/** Support joins once there is a support address. */
 export function Settings({ user, preferences }: SettingsProps) {
+  const hasPassword = user.password_changed_on !== null;
   return (
     <div className="rounded-lg bg-surface p-5 shadow-card md:p-8">
       <SettingsSection title="Appearance" description="Choose how Spendnice looks.">
@@ -75,13 +86,30 @@ export function Settings({ user, preferences }: SettingsProps) {
           <Chip variant="neutral">DD MMM YYYY</Chip>
         </SettingsRow>
       </SettingsSection>
-      <SettingsSection title="Account actions" description="Sign out of this device.">
+      <SettingsSection
+        title="Account actions"
+        description="Sign out, take a copy of your data, or delete your account."
+      >
         <SettingsRow
           icon={<LogOutIcon />}
           title="Log out"
           description="You will need your password to sign in again"
         >
           <LogOut />
+        </SettingsRow>
+        <SettingsRow
+          icon={<Download />}
+          title="Export my data"
+          description="A ZIP of everything Spendnice keeps about you"
+        >
+          <ExportData email={user.email} hasPassword={hasPassword} />
+        </SettingsRow>
+        <SettingsRow
+          icon={<Trash2 />}
+          title="Delete my account"
+          description="Deletes your account and data for good"
+        >
+          <DeleteAccount email={user.email} hasPassword={hasPassword} />
         </SettingsRow>
       </SettingsSection>
     </div>

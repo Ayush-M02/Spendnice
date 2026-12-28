@@ -43,7 +43,7 @@ Build in this order. Launch comes after M6; M5 moved after launch. Each mileston
 
 ## M6 — Hardening and launch
 - Export my data and Delete my account (re-auth); audit review.
-- Planned as five PRs: account data API, export and delete (28 Dec 2026); Settings UI for both; security and audit review with malicious-file tests and the load test; Sentry, alerts and the privacy notice; deploy, backups and a restore test.
+- Planned as five PRs: account data API, export and delete (28 Dec 2026); Settings UI for both (28 Dec 2026); security and audit review with malicious-file tests and the load test; Sentry, alerts and the privacy notice; deploy, backups and a restore test.
 - Security review (`SECURITY.md` §14), malicious-file tests for receipts and profile photos, load test Wallet queries with 5 years of data (this decides whether totals need a rollup table or cache, `ARCHITECTURE.md` §10).
 - Sentry, alerts, backups and restore test, production deploy with a migration release step, privacy notice.
 

@@ -27,6 +27,8 @@ const MESSAGES: Record<string, (issue: Issue) => FieldMessage> = {
       : newPassword(issue),
   current_password: () => FieldMessage.PASSWORD_MISSING,
   new_password: newPassword,
+  // Deleting the account. Password forms that repeat the new password set their own message.
+  confirmation: () => FieldMessage.DELETE_NOT_CONFIRMED,
   // Transactions. The API checks the rest, such as a date in the future.
   amount: (issue) =>
     issue.code === 'too_small' ? FieldMessage.AMOUNT_MISSING : FieldMessage.AMOUNT_INVALID,

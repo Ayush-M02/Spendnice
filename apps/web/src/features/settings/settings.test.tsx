@@ -177,3 +177,110 @@ it('offers people who only use Google a link to set a password', async () => {
   expect(await screen.findByText('Check your inbox for a link to set a password.')).toBeVisible();
   expect(sent()).toEqual([['POST', '/api/v1/auth/forgot-password', { email: user.email }]]);
 });
+
+it('exports my data after the password, under the API’s name for it', async () => {
+  const createObjectURL = vi.fn(() => 'blob:zip');
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  fetchMock
+    .mockResolvedValueOnce(
+      failure(422, 'VALIDATION_FAILED', 'Check the fields.', {
+        current_password: 'That password is not right.',
+      }),
+    )
+    .mockResolvedValueOnce(
+      new Response('PK', {
+        headers: {
+          'content-type': 'application/zip',
+          'content-disposition': 'attachment; filename="spendnice-data-2026-12-28.zip"',
+        },
+      }),
+    );
+  render(page());
+  await press('Export');
+  await press('Download');
+  expect(screen.getByLabelText('Current password')).toBeInvalid();
+  expect(fetchMock).not.toHaveBeenCalled();
+
+  await type('Current password', 'wrong password');
+  await press('Download');
+  expect(await screen.findByText('That password is not right.')).toBeVisible();
+  expect(screen.getByRole('dialog', { name: 'Export my data' })).toBeVisible();
+
+  await press('Download');
+  await vi.waitFor(() => expect(click).toHaveBeenCalled());
+  expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe(
+    'spendnice-data-2026-12-28.zip',
+  );
+  expect(await screen.findByText('Your data is downloading.')).toBeVisible();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(sent()[1]).toEqual([
+    'POST',
+    '/api/v1/exports/my-data',
+    { current_password: 'wrong password' },
+  ]);
+  click.mockRestore();
+});
+
+it('says when exporting is refused', async () => {
+  fetchMock.mockResolvedValue(
+    failure(429, 'RATE_LIMITED', 'Too many exports. Try again in a while.'),
+  );
+  render(page());
+  await press('Export');
+  await type('Current password', 'old password');
+  await press('Download');
+  expect(await screen.findByText('Too many exports. Try again in a while.')).toBeVisible();
+  expect(screen.getByRole('dialog', { name: 'Export my data' })).toBeVisible();
+});
+
+it('deletes the account only once DELETE is typed, then leaves the app', async () => {
+  fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+  render(page());
+  await press('Delete account');
+  await type('Current password', 'old password');
+  await type('Type DELETE to confirm', 'delete');
+  await press('Delete my account');
+  expect(await screen.findByText('Type DELETE to confirm.')).toBeVisible();
+  expect(fetchMock).not.toHaveBeenCalled();
+
+  await userEvent.clear(screen.getByLabelText('Type DELETE to confirm'));
+  await type('Type DELETE to confirm', 'DELETE');
+  await press('Delete my account');
+  await vi.waitFor(() => expect(router.replace).toHaveBeenCalledWith('/sign-in'));
+  expect(await screen.findByText('Your account has been deleted.')).toBeVisible();
+  expect(sent()).toEqual([
+    ['DELETE', '/api/v1/auth/me', { current_password: 'old password', confirmation: 'DELETE' }],
+  ]);
+});
+
+it('keeps the account when the password is wrong', async () => {
+  fetchMock.mockResolvedValue(
+    failure(422, 'VALIDATION_FAILED', 'Check the fields.', {
+      current_password: 'That password is not right.',
+    }),
+  );
+  render(page());
+  await press('Delete account');
+  await type('Current password', 'wrong password');
+  await type('Type DELETE to confirm', 'DELETE');
+  await press('Delete my account');
+  expect(await screen.findByText('That password is not right.')).toBeVisible();
+  expect(router.replace).not.toHaveBeenCalled();
+});
+
+it('asks people who only use Google to add a password before exporting or deleting', async () => {
+  render(
+    <Providers>
+      <Settings user={{ ...user, password_changed_on: null }} preferences={preferences} />
+    </Providers>,
+  );
+  await press('Delete account');
+  const dialog = within(screen.getByRole('dialog', { name: 'Delete my account' }));
+  expect(dialog.getByText(/add a password first/)).toBeVisible();
+  expect(dialog.queryByLabelText('Current password')).toBeNull();
+  expect(dialog.getByRole('button', { name: 'Email me a link' })).toBeVisible();
+  await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+  await press('Export');
+  expect(screen.queryByLabelText('Current password')).toBeNull();
+});

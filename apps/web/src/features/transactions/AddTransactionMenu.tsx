@@ -5,6 +5,7 @@ import { useRef, useSyncExternalStore } from 'react';
 
 import { useTransactionsDelete } from '@/api';
 import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Menu, MenuItem } from '@/components/ui/Menu';
@@ -21,6 +22,9 @@ import {
 } from './opener';
 
 /** The top bar's Add transaction button: a menu, then the dialog on the chosen tab. */
+// Statement import comes after launch (ROADMAP.md, M5): the way in stays, marked.
+const SOON = <Chip variant="brand">Coming soon</Chip>;
+
 export function AddTransactionMenu() {
   const trigger = useRef<HTMLButtonElement>(null);
   const { way, openedFrom } = useSyncExternalStore(
@@ -57,6 +61,7 @@ export function AddTransactionMenu() {
         <MenuItem
           icon={<FileUp aria-hidden className="size-5" />}
           title="Upload file"
+          badge={SOON}
           description="Bank statement as PDF, CSV or Excel"
           onSelect={() => open('upload')}
         />
@@ -86,6 +91,7 @@ export function AddTransactionMenu() {
                 value: 'upload',
                 label: 'Upload file',
                 icon: <FileUp aria-hidden className="size-4" />,
+                badge: SOON,
                 content: (
                   <EmptyState
                     icon={<FileUp aria-hidden className="size-6" />}

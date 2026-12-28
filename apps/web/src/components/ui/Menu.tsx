@@ -33,11 +33,13 @@ export function Menu({ trigger, children }: MenuProps) {
 interface MenuItemProps {
   icon: ReactNode;
   title: string;
+  /** Beside the title, such as a "Coming soon" chip. */
+  badge?: ReactNode;
   description: string;
   onSelect: () => void;
 }
 
-export function MenuItem({ icon, title, description, onSelect }: MenuItemProps) {
+export function MenuItem({ icon, title, badge, description, onSelect }: MenuItemProps) {
   return (
     <DropdownMenu.Item
       onSelect={onSelect}
@@ -45,7 +47,10 @@ export function MenuItem({ icon, title, description, onSelect }: MenuItemProps) 
     >
       <span className="text-brand">{icon}</span>
       <span>
-        <span className="block text-body-strong">{title}</span>
+        <span className="flex flex-wrap items-center gap-2 text-body-strong">
+          {title}
+          {badge}
+        </span>
         <span className="block text-small text-ink-2">{description}</span>
       </span>
     </DropdownMenu.Item>

@@ -160,10 +160,21 @@ it('says so when the form cannot load, and tries again', async () => {
   expect(await field(dialog, 'Amount')).toBeVisible();
 });
 
-it('says upload is coming', async () => {
-  const dialog = await openForm();
-  await userEvent.click(dialog.getByRole('tab', { name: 'Upload file' }));
-  expect(await dialog.findByText('Statement upload is coming soon')).toBeVisible();
+it('marks upload as coming soon in the menu and the dialog', async () => {
+  render(
+    <Providers>
+      <AddTransactionMenu />
+    </Providers>,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }));
+  const upload = await screen.findByRole('menuitem', { name: /^Upload file\s*Coming soon/ });
+  await userEvent.click(upload);
+  const dialog = within(await screen.findByRole('dialog', { name: 'Add transaction' }));
+  expect(dialog.getByRole('tab', { name: /^Upload file\s*Coming soon$/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  expect(dialog.getByText('Statement upload is coming soon')).toBeVisible();
 });
 
 it('opens the same dialog from an empty page, and gives the focus back there', async () => {

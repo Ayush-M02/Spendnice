@@ -57,7 +57,7 @@ test.describe('signed in', () => {
       const problems = watchForProblems(page);
       await page.goto(path);
       await expect(heading(page, title)).toBeVisible();
-      await expect(page.getByText('Verify your email to upload statements.')).toBeVisible();
+      await expect(page.getByText('Verify your email so this account stays yours.')).toBeVisible();
       await expectNoSidewaysScroll(page);
       expect(problems).toEqual([]);
     });
@@ -82,6 +82,8 @@ test.describe('signed in', () => {
     await expect(page.getByRole('menuitem', { name: 'Manual entry' })).toBeVisible();
     // Radix may drop a key pressed the moment the menu opens, so try until focus moves.
     const upload = page.getByRole('menuitem', { name: 'Upload file' });
+    // Statement import comes after launch.
+    await expect(upload).toContainText('Coming soon');
     await expect(async () => {
       await page.keyboard.press('ArrowDown');
       await expect(upload).toBeFocused({ timeout: 500 });

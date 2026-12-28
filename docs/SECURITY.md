@@ -4,7 +4,7 @@ Spendnice holds bank statements and spending history: treat every byte as sensit
 
 ## 1. Principles
 
-1. **Deny by default.** Every API route needs a session unless it is on the short public list (sign-up, sign-in, sign-out, verify email and its resend and renew routes, forgot/reset password, health, config). Routers get `CurrentUser` as a router-level dependency.
+1. **Deny by default.** Every API route needs a session unless it is on the short public list (sign-up, sign-in, sign-out, verify email and its resend and renew routes, forgot/reset password, confirming a changed email, Google sign-in's start and callback, health, config). Routers get `CurrentUser` as a router-level dependency.
 2. **Never trust the client.** Re-validate everything in the API: ids, types, sizes, file contents, ownership. The web's validation is only for a better experience.
 3. **Least data.** Collect only what a feature needs; delete statements after extraction; never store full account or card numbers.
 4. **Least privilege.** The API's DB role cannot change the schema; Alembic runs with a separate migration role. Storage credentials can only touch the Spendnice bucket, and need to list it as well as read, write and delete: deleting an account deletes everything under its folders.
@@ -170,13 +170,16 @@ Security events (sign-up, sign-in success and failure, lockouts, sign-out, passw
 
 ### Launch review (29 Dec 2026, M6)
 
-Against §§1–13, on the whole app rather than one branch.
+On the whole app rather than one branch: §§1–6, 8, 9 and 12 were checked, with the evidence below. §7's limits were read, not tested again (each has its own test), §10 was built and tested in M6 PR 1 (#31), §11 is CI, and §13 sums up the rest. Claude Code's `/security-review` covers one branch's changes, so it was not run for this.
 
 - **Fixed:** a crafted ZIP sent as a receipt, or a damaged profile photo, raised an error the handlers did not expect, so the API answered 500 instead of `UNSUPPORTED_FILE`. Found by fuzzing photos (`tests/unit/profile/test_photo.py`) and crafted archives (`tests/unit/core/test_file_types.py`).
-- **Fixed:** one 50-megapixel photo took 400–970 MB to process in the API process, and four at once over 2 GB. Photos now shrink before anything else, are limited to 25 million pixels, open only as JPEG, PNG or WebP, and are processed one at a time per process: a JPEG now takes about 70 MB, and the worst case, a 25-megapixel WebP, about 390 MB.
-- **Tested for every route, so new ones are covered** (`tests/integration/core/test_every_route.py`): a session is required off the public list (§1), every JSON body refuses unknown fields (§4), and no write is accepted from another site (§8). Every route with an id already had a cross-user test (§3).
+- **Fixed:** one 50-megapixel photo took 590–970 MB to process in the API process, and four at once over 2 GB. Photos are now cut to their middle square and shrunk before anything else, limited to 25 million pixels (larger ones are refused), opened only as JPEG, PNG or WebP, and processed one at a time per process. A 25-megapixel JPEG now takes about 20 MB, a PNG about 210 MB and the worst case, a WebP, about 400 MB, which Pillow decodes whole.
+- **Tested for every route in the OpenAPI schema, so new ones are covered** (`tests/integration/core/test_every_route.py`): a session is required off the public list (§1), every JSON body refuses unknown fields (§4), and no write is accepted from another site (§8, a middleware before routing). The two routes outside the schema have their own tests: the Google callback (`test_google.py`) and the live WebSocket (`test_live.py`). Every route with an id already had a cross-user test (§3).
 - **Hostile receipts:** SVG, HTML, GIF and crafted ZIPs are refused. A JPEG with HTML behind it and a PDF with JavaScript are accepted, as receipts are kept as uploaded, and only ever download, as an attachment with their real type. A body without a length is still cut off at the limit.
 - **Running stack:** the headers in §8 are set (the CSP's `'unsafe-eval'` is development only); `/imports` is not routed; a chunked 2 MB body to an ordinary route gets 413 from Caddy; docs are off in production (`test_system.py`).
 - **Dependencies:** `pnpm audit --prod` clean for web and e2e. `pip-audit` reports Pillow CVE-2026-137940, with no fixed release: it is in `ImageMath` with images from crafted TIFFs. Spendnice uses neither (`Image.open` is limited to JPEG, PNG and WebP), so uploads cannot reach it. CI ignores it until 05 Jan 2027.
-- **Logs:** no log call passes personal data, and `redact_sensitive` removes sensitive keys.
+- **Logs (§12):** every argument passed to a `log` call, read from the code's syntax tree, is an id, a count, a code or a reason, or is redacted by name (`redact_sensitive`). `**exc.meta` carries only `retry_after`, `detected` and `limit`.
+- **Sessions (§2):** the cookie is `__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, as the tests in `tests/integration/auth/test_sessions.py` check.
+- **Output (§6):** every route declares its response; the only ones without a JSON schema are the photo, the CSV and the ZIP downloads.
+- **Secrets (§9):** every secret setting is a `SecretStr`, so it never prints; the web's only public variable is `NEXT_PUBLIC_APP_ORIGIN`.
 - **Open, not blocking launch:** receipts are not scanned for malware (§5.14 is optional); they reach only their owner, as downloads. Staging shows the API docs, as development does.

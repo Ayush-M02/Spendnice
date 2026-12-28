@@ -75,3 +75,28 @@ class SignedInUser:
     password_changed_at: datetime | None
     # A new email waiting to be confirmed.
     pending_email: str | None
+
+
+class SessionRecord(BaseModel):
+    """A signed-in device, for Export my data."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    created_at: datetime
+    last_seen_at: datetime
+    expires_at: datetime
+    user_agent: str
+
+
+class AccountRecord(BaseModel):
+    """What the account holds about the person, for Export my data. No hashes or tokens."""
+
+    email: str
+    pending_email: str | None
+    email_verified_at: datetime | None
+    signs_in_with_google: bool
+    has_password: bool
+    password_changed_at: datetime | None
+    terms_accepted_at: datetime
+    created_at: datetime
+    sessions: list[SessionRecord]

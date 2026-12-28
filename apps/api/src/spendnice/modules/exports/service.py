@@ -1,18 +1,23 @@
-"""CSV export of transactions (PRODUCT_SPEC.md §4.5)."""
+"""CSV export of transactions (PRODUCT_SPEC.md §4.5) and Export my data (§7)."""
 
+import asyncio
+import io
 import uuid
+import zipfile
 from decimal import Decimal
 from typing import Final
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from spendnice.core.audit import ClientInfo, record_audit_event
+from spendnice.core.audit import ClientInfo, list_user_events, record_audit_event
 from spendnice.core.csv_safe import iter_csv
-from spendnice.core.dates import format_date
+from spendnice.core.dates import format_date, utc_now
 from spendnice.core.logging import get_logger
 from spendnice.core.money import paise_to_rupees
-from spendnice.modules import profile
+from spendnice.modules import budgets, emergency_fund, preferences, profile
+from spendnice.modules.auth import SignedInUser, account_record, require_current_password
 from spendnice.modules.categories import CATEGORIES_BY_ID, TransactionType
+from spendnice.modules.exports.schemas import MyData, MyDataRequest
 from spendnice.modules.transactions import (
     PaymentMethod,
     Source,
@@ -57,9 +62,54 @@ async def transactions_csv(
             user_id=user_id,
             details={"kind": "transactions_csv", "rows": len(rows)},
         )
-    text = _BYTE_ORDER_MARK + "".join(iter_csv([HEADER, *(_row(row) for row in rows)]))
+    text = _csv_text(rows)
     log.info("exports.transactions_csv", rows=len(rows))
     return f"spendnice-transactions-{today.isoformat()}.csv", text
+
+
+async def my_data_zip(
+    session: AsyncSession, user: SignedInUser, request: MyDataRequest, *, client: ClientInfo
+) -> tuple[str, bytes]:
+    """Return the file name and a ZIP of everything held about the user, after the password.
+
+    The ZIP holds `spendnice-data.json` (all of it) and `transactions.csv` (as in the list).
+    """
+    await require_current_password(session, user.id, request.current_password)
+    rows = await export_transactions(session, user.id, TransactionQuery())
+    data = MyData(
+        exported_at=utc_now(),
+        account=await account_record(session, user.id),
+        profile=await profile.profile_record(session, user.id),
+        preferences=await preferences.get_preferences(session, user.id),
+        transactions=rows,
+        budgets=await budgets.budget_history(session, user.id),
+        emergency_fund=await emergency_fund.saved_inputs(session, user.id),
+        security_events=await list_user_events(session, user.id),
+    )
+    async with session.begin():
+        today = await profile.today_for_user(session, user.id)
+        record_audit_event(
+            session,
+            "data.exported",
+            client=client,
+            user_id=user.id,
+            details={"kind": "my_data", "rows": len(rows)},
+        )
+    archive = await asyncio.to_thread(_zip, data.model_dump_json(indent=2), _csv_text(rows))
+    log.info("exports.my_data", rows=len(rows))
+    return f"spendnice-data-{today.isoformat()}.zip", archive
+
+
+def _zip(data_json: str, transactions_csv: str) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("spendnice-data.json", data_json)
+        archive.writestr("transactions.csv", transactions_csv)
+    return buffer.getvalue()
+
+
+def _csv_text(rows: list[TransactionDetails]) -> str:
+    return _BYTE_ORDER_MARK + "".join(iter_csv([HEADER, *(_row(row) for row in rows)]))
 
 
 def _row(transaction: TransactionDetails) -> tuple[object, ...]:

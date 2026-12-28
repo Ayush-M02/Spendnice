@@ -28,3 +28,15 @@ class ProfileDetails(BaseModel):
     # Changes whenever the photo does, so browsers never show an old one.
     photo_url: str | None
     member_since: date
+
+
+class ProfileRecord(BaseModel):
+    """The profile, for Export my data. The photo itself stays out: only whether there is one."""
+
+    full_name: str
+    phone: str | None
+    city: str | None
+    household_type: HouseholdType | None
+    timezone: str
+    has_photo: bool
+    member_since: date

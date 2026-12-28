@@ -738,6 +738,49 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Delete Me",
+        "description": "Delete the account and all its data, after checking the password. Signs out everywhere.",
+        "operationId": "auth_delete_me",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/profile": {
@@ -2623,6 +2666,59 @@
           }
         }
       }
+    },
+    "/api/v1/exports/my-data": {
+      "post": {
+        "tags": [
+          "exports"
+        ],
+        "summary": "Export My Data",
+        "description": "Download everything Spendnice holds about you, as a ZIP of JSON and CSV.",
+        "operationId": "exports_my_data",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MyDataRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something went wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3322,6 +3418,28 @@
         ],
         "title": "DateRangeDetails"
       },
+      "DeleteAccountRequest": {
+        "properties": {
+          "current_password": {
+            "$ref": "#/components/schemas/ExistingPassword"
+          },
+          "confirmation": {
+            "$ref": "#/components/schemas/DeleteConfirmation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "current_password",
+          "confirmation"
+        ],
+        "title": "DeleteAccountRequest",
+        "description": "The password, and the word DELETE typed out, so nobody deletes by accident."
+      },
+      "DeleteConfirmation": {
+        "type": "string",
+        "pattern": "^DELETE$"
+      },
       "Email": {
         "type": "string",
         "maxLength": 254,
@@ -3502,6 +3620,7 @@
           "That isn't your current password.",
           "This password has appeared in a data breach. Choose a different one.",
           "Passwords don't match.",
+          "Type DELETE to confirm.",
           "Enter an amount.",
           "Enter an amount like 450 or 450.50.",
           "Amount must be more than ₹0.",
@@ -3528,6 +3647,7 @@
           "PASSWORD_WRONG",
           "PASSWORD_BREACHED",
           "PASSWORDS_DIFFER",
+          "DELETE_NOT_CONFIRMED",
           "AMOUNT_MISSING",
           "AMOUNT_INVALID",
           "AMOUNT_NOT_POSITIVE",
@@ -3913,6 +4033,20 @@
           "overall"
         ],
         "title": "MonthVsActual"
+      },
+      "MyDataRequest": {
+        "properties": {
+          "current_password": {
+            "$ref": "#/components/schemas/ExistingPassword"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "current_password"
+        ],
+        "title": "MyDataRequest",
+        "description": "Exporting everything asks for the password again (SECURITY.md §2)."
       },
       "NewPassword": {
         "type": "string",

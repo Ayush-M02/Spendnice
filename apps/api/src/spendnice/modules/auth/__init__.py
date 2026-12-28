@@ -11,9 +11,10 @@ from spendnice.modules.auth.deps import CurrentUser, SignedIn, WriteLimit
 from spendnice.modules.auth.google_service import link_google_identity, read_google_flow
 from spendnice.modules.auth.password_service import require_current_password
 from spendnice.modules.auth.router import router
-from spendnice.modules.auth.schemas import CheckEmail, SignedInUser
+from spendnice.modules.auth.schemas import AccountRecord, CheckEmail, SignedInUser
 from spendnice.modules.auth.service import (
     SignUpOutcome,
+    account_record,
     create_user,
     delete_user,
     find_session_owner,
@@ -26,12 +27,14 @@ from spendnice.modules.auth.service import (
 
 __all__ = [
     "GOOGLE_FLOW_COOKIE",
+    "AccountRecord",
     "CheckEmail",
     "CurrentUser",
     "SignUpOutcome",
     "SignedIn",
     "SignedInUser",
     "WriteLimit",
+    "account_record",
     "clear_google_flow_cookie",
     "clear_session_cookie",
     "create_user",

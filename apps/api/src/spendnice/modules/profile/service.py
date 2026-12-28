@@ -19,7 +19,7 @@ from spendnice.core.urls import API_PREFIX
 from spendnice.modules.profile import repository
 from spendnice.modules.profile.models import Profile
 from spendnice.modules.profile.photo import PHOTO_CONTENT_TYPE, prepare_photo
-from spendnice.modules.profile.schemas import ProfileDetails, ProfileUpdate
+from spendnice.modules.profile.schemas import ProfileDetails, ProfileRecord, ProfileUpdate
 
 log = get_logger(__name__)
 
@@ -128,3 +128,11 @@ def _photo_url(profile: Profile) -> str | None:
     if profile.photo_key is None:
         return None
     return f"{PHOTO_PATH}?v={profile.photo_key.rsplit('/', 1)[-1]}"
+
+
+async def profile_record(session: AsyncSession, user_id: uuid.UUID) -> ProfileRecord:
+    """Return the profile for Export my data."""
+    async with session.begin():
+        details = await _read(session, user_id)
+    fields = details.model_dump(exclude={"photo_url"})
+    return ProfileRecord(**fields, has_photo=details.photo_url is not None)

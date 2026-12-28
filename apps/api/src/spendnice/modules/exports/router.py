@@ -10,6 +10,7 @@ from spendnice.core.db import DbSession
 from spendnice.core.rate_limit import Limit, Limiter
 from spendnice.modules.auth import CurrentUser, SignedIn
 from spendnice.modules.exports import service
+from spendnice.modules.exports.schemas import MyDataRequest
 from spendnice.modules.transactions import TransactionQuery
 
 router = APIRouter(prefix="/exports", tags=["exports"], dependencies=[SignedIn])
@@ -39,5 +40,26 @@ async def export_transactions_csv(
     return Response(
         text,
         media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{file_name}"'},
+    )
+
+
+@router.post(
+    "/my-data",
+    operation_id="exports_my_data",
+    dependencies=[Depends(limit_exports)],
+    response_class=Response,
+    responses={
+        200: {"content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}}}
+    },
+)
+async def export_my_data(
+    body: MyDataRequest, user: CurrentUser, session: DbSession, client: Client
+) -> Response:
+    """Download everything Spendnice holds about you, as a ZIP of JSON and CSV."""
+    file_name, archive = await service.my_data_zip(session, user, body, client=client)
+    return Response(
+        archive,
+        media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{file_name}"'},
     )

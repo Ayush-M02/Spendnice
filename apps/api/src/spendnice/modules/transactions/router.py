@@ -13,8 +13,6 @@ from spendnice.core.storage import Store
 from spendnice.modules.auth import CurrentUser, SignedIn, WriteLimit
 from spendnice.modules.transactions import receipts, service
 from spendnice.modules.transactions.schemas import (
-    SuggestionDetails,
-    SuggestionQuery,
     TransactionCreate,
     TransactionDetails,
     TransactionFilters,
@@ -67,14 +65,6 @@ async def create_transaction(
 ) -> TransactionSaved:
     """Save an income or expense typed in by hand, with the budget alerts it set off."""
     return await service.create_transaction(session, user.id, body, watch)
-
-
-@router.get("/suggestions", operation_id="transactions_suggestions")
-async def suggest_descriptions(
-    query: Annotated[SuggestionQuery, Query()], user: CurrentUser, session: DbSession
-) -> list[SuggestionDetails]:
-    """Descriptions matching what has been typed: the user's own, then known merchants."""
-    return await service.suggest_descriptions(session, user.id, query)
 
 
 @router.get("/stats", operation_id="transactions_stats")

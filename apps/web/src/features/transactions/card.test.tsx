@@ -17,7 +17,6 @@ const { answer, reset, writes, reads, bodies } = fakeApi();
 const salary: TransactionDetails = {
   ...saved,
   id: 't2',
-  description: 'Salary credit',
   type: 'income',
   category_id: 'salary',
   amount_paise: 15000000,
@@ -26,7 +25,6 @@ const salary: TransactionDetails = {
 const cardBill: TransactionDetails = {
   ...saved,
   id: 't3',
-  description: 'Card bill',
   type: 'transfer',
   category_id: 'card_bill',
   amount_paise: 1250050,
@@ -92,38 +90,43 @@ it('opens filtered to a category when another part of the page asks', async () =
   );
 });
 
-const row = (description: string) =>
-  screen.getByRole('cell', { name: new RegExp(`^${description}`) }).closest('tr') as HTMLElement;
+// Rows are named for their buttons by category, amount and date.
+const LUNCH = 'Food & Dining, ₹450, 11 Dec 2026';
+const SALARY = 'Salary, ₹1,50,000, 11 Dec 2026';
+const CARD_BILL = 'Credit card bill, ₹12,500.50, 11 Dec 2026';
+const row = (name: string) =>
+  screen.getByRole('button', { name: `Edit ${name}` }).closest('tr') as HTMLElement;
 
 it('stays closed until asked, then lists transactions as the API sent them', async () => {
   await showCard();
   expect(reads('/transactions')).toEqual([{ sort: 'newest', page: '1' }]);
-  expect(within(row('Swiggy')).getByText('−₹450')).toHaveClass('text-expense');
-  expect(within(row('Salary credit')).getByText('+₹1,50,000')).toHaveClass('text-income');
-  expect(within(row('Salary credit')).getByText('Bank upload')).toBeVisible();
+  expect(within(row(LUNCH)).getByText('−₹450')).toHaveClass('text-expense');
+  expect(within(row(SALARY)).getByText('+₹1,50,000')).toHaveClass('text-income');
+  expect(within(row(SALARY)).getByText('Bank upload')).toBeVisible();
   // Transfers are neither + nor −.
-  expect(within(row('Card bill')).getByText('₹12,500.50')).toHaveClass('text-transfer');
-  expect(within(row('Card bill')).getByText('Transfer')).toBeVisible();
-  expect(within(row('Swiggy')).getByText('11 Dec 2026')).toBeVisible();
-  expect(within(row('Swiggy')).getByText('Food & Dining')).toBeVisible();
-  expect(screen.getByRole('link', { name: 'Receipt for Card bill' })).toHaveAttribute(
+  expect(within(row(CARD_BILL)).getByText('₹12,500.50')).toHaveClass('text-transfer');
+  expect(within(row(CARD_BILL)).getByText('Transfer')).toBeVisible();
+  expect(within(row(LUNCH)).getByText('11 Dec 2026')).toBeVisible();
+  expect(within(row(LUNCH)).getByText('Food & Dining')).toBeVisible();
+  expect(screen.getByRole('link', { name: `Receipt for ${CARD_BILL}` })).toHaveAttribute(
     'href',
     '/api/v1/attachments/a1',
   );
   expect(screen.getByText('Showing 1–3 of 3')).toBeVisible();
+  // Descriptions are gone, and so is searching by them.
+  expect(screen.queryByRole('columnheader', { name: 'Description' })).toBeNull();
+  expect(screen.queryByLabelText('Search')).toBeNull();
 });
 
-it('searches and filters, sending only what was chosen, from the first page', async () => {
+it('filters and sorts, sending only what was chosen, from the first page', async () => {
   answer('GET', '/transactions', page([saved], 25));
   await showCard();
   await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
   await screen.findByText('Page 2 of 3');
-  await userEvent.type(screen.getByLabelText('Search'), 'swig');
   await userEvent.selectOptions(screen.getByLabelText('Type'), 'Expense');
   await userEvent.selectOptions(screen.getByLabelText('Sort by'), 'Largest amount');
   await vi.waitFor(() =>
     expect(reads('/transactions').at(-1)).toEqual({
-      q: 'swig',
       type: 'expense',
       sort: 'largest',
       page: '1',
@@ -149,12 +152,13 @@ it('steps back a page when its last row has gone', async () => {
 it('says when nothing matches, and clears the filters', async () => {
   await showCard();
   answer('GET', '/transactions', page([], 0));
-  await userEvent.type(screen.getByLabelText('Search'), 'nothing like it');
+  await userEvent.selectOptions(screen.getByLabelText('Type'), 'Income');
   expect(await screen.findByText('No transactions match these filters')).toBeVisible();
+  expect(screen.getByText('Try other filters or a wider date range.')).toBeVisible();
   answer('GET', '/transactions', page([saved]));
   await userEvent.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]!);
   expect(await screen.findByRole('table')).toBeVisible();
-  expect(screen.getByLabelText('Search')).toHaveValue('');
+  expect(screen.getByLabelText('Type')).toHaveValue('');
 });
 
 it('shows a refused date range by the dates, not as a failure', async () => {
@@ -197,7 +201,7 @@ it('edits only what changed, with the amount filled in as typed', async () => {
     Response.json(savedWrite({ ...saved, amount_paise: 50000 })),
   );
   await showCard();
-  await userEvent.click(screen.getByRole('button', { name: 'Edit Swiggy' }));
+  await userEvent.click(screen.getByRole('button', { name: `Edit ${LUNCH}` }));
   const dialog = within(await screen.findByRole('dialog', { name: 'Edit transaction' }));
   const amount = await dialog.findByLabelText('Amount');
   expect(amount).toHaveValue('450');
@@ -208,13 +212,13 @@ it('edits only what changed, with the amount filled in as typed', async () => {
   expect(writes()).toEqual(['PATCH /api/v1/transactions/t1']);
   expect(bodies()).toEqual([{ amount: '500' }]);
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Edit Swiggy' })).toHaveFocus();
+  expect(screen.getByRole('button', { name: `Edit ${LUNCH}` })).toHaveFocus();
 });
 
 it('makes a transaction a transfer, which needs a transfer category', async () => {
   answer('PATCH', '/transactions/t1', () => Response.json(savedWrite()));
   await showCard();
-  await userEvent.click(screen.getByRole('button', { name: 'Edit Swiggy' }));
+  await userEvent.click(screen.getByRole('button', { name: `Edit ${LUNCH}` }));
   const dialog = within(await screen.findByRole('dialog', { name: 'Edit transaction' }));
   await userEvent.click(await dialog.findByRole('radio', { name: 'Transfer' }));
   await userEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
@@ -230,7 +234,7 @@ it('views, replaces and removes a receipt from the edit dialog', async () => {
   answer('POST', '/transactions/t3/attachment', () => Response.json(cardBill));
   answer('DELETE', '/transactions/t3/attachment', () => new Response(null, { status: 204 }));
   await showCard();
-  await userEvent.click(screen.getByRole('button', { name: 'Edit Card bill' }));
+  await userEvent.click(screen.getByRole('button', { name: `Edit ${CARD_BILL}` }));
   const dialog = within(await screen.findByRole('dialog', { name: 'Edit transaction' }));
   expect(await dialog.findByRole('link', { name: 'View receipt' })).toHaveAttribute(
     'href',
@@ -253,13 +257,13 @@ it('asks before deleting, and Undo works even once the card has gone', async () 
   answer('DELETE', '/transactions/t1', () => new Response(null, { status: 204 }));
   answer('POST', '/transactions/t1/restore', () => Response.json(saved));
   const view = await showCard();
-  await userEvent.click(screen.getByRole('button', { name: 'Delete Swiggy' }));
+  await userEvent.click(screen.getByRole('button', { name: `Delete ${LUNCH}` }));
   const confirm = within(await screen.findByRole('alertdialog'));
-  expect(confirm.getByText(/Swiggy · ₹450 · 11 Dec 2026/)).toBeVisible();
+  expect(confirm.getByText(/Food & Dining · ₹450 · 11 Dec 2026/)).toBeVisible();
   await userEvent.click(confirm.getByRole('button', { name: 'Delete' }));
   const undo = await screen.findByRole('button', { name: 'Undo' });
   expect(screen.queryByRole('alertdialog')).toBeNull();
-  expect(screen.getByLabelText('Search')).toHaveFocus();
+  expect(screen.getByLabelText('Sort by')).toHaveFocus();
 
   // The last transaction deleted: Wallet View swaps the card for its empty state.
   view.rerender(<Providers>{null}</Providers>);
@@ -321,7 +325,7 @@ it('says when an edit makes a large expense', async () => {
     ),
   );
   await showCard();
-  await userEvent.click(screen.getByRole('button', { name: 'Edit Swiggy' }));
+  await userEvent.click(screen.getByRole('button', { name: `Edit ${LUNCH}` }));
   const dialog = within(await screen.findByRole('dialog', { name: 'Edit transaction' }));
   const amount = await dialog.findByLabelText('Amount');
   await userEvent.clear(amount);

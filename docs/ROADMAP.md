@@ -38,6 +38,10 @@ Build in this order. Each milestone ends with `make check` green and a short dem
 - Web: overall budget form + KPIs, category budgets table and dialog, alert cards with humour toggle, Budget vs actual tab, breach toast, bell count and nav badge.
 - Built in six PRs: budgets API (23 Dec 2026); budget history and start date (23 Dec 2026); alerts API with `breaches` from writes (23 Dec 2026); Budget page with the month stepper and overall budget (24 Dec 2026); category tab and dialog (24 Dec 2026); alerts, Budget vs actual, breach toast, bell and badge (24 Dec 2026). M4 is complete once these are merged.
 
+
+## Between M4 and M5
+- Transactions lost their description (24 Dec 2026): manual entry asks for amount, category, payment method and date only, receipts are added by editing, and the list has no Description column or search. The columns stay for statement imports, which use the bank's text to spot duplicates.
+
 ## M5 — Statement import
 - API: upload route (streamed byte cap, magic bytes), storage, imports and import_rows, `imports.extract` task with timeouts and limits, parsers (CSV, XLSX, XLS, PDF with password), generic adapter then HDFC, ICICI, SBI; type classification, categorisation rules, dedupe, skip rows before 01 Sep 2026, review edits, commit, cancel, periodic purges.
 - Web: upload dropzone, password prompt, progress steps (polling), review table, all error states.

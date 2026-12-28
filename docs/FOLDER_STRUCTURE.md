@@ -83,7 +83,7 @@ spendnice/
 │   │   │   ├── preferences/
 │   │   │   ├── categories/
 │   │   │   │   ├── registry.py      # THE category list: id, name, type, colour token, icon, essential
-│   │   │   │   ├── merchants.py     # known merchants and the category each suggests (entry suggestions, M5 categoriser)
+│   │   │   │   ├── merchants.py     # known merchants and the category each suggests (M5 categoriser)
 │   │   │   │   └── models.py        # the categories table; its migration fills it from a copy of the registry
 │   │   │   ├── accounts/            # after M2
 │   │   │   ├── transactions/
@@ -95,7 +95,7 @@ spendnice/
 │   │   │   │   ├── models.py        # transactions and attachments (receipts)
 │   │   │   │   ├── receipts.py      # upload, replace, remove and download receipts
 │   │   │   │   ├── watch.py         # WriteWatch: the port alerts uses to report breaches from saves
-│   │   │   │   └── domain/          # normalise.py (also used by imports), rules.py, suggestions.py
+│   │   │   │   └── domain/          # normalise.py (bank descriptions, for import duplicate checks), rules.py
 │   │   │   ├── wallet/
 │   │   │   │   └── domain/          # period.py, kpis.py, category_detail.py
 │   │   │   ├── budgets/
@@ -181,7 +181,7 @@ spendnice/
         │   ├── toast.ts             # showToast(); drawn by components/ui/Toast
         │   ├── dates.ts             # todayIn(timeZone): a form's default date; the API still decides
         │   ├── download.ts          # saveFile(): save a file the API sent, such as a CSV export
-        │   ├── useDebounced.ts      # a value once it stops changing, e.g. to suggest as someone types
+        │   ├── useDebounced.ts      # a value once it stops changing, e.g. to save as someone types
         │   ├── api/
         │   │   ├── fetcher.ts       # Orval mutator: base URL, credentials, request id, error envelope; files come back as File
         │   │   ├── server.ts        # serverApi(), currentUser(): server-side calls forwarding cookie

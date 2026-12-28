@@ -1,6 +1,6 @@
 """Merchants most people in India pay, with the category each one suggests.
 
-Manual entry suggests them as people type; the statement categoriser (M5) will match them too.
+The statement categoriser (M5) will match them in bank descriptions.
 """
 
 from dataclasses import dataclass

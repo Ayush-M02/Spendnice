@@ -37,41 +37,41 @@ _UPI, _DEBIT, _CREDIT, _NET, _CASH = (
     PaymentMethod.CASH,
 )
 
-# Her month (PRODUCT_SPEC.md §1): day, description, type, category, rupees, payment method.
+# Her month (PRODUCT_SPEC.md §1): day, type, category, rupees, payment method.
 _MONTH = (
-    (1, "Salary credit · Kestrel Labs Pvt Ltd", _I, "salary", 60_000, _NET),
-    (2, "Transfer to Emergency Fund", _T, "xsave", 5_000, _NET),
-    (3, "Rent · Prestige Residency, Flat 304", _E, "rent", 12_000, _NET),
-    (4, "BigBasket", _E, "groc", 2_150, _UPI),
-    (5, "ICICI credit card bill payment", _T, "xcard", 6_400, _NET),
-    (6, "Zomato", _E, "food", 640, _UPI),
-    (7, "SIP · Nifty 50 index fund", _T, "xsave", 10_000, _NET),
-    (8, "Uber", _E, "trans", 320, _UPI),
-    (9, "Electricity Bill · BESCOM", _E, "util", 1_180, _NET),
-    (11, "Amazon", _E, "shop", 1_899, _CREDIT),
-    (12, "Third Wave Coffee", _E, "food", 380, _CREDIT),
-    (13, "Namma Metro recharge", _E, "trans", 500, _UPI),
-    (14, "Airtel postpaid", _E, "util", 599, _UPI),
-    (15, "Netflix", _E, "ent", 649, _CREDIT),
-    (16, "Blinkit", _E, "groc", 860, _UPI),
-    (18, "Swiggy", _E, "food", 520, _UPI),
-    (19, "Apollo Pharmacy", _E, "health", 430, _UPI),
-    (20, "DMart", _E, "groc", 1_640, _DEBIT),
-    (22, "Rapido", _E, "trans", 140, _UPI),
-    (23, "BookMyShow", _E, "ent", 700, _UPI),
-    (24, "Coursera Plus", _E, "edu", 1_500, _CREDIT),
-    (25, "Meghana Foods", _E, "food", 890, _CREDIT),
-    (26, "Naturals salon", _E, "oth", 450, _CASH),
-    (27, "Ola", _E, "trans", 260, _UPI),
-    (28, "Chai stall", _E, "food", 60, _CASH),
+    (1, _I, "salary", 60_000, _NET),
+    (2, _T, "xsave", 5_000, _NET),
+    (3, _E, "rent", 12_000, _NET),
+    (4, _E, "groc", 2_150, _UPI),
+    (5, _T, "xcard", 6_400, _NET),
+    (6, _E, "food", 640, _UPI),
+    (7, _T, "xsave", 10_000, _NET),
+    (8, _E, "trans", 320, _UPI),
+    (9, _E, "util", 1_180, _NET),
+    (11, _E, "shop", 1_899, _CREDIT),
+    (12, _E, "food", 380, _CREDIT),
+    (13, _E, "trans", 500, _UPI),
+    (14, _E, "util", 599, _UPI),
+    (15, _E, "ent", 649, _CREDIT),
+    (16, _E, "groc", 860, _UPI),
+    (18, _E, "food", 520, _UPI),
+    (19, _E, "health", 430, _UPI),
+    (20, _E, "groc", 1_640, _DEBIT),
+    (22, _E, "trans", 140, _UPI),
+    (23, _E, "ent", 700, _UPI),
+    (24, _E, "edu", 1_500, _CREDIT),
+    (25, _E, "food", 890, _CREDIT),
+    (26, _E, "oth", 450, _CASH),
+    (27, _E, "trans", 260, _UPI),
+    (28, _E, "food", 60, _CASH),
 )
 _ONCE = (
-    (dt.date(2026, 9, 30), "Savings interest credit", _I, "interest", 412, _NET),
-    (dt.date(2026, 10, 18), "Freelance · logo for Brewhouse Café", _I, "freelance", 6_000, _UPI),
-    (dt.date(2026, 10, 21), "Amazon refund · returned shoes", _I, "refund", 1_299, _CREDIT),
+    (dt.date(2026, 9, 30), _I, "interest", 412, _NET),
+    (dt.date(2026, 10, 18), _I, "freelance", 6_000, _UPI),
+    (dt.date(2026, 10, 21), _I, "refund", 1_299, _CREDIT),
 )
 
-type _Row = tuple[dt.date, str, TransactionType, str, int, PaymentMethod]
+type _Row = tuple[dt.date, TransactionType, str, int, PaymentMethod]
 
 
 def demo_transactions(today: dt.date) -> list[NewTransaction]:
@@ -80,21 +80,20 @@ def demo_transactions(today: dt.date) -> list[NewTransaction]:
     month = EARLIEST_TRANSACTION_DATE
     while month <= today:
         rows += [
-            (month.replace(day=day), description, kind, category, rupees, method)
-            for day, description, kind, category, rupees, method in _MONTH
+            (month.replace(day=day), kind, category, rupees, method)
+            for day, kind, category, rupees, method in _MONTH
         ]
         month = (month + dt.timedelta(days=31)).replace(day=1)
     rows.sort(key=lambda row: row[0])
     return [
         NewTransaction(
             date=day,
-            description=description,
             type=kind,
             category_id=category,
             amount_paise=rupees * 100,
             payment_method=method,
         )
-        for day, description, kind, category, rupees, method in rows
+        for day, kind, category, rupees, method in rows
         if day <= today
     ]
 

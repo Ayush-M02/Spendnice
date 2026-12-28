@@ -59,7 +59,6 @@ test('the period filter moves between months, weeks and a custom range', async (
       body: JSON.stringify({
         amount: '320',
         category_id: 'trans',
-        description: 'Metro card',
         date,
       }),
     });
@@ -121,7 +120,6 @@ test('a category shows on its slice and opens with the keyboard', async ({ page 
       body: JSON.stringify({
         amount: '180',
         category_id: 'trans',
-        description: 'Auto',
         date,
       }),
     });
@@ -158,7 +156,7 @@ test('a category shows on its slice and opens with the keyboard', async ({ page 
       { timeout: 1_000 },
     );
   }).toPass({ timeout: 15_000 });
-  await expect(panel.getByText('Auto').first()).toBeVisible();
+  await expect(panel.getByText('−₹180').first()).toBeVisible();
   await expectNoSidewaysScroll(page);
 
   await panel.getByRole('button', { name: 'Close category details' }).click();
@@ -170,7 +168,7 @@ test('a category shows on its slice and opens with the keyboard', async ({ page 
   await panel.getByRole('button', { name: /^See (all \d+|it) in history$/ }).click();
   await expect(page.getByRole('button', { name: 'Hide transactions' })).toBeVisible();
   const table = page.getByRole('table');
-  await expect(table.getByText('Auto').first()).toBeVisible();
+  await expect(table.getByText('−₹180').first()).toBeVisible();
   await expect(table.getByText('Transportation').first()).toBeVisible();
   await expect(table.getByText('Food & Dining')).toHaveCount(0);
   expect(problems).toEqual([]);

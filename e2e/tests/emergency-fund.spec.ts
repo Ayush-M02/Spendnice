@@ -15,7 +15,7 @@ test('the emergency fund saves itself and comes back after a reload', async ({ p
     const response = await fetch('/api/v1/transactions', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ amount: '90', category_id: 'food', description: 'Tea', date: today }),
+      body: JSON.stringify({ amount: '90', category_id: 'food', date: today }),
     });
     return response.status;
   });

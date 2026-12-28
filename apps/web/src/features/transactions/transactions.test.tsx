@@ -35,23 +35,26 @@ async function openForm() {
 const field = async (dialog: ReturnType<typeof within>, label: string | RegExp) =>
   dialog.findByLabelText(label);
 
-/** The first suggestion offered under a description box. */
-const suggestionsFor = (input: HTMLElement) =>
-  document.getElementById(input.getAttribute('list') ?? '')?.querySelector('option');
-
 async function fillIn(dialog: ReturnType<typeof within>) {
   await userEvent.type(await field(dialog, 'Amount'), '450');
   // By value: the option's text is HTML, where & is &amp;.
   await userEvent.selectOptions(dialog.getByLabelText('Category'), 'food');
-  await userEvent.type(dialog.getByLabelText('Description or merchant'), 'Swiggy');
 }
+
+it('asks for the amount, category, payment method and date only, with Clear before Save', async () => {
+  const dialog = await openForm();
+  await field(dialog, 'Amount');
+  expect(dialog.queryByLabelText(/Description/)).not.toBeInTheDocument();
+  expect(dialog.queryByLabelText(/Receipt/)).not.toBeInTheDocument();
+  const buttons = dialog.getAllByRole('button', { name: /^(Clear|Save transaction)$/ });
+  expect(buttons.map((button) => button.textContent)).toEqual(['Clear', 'Save transaction']);
+});
 
 it('shows every problem at once and focuses the first', async () => {
   const dialog = await openForm();
   await userEvent.click(await dialog.findByRole('button', { name: 'Save transaction' }));
   expect(await dialog.findByText('Enter an amount.')).toBeVisible();
   expect(dialog.getByText('Choose a category.')).toBeVisible();
-  expect(dialog.getByText('Add a short description so you recognise it later.')).toBeVisible();
   expect(dialog.getByLabelText('Amount')).toHaveFocus();
   expect(writes()).toEqual([]);
 });
@@ -90,7 +93,6 @@ it('saves, says what was saved, and gets ready for the next one', async () => {
     amount: '450',
     category_id: 'food',
     date: '2026-12-11',
-    description: 'Swiggy',
     payment_method: 'cash',
   });
   const amount = dialog.getByLabelText('Amount');
@@ -137,109 +139,6 @@ it('offers the categories of the chosen type, and forgets one that no longer fit
   await userEvent.click(dialog.getByRole('radio', { name: 'Income' }));
   expect(names()).toEqual(['Choose a category', 'Salary']);
   expect(select).toHaveValue('');
-  expect(dialog.getByLabelText('Description or payer')).toBeVisible();
-});
-
-it('suggests a known merchant’s category', async () => {
-  answer('GET', '/transactions/suggestions', () =>
-    Response.json([{ description: 'Swiggy', category_id: 'food' }]),
-  );
-  const dialog = await openForm();
-  const description = await field(dialog, 'Description or merchant');
-  await userEvent.type(description, 'Swi');
-  await vi.waitFor(() => expect(suggestionsFor(description)).toHaveValue('Swiggy'));
-  await userEvent.clear(description);
-  await userEvent.type(description, 'Swiggy');
-  expect(dialog.getByLabelText('Category')).toHaveValue('food');
-});
-
-it('keeps a category the person chose over a suggestion', async () => {
-  answer('GET', '/transactions/suggestions', () =>
-    Response.json([{ description: 'Swiggy', category_id: 'food' }]),
-  );
-  const dialog = await openForm();
-  await userEvent.selectOptions(await field(dialog, 'Category'), 'Groceries');
-  const description = dialog.getByLabelText('Description or merchant');
-  await userEvent.type(description, 'Swi');
-  await vi.waitFor(() => expect(suggestionsFor(description)).toHaveValue('Swiggy'));
-  await userEvent.type(description, 'ggy');
-  expect(dialog.getByLabelText('Category')).toHaveValue('groceries');
-});
-
-it('refuses a receipt over the limit before sending anything', async () => {
-  const dialog = await openForm();
-  const input = await field(dialog, 'Receipt or bill (optional)');
-  await userEvent.upload(
-    input,
-    new File([new Uint8Array(5242881)], 'bill.pdf', { type: 'application/pdf' }),
-  );
-  expect(dialog.getByText('File is larger than 5 MB.')).toBeVisible();
-  await fillIn(dialog);
-  await userEvent.click(dialog.getByRole('button', { name: 'Save transaction' }));
-  await screen.findByText(/Transaction saved/);
-  expect(writes()).toEqual(['POST /api/v1/transactions']);
-});
-
-it('uploads the receipt after the save', async () => {
-  answer('POST', '/transactions/t1/attachment', () => Response.json(saved));
-  const dialog = await openForm();
-  const input = await field(dialog, 'Receipt or bill (optional)');
-  await userEvent.upload(input, new File(['%PDF-1.7'], 'bill.pdf', { type: 'application/pdf' }));
-  expect(dialog.getByText('bill.pdf · uploads after saving')).toBeVisible();
-  await fillIn(dialog);
-  await userEvent.click(dialog.getByRole('button', { name: 'Save transaction' }));
-  await vi.waitFor(() =>
-    expect(writes()).toEqual([
-      'POST /api/v1/transactions',
-      'POST /api/v1/transactions/t1/attachment',
-    ]),
-  );
-  expect(dialog.getByText('Photo or PDF, up to 5 MB.')).toBeVisible();
-});
-
-it('finishes a save, receipt included, after the dialog is closed', async () => {
-  let release = () => {};
-  const held = new Promise<void>((resolve) => (release = resolve));
-  answer('POST', '/transactions/t1/attachment', () => Response.json(saved));
-  const dialog = await openForm();
-  const input = await field(dialog, 'Receipt or bill (optional)');
-  await userEvent.upload(input, new File(['%PDF-1.7'], 'bill.pdf', { type: 'application/pdf' }));
-  await fillIn(dialog);
-  // The save waits until the dialog is closed.
-  const answerNormally = fetchMock.getMockImplementation();
-  fetchMock.mockImplementation(async (url, init) => {
-    if (init?.method === 'POST' && String(url).endsWith('/transactions')) await held;
-    if (!answerNormally) throw new Error('No fetch answer');
-    return answerNormally(url, init);
-  });
-  await userEvent.click(dialog.getByRole('button', { name: 'Save transaction' }));
-  await userEvent.keyboard('{Escape}');
-  expect(screen.queryByRole('dialog')).toBeNull();
-  release();
-  expect(await screen.findByRole('button', { name: 'Undo' })).toBeVisible();
-  await vi.waitFor(() =>
-    expect(writes()).toEqual([
-      'POST /api/v1/transactions',
-      'POST /api/v1/transactions/t1/attachment',
-    ]),
-  );
-});
-
-it('says when the transaction saved but its receipt did not, and starts afresh', async () => {
-  answer('POST', '/transactions/t1/attachment', () =>
-    failure(422, 'VALIDATION_ERROR', {}, 'Choose a photo or PDF.'),
-  );
-  const dialog = await openForm();
-  const input = await field(dialog, 'Receipt or bill (optional)');
-  await userEvent.upload(input, new File(['MZ'], 'bill.pdf', { type: 'application/pdf' }));
-  await fillIn(dialog);
-  await userEvent.click(dialog.getByRole('button', { name: 'Save transaction' }));
-  expect(
-    await screen.findByText(
-      "Transaction saved, but the receipt didn't upload. Choose a photo or PDF.",
-    ),
-  ).toBeVisible();
-  expect(dialog.getByLabelText('Amount')).toHaveValue('');
 });
 
 it('clears the form', async () => {
@@ -247,7 +146,7 @@ it('clears the form', async () => {
   await fillIn(dialog);
   await userEvent.click(dialog.getByRole('button', { name: 'Clear' }));
   expect(dialog.getByLabelText('Amount')).toHaveValue('');
-  expect(dialog.getByLabelText('Description or merchant')).toHaveValue('');
+  expect(dialog.getByLabelText('Category')).toHaveValue('');
   expect(dialog.getByLabelText('Amount')).toHaveFocus();
 });
 

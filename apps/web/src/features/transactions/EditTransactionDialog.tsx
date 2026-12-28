@@ -37,7 +37,6 @@ const FIELDS = [
   'amount',
   'category_id',
   'date',
-  'description',
   'payment_method',
 ] as const satisfies readonly (keyof TransactionValues)[];
 
@@ -97,7 +96,6 @@ function EditForm({ transaction, onClose, categories, today, earliestDate }: Edi
       amount: formatAmountInput(transaction.amount_paise),
       category_id: transaction.category_id,
       date: transaction.date,
-      description: transaction.description,
       payment_method: transaction.payment_method,
     },
   });

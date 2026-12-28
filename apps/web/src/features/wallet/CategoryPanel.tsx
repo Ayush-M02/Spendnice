@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 
 import type { CategoryDetail, CategoryDetails, PeriodDetails } from '@/api';
 import { useWalletCategory } from '@/api';
-import { showTransactions } from '@/features/transactions';
+import { PAYMENT_METHOD_LABELS, showTransactions } from '@/features/transactions';
 import { CategoryIcon } from '@/components/category/CategoryIcon';
 import { Banner } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
@@ -92,7 +92,9 @@ function Figures({ detail, period }: { detail: CategoryDetail; period: PeriodDet
               <td className="py-2 pr-3 text-small whitespace-nowrap text-ink-2">
                 {formatDateShort(transaction.date)}
               </td>
-              <td className="w-full py-2 pr-3 break-words">{transaction.description}</td>
+              <td className="w-full py-2 pr-3 text-ink-2">
+                {PAYMENT_METHOD_LABELS[transaction.payment_method]}
+              </td>
               <td className="py-2 text-right whitespace-nowrap text-expense tabular-nums">
                 {formatINR(transaction.amount_paise, { sign: 'expense' })}
               </td>

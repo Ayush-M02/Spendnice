@@ -49,7 +49,7 @@ Under Available balance: a thin bar split into spent / saved / available.
 ### 4.3 Where your money went (category donut)
 - Donut of expenses by category for the period, slices in category colours with white category icons inside slices that are large enough.
 - No list of categories beside the chart: a slice's category name and amount appear in the hole only while it is pointed at (or focused with the keyboard). Otherwise the hole shows total spending.
-- Click, tap or Enter on a slice selects it and shows a detail panel: category name, amount, share of spend, change vs previous period, and its newest transactions in the period. **See all N in history** opens the Transactions card below, filtered to that category.
+- Click, tap or Enter on a slice selects it and shows a detail panel: category name, amount, share of spend, change vs previous period, and its newest transactions in the period (date, payment method and amount). **See all N in history** opens the Transactions card below, filtered to that category.
 - Legend lists categories with amounts. Empty state when no expenses in the period.
 
 ### 4.4 Emergency fund calculator (compact)
@@ -63,10 +63,10 @@ Under Available balance: a thin bar split into spent / saved / available.
 - Inputs save automatically per user: 600 ms after typing stops, or at once when a field is left, so moving to another period or page keeps what was typed. A save that fails says **Not saved** and is tried again on the next change or when a field is left.
 
 ### 4.5 Transactions card
-- Collapsed by default with a **Show transactions** button. Expanded: search (description), filters (type, category, payment method, source, date range within the period), sort by date or amount, 10 rows per page.
-- Columns: Date, Description, Category (icon + name), Type (tag), Amount (signed, coloured), Source (Manual / Bank upload), Actions (edit, delete).
+- Collapsed by default with a **Show transactions** button. Expanded: filters (type, category, payment method, source, date range within the period), sort by date or amount, 10 rows per page. Transactions have no description, so there is no search.
+- Columns: Date, Category (icon + name), Type (tag), Amount (signed, coloured), Source (Manual / Bank upload), Actions (the receipt, when there is one; edit; delete). A row's buttons are named by its category, amount and date: "Edit Food & Dining, ₹450, 11 Dec 2026".
 - Delete asks for confirmation, then shows a toast with **Undo** (restores the soft-deleted row).
-- **Export** downloads CSV of the current filters (columns: Date, Description, Category, Type, Payment method, Amount, Source; Account joins them when accounts arrive after M2). Dates as `11 Dec 2026`; amounts in rupees, negative for expenses. Excel and PDF are later.
+- **Export** downloads CSV of the current filters (columns: Date, Category, Type, Payment method, Amount, Source; Account joins them when accounts arrive after M2). Dates as `11 Dec 2026`; amounts in rupees, negative for expenses. Excel and PDF are later.
 
 ### 4.6 Empty state (new user)
 "Let's build your money picture" with **Upload a statement** and **Add a transaction** buttons and 3 steps: add or upload transactions, set a monthly budget, check your emergency fund cover.
@@ -86,14 +86,14 @@ Each opens a wide dialog with two tabs (Manual entry | Upload file).
 | Amount | Required, > ₹0, ≤ ₹1,00,00,000, max 2 decimals | "Enter an amount." / "Amount must be more than ₹0." / "That looks too large. Check the amount." |
 | Category | Required, from the categories for the chosen type | "Choose a category." |
 | Date | Required, default today, not in the future, not before **01 Sep 2026** (`EARLIEST_TRANSACTION_DATE` in `core/limits.py` in the API) | "Pick a date." / "Date can't be in the future." / "Date is too far back." |
-| Description or merchant (payer for income) | Required, 1–140 chars, trimmed. Suggests known merchants; picking a known merchant auto-suggests a category | "Add a short description so you recognise it later." |
 | Payment method | UPI (default), Debit card, Credit card, Net banking, Cash | |
 | Account | Optional, user's accounts. Hidden until accounts can be created (after M2) | |
-| Attachment | Optional receipt or bill, image or PDF, up to 5 MB | "File is larger than 5 MB." |
 
-Buttons: **Save transaction**, **Clear**. On save: toast "Transaction saved · −₹450 · Food & Dining · 11 Dec 2026" with Undo; focus moves to the amount for the next entry. Type, date and payment method stay as they were, for a run of similar entries; Clear resets them too. On validation error, focus the first invalid field.
+Laid out as in the design: the type, then Amount and Category, then Payment method and Date, in two columns (one on phones). There is no description, and no receipt here: a receipt or bill (image or PDF, up to 5 MB) is added by editing the transaction.
 
-The receipt uploads after the transaction is saved. If it fails, the transaction stays saved, the form is cleared anyway (so saving again can't add it twice) and a warning says "Transaction saved, but the receipt didn't upload." with the reason. Changing the type clears the category, since categories belong to one type.
+Buttons, on the right: **Clear**, then **Save transaction**. On save: toast "Transaction saved · −₹450 · Food & Dining · 11 Dec 2026" with Undo; focus moves to the amount for the next entry. Type, date and payment method stay as they were, for a run of similar entries; Clear resets them too. On validation error, focus the first invalid field.
+
+Changing the type clears the category, since categories belong to one type. **Edit** has the same fields (with Transfer as a type) and the receipt: add, view, replace or remove it.
 
 ### 5.2 Upload file (statement import)
 1. **Choose file:** drag and drop or Browse. PDF, CSV, XLS or XLSX, up to 10 MB, one statement at a time. Note: "Statements are read once to extract transactions, then deleted. Password-protected PDFs need the password."
@@ -116,7 +116,7 @@ The receipt uploads after the transaction is saved. If it fails, the transaction
 
 **Old rows:** statement rows dated before 01 Sep 2026 are skipped, and the review screen says "{n} rows before 01 Sep 2026 were skipped."
 
-**Duplicate rule:** same user, same date, same amount, same type and normalised description (or same bank reference) as an existing transaction → Possible duplicate.
+**Duplicate rule:** same user, same date, same amount, same type and normalised description (or same bank reference) as an existing transaction → Possible duplicate. Against a transaction typed in by hand (whose old text, if any, is never compared), or when either side has no description, the same date, amount and type is enough.
 
 ## 6. Budget (`/budget`)
 

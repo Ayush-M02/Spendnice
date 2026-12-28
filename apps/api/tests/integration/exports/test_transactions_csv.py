@@ -31,12 +31,9 @@ async def test_exports_every_matching_transaction(
     client: AsyncClient, sign_in_as: SignInAs
 ) -> None:
     await sign_in_as("Ananya Iyer")
-    await add(
-        client, description="Café Coffee Day", amount="1,234.50", payment_method="credit_card"
-    )
+    await add(client, amount="1,234.50", payment_method="credit_card")
     await add(
         client,
-        description="Salary",
         type="income",
         category_id="salary",
         amount="60000",
@@ -51,42 +48,31 @@ async def test_exports_every_matching_transaction(
     )
     assert response.headers["cache-control"] == "private, no-store"
     assert rows_of(response.text) == [
-        ["Date", "Description", "Category", "Type", "Payment method", "Amount", "Source"],
-        ["11 Dec 2026", "Café Coffee Day", "Food & Dining", "Expense", "Credit card", "-1234.50",
-         "Manual"],
-        ["01 Dec 2026", "Salary", "Salary", "Income", "Net banking", "60000.00", "Manual"],
-    ]  # fmt: skip
+        ["Date", "Category", "Type", "Payment method", "Amount", "Source"],
+        ["11 Dec 2026", "Food & Dining", "Expense", "Credit card", "-1234.50", "Manual"],
+        ["01 Dec 2026", "Salary", "Income", "Net banking", "60000.00", "Manual"],
+    ]
 
 
 async def test_uses_the_lists_filters_and_sort(client: AsyncClient, sign_in_as: SignInAs) -> None:
     await sign_in_as("Ananya Iyer")
-    await add(client, description="Zomato", amount="300")
-    await add(client, description="Swiggy", amount="900")
-    await add(client, description="Uber", category_id="trans")
+    await add(client, amount="300")
+    await add(client, amount="900")
+    await add(client, amount="120", category_id="trans")
     response = await client.get(URL, params={"category_id": "food", "sort": "largest"})
-    assert [row[1] for row in rows_of(response.text)[1:]] == ["Swiggy", "Zomato"]
-    response = await client.get(URL, params={"q": "uber"})
-    assert [row[1] for row in rows_of(response.text)[1:]] == ["Uber"]
-
-
-async def test_spreadsheet_formulas_are_neutralised(
-    client: AsyncClient, sign_in_as: SignInAs
-) -> None:
-    await sign_in_as("Ananya Iyer")
-    await add(client, description='=HYPERLINK("http://evil.example","Refund")')
-    [_, row] = rows_of((await client.get(URL)).text)
-    assert row[1] == '\'=HYPERLINK("http://evil.example","Refund")'
-    assert row[5] == "-450.00"
+    assert [row[4] for row in rows_of(response.text)[1:]] == ["-900.00", "-300.00"]
+    response = await client.get(URL, params={"category_id": "trans"})
+    assert [row[4] for row in rows_of(response.text)[1:]] == ["-120.00"]
 
 
 async def test_only_their_own_and_not_deleted(client: AsyncClient, sign_in_as: SignInAs) -> None:
     await sign_in_as("Ananya Iyer")
-    await add(client, description="Mine")
-    response = await client.post(TRANSACTIONS, json={
-        "amount": "1", "category_id": "food", "date": "2026-12-11", "description": "Gone",
-    })  # fmt: skip
+    await add(client, amount="450")
+    response = await client.post(
+        TRANSACTIONS, json={"amount": "1", "category_id": "food", "date": "2026-12-11"}
+    )
     await client.delete(f"{TRANSACTIONS}/{response.json()['id']}")
-    assert [row[1] for row in rows_of((await client.get(URL)).text)[1:]] == ["Mine"]
+    assert [row[4] for row in rows_of((await client.get(URL)).text)[1:]] == ["-450.00"]
     await sign_in_as("Rohan Mehta")
     assert rows_of((await client.get(URL)).text)[1:] == []
 
@@ -103,7 +89,7 @@ async def test_records_the_export_without_the_data(
     client: AsyncClient, sign_in_as: SignInAs, session_factory: SessionFactory
 ) -> None:
     await sign_in_as("Ananya Iyer")
-    await add(client, description="Rent")
+    await add(client)
     await client.get(URL)
     async with session_factory() as session:
         event = await session.scalar(select(AuditEvent).where(AuditEvent.event == "data.exported"))

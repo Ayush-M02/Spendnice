@@ -68,6 +68,7 @@ def test_sample_transactions_stop_at_today() -> None:
     entries = demo_transactions(dt.date(2026, 9, 10))
     assert {entry.date.month for entry in entries} == {9}
     assert max(entry.date for entry in entries) <= dt.date(2026, 9, 10)
-    assert entries[0].description.startswith("Salary")
+    assert entries[0].category_id == "salary"
+    assert all(entry.description is None for entry in entries)
     december = demo_transactions(dt.date(2026, 12, 31))
     assert {entry.date.month for entry in december} == {9, 10, 11, 12}

@@ -144,7 +144,6 @@ async def record(
     entries = [
         NewTransaction(
             date=day,
-            description=category_id,
             type=CATEGORIES_BY_ID[category_id].type,
             category_id=category_id,
             amount_paise=rupees * 100,

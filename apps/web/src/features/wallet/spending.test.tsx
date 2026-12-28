@@ -4,11 +4,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CategoryDetail, CategoryDetails, PeriodDetails } from '@/api';
 import { Providers } from '@/components/layout/Providers';
+import type * as Transactions from '@/features/transactions';
 
 import { SpendDonut } from '.';
 
 const shown = vi.hoisted(() => vi.fn());
-vi.mock('@/features/transactions', () => ({ showTransactions: shown }));
+vi.mock('@/features/transactions', async (original) => ({
+  ...(await original<typeof Transactions>()),
+  showTransactions: shown,
+}));
 
 const category = (id: string, name: string, icon: string, color: string): CategoryDetails => ({
   id,
@@ -50,7 +54,6 @@ const detail = (overrides: Partial<CategoryDetail> = {}): CategoryDetail => ({
     {
       id: 't1',
       date: '2026-11-28',
-      description: 'Chai stall',
       type: 'expense',
       category_id: 'food',
       amount_paise: 6_000,
@@ -141,7 +144,7 @@ describe('SpendDonut', () => {
         '₹2,490 across 7 transactions, 17.2% of spending. Up ₹300 on October 2026.',
       ),
     ).toBeVisible();
-    expect(within(panel).getByText('Chai stall')).toBeVisible();
+    expect(within(panel).getByText('UPI')).toBeVisible();
     expect(within(panel).getByText('−₹60')).toBeVisible();
     expect(within(panel).getByText('Showing the newest 1 of 7.')).toBeVisible();
     await userEvent.click(within(panel).getByRole('button', { name: 'See all 7 in history' }));
@@ -198,13 +201,13 @@ describe('SpendDonut', () => {
     ).toBeVisible();
     answer = () => Response.json(detail());
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('Chai stall')).toBeVisible();
+    expect(await screen.findByText('UPI')).toBeVisible();
   });
 
   it('closes when a refresh takes the chosen category away', async () => {
     const { rerender } = renderCard();
     await userEvent.click(screen.getByRole('button', { name: /^Food & Dining/ }));
-    await screen.findByText('Chai stall');
+    await screen.findByText('UPI');
     rerender(
       <Providers>
         <SpendDonut

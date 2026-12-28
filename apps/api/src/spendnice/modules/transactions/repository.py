@@ -71,10 +71,10 @@ async def find_transaction(
 
 
 async def list_transactions(
-    session: AsyncSession, user_id: uuid.UUID, filters: TransactionFilters, *, term: str | None
+    session: AsyncSession, user_id: uuid.UUID, filters: TransactionFilters
 ) -> tuple[Sequence[Transaction], int]:
     """Return one page of matching transactions and how many match in all."""
-    where = [*_live(user_id), *_filter_clauses(filters, term)]
+    where = [*_live(user_id), *_filter_clauses(filters)]
     total = await session.scalar(select(func.count()).select_from(Transaction).where(*where))
     rows = await session.scalars(
         select(Transaction)
@@ -87,22 +87,19 @@ async def list_transactions(
 
 
 async def list_all_transactions(
-    session: AsyncSession, user_id: uuid.UUID, query: TransactionQuery, *, term: str | None
+    session: AsyncSession, user_id: uuid.UUID, query: TransactionQuery
 ) -> Sequence[Transaction]:
     """Return every matching transaction, in the query's order, for an export."""
     rows = await session.scalars(
         select(Transaction)
-        .where(*_live(user_id), *_filter_clauses(query, term))
+        .where(*_live(user_id), *_filter_clauses(query))
         .order_by(*_ORDER[query.sort])
     )
     return rows.all()
 
 
-def _filter_clauses(filters: TransactionQuery, term: str | None) -> list[ColumnElement[bool]]:
+def _filter_clauses(filters: TransactionQuery) -> list[ColumnElement[bool]]:
     clauses: list[ColumnElement[bool]] = []
-    if term:
-        # Escaped, so % and _ in a search are plain characters. Uses the trigram index.
-        clauses.append(Transaction.description_norm.contains(term, autoescape=True))
     if filters.type is not None:
         clauses.append(Transaction.type == filters.type)
     if filters.category_id is not None:
@@ -116,23 +113,6 @@ def _filter_clauses(filters: TransactionQuery, term: str | None) -> list[ColumnE
     if filters.date_to is not None:
         clauses.append(Transaction.date <= filters.date_to)
     return clauses
-
-
-async def find_past_descriptions(
-    session: AsyncSession, user_id: uuid.UUID, type_: TransactionType, term: str, *, limit: int
-) -> Sequence[tuple[str, str]]:
-    """Return (description, category id) of matching transactions, newest first."""
-    rows = await session.execute(
-        select(Transaction.description, Transaction.category_id)
-        .where(
-            *_live(user_id),
-            Transaction.type == type_,
-            Transaction.description_norm.contains(term, autoescape=True),
-        )
-        .order_by(*_NEWEST)
-        .limit(limit)
-    )
-    return [(row.description, row.category_id) for row in rows]
 
 
 async def count_transactions(session: AsyncSession, user_id: uuid.UUID) -> tuple[int, int]:

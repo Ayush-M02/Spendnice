@@ -95,8 +95,8 @@ Primary keys are UUIDs (`uuid4`, generated in Python). Every user-owned table ha
 | id | uuid PK | |
 | user_id | FK | |
 | date | date | |
-| description | varchar(140) | |
-| description_norm | varchar(140) | `normalise_description` in `transactions/domain/normalise.py`: one case (NFKC, casefold), runs of 6+ digits removed, `/` and `|` as spaces, single spaces; for search and dedupe |
+| description | varchar(140) null | The bank's text, from a statement import (M5), for duplicate checks. Never shown; null for a transaction typed in by hand. Rows from before 24 Dec 2026 keep the text they had |
+| description_norm | varchar(140) null | `normalise_description` in `transactions/domain/normalise.py`: one case (NFKC, casefold), runs of 6+ digits removed, `/` and `|` as spaces, single spaces; for dedupe |
 | type | enum income, expense, transfer | |
 | category_id | text | must match `type`: checked in the service, and by a foreign key on `(category_id, type)` to `categories (id, type)` |
 | amount_paise | bigint, check > 0 | |
@@ -108,7 +108,7 @@ Primary keys are UUIDs (`uuid4`, generated in Python). Every user-owned table ha
 | created_at / updated_at | timestamptz | |
 | deleted_at | timestamptz null | Soft delete for Undo; purged after 30 days |
 
-Indexes: `(user_id, date desc) where deleted_at is null`, `(user_id, category_id, date)`, `(user_id, type, date)`, `(user_id, date, amount_paise)` for dedupe, trigram index on `description_norm` for search (pg_trgm), `(deleted_at) where deleted_at is not null` for the daily purge. Checks: `amount_paise` between 1 and `MAX_TRANSACTION_PAISE`, `date >= '2026-09-01'`.
+Indexes: `(user_id, date desc) where deleted_at is null`, `(user_id, category_id, date)`, `(user_id, type, date)`, `(user_id, date, amount_paise)` for dedupe, `(deleted_at) where deleted_at is not null` for the daily purge. Checks: `amount_paise` between 1 and `MAX_TRANSACTION_PAISE`, `date >= '2026-09-01'`.
 
 A receipt is the `attachments` row that points at its transaction (`attachments.transaction_id`).
 
@@ -285,7 +285,7 @@ Example: essentials ₹25,000, saved ₹50,000, 6 months, ₹5,000/month → tar
 The API sends coverage as whole tenths **rounded down** (`coverage_tenths`, 20 = 2.0), so the card never reads "6.0 of 6 months covered" while the chip still says Building well; the status compares the exact amounts. It sends the goal as `goal` (`reached`, `month` or `never`) with `goal_month` (the first day of that month) only for `month`; the web shows "Reached", the month, or "—". With no essentials there is nothing to cover, so a new user sees "—", not "Reached"; a month past year 9999 is `never` too. The suggestion covers the three whole calendar months before the current one; half of ₹500 rounds up.
 
 ### 4.7 Duplicate key — `imports/domain/dedupe.py`
-A row is a possible duplicate if an existing non-deleted transaction (or an earlier row in the same file) has the same `bank_reference`, or the same `date`, `amount_paise`, `type` and `description_norm`.
+A row is a possible duplicate if an existing non-deleted transaction (or an earlier row in the same file) has the same `bank_reference`, or the same `date`, `amount_paise`, `type` and `description_norm`. When the existing transaction was typed in by hand (`source` is `manual`), or either side has no description, the same `date`, `amount_paise` and `type` is enough.
 
 ## 5. Data lifecycle
 

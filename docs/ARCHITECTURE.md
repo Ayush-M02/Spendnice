@@ -20,7 +20,7 @@ How Spendnice is built and why. The stack is a **recommendation** (Python backen
 | Validation | **Pydantic v2**; **pydantic-settings** for env; **email-validator** for email addresses | One model per request/response shape |
 | ORM | **SQLAlchemy 2.0** (async) with **asyncpg** | Mature, typed `select()` API |
 | Migrations | **Alembic** (autogenerate from SQLAlchemy models, reviewed by hand) | Versioned, reversible schema changes |
-| Database | **PostgreSQL 16+** | Constraints, `bigint` money, trigram search, also hosts the job queue |
+| Database | **PostgreSQL 16+** | Constraints, `bigint` money, also hosts the job queue |
 | Background jobs | **Procrastinate** (Postgres-based task queue, async) | Durable jobs without adding Redis. It has no asyncpg connector, so it brings **psycopg** for its own connections; our queries stay on asyncpg |
 | Auth | In-house **session auth**: **pwdlib[argon2]** password hashing, opaque session tokens stored hashed in Postgres, HttpOnly cookies; optional Google sign-in with OpenID Connect, its ID tokens checked by **joserfc** | Small, auditable, no third-party user store. Not JWT: a stored session can be revoked at once on sign-out or password change |
 | Live sync | **WebSocket** (`/api/v1/live`, from M2b) with Postgres **`LISTEN`/`NOTIFY`** between processes | Other devices update without polling, and no Redis is needed (§6.5) |
@@ -106,7 +106,7 @@ import-linter contracts enforce: `core` must not import `modules`; `domain` must
 | `preferences` | Theme, alerts, humour, threshold, email prefs | `GET/PATCH /preferences` |
 | `categories` | The category **registry** (code), and the `categories` table that its migration fills | `GET /categories` |
 | `accounts` (after M2) | Bank accounts, cards, cash (labels only; no opening balances) | `GET/POST/PATCH /accounts` |
-| `transactions` | CRUD, search, filters, soft delete, restore, description suggestions, counts for the profile, receipts | `GET/POST /transactions`, `PATCH/DELETE /transactions/{id}`, `POST /transactions/{id}/restore`, `GET /transactions/suggestions?q=&type=`, `GET /transactions/stats`, `POST/DELETE /transactions/{id}/attachment`, `GET /attachments/{id}` (signed redirect) |
+| `transactions` | CRUD, filters, soft delete, restore, counts for the profile, receipts | `GET/POST /transactions`, `PATCH/DELETE /transactions/{id}`, `POST /transactions/{id}/restore`, `GET /transactions/stats`, `POST/DELETE /transactions/{id}/attachment`, `GET /attachments/{id}` (signed redirect) |
 | `wallet` | Wallet View read model: period, KPIs, donut, category detail | `GET /wallet/summary?mode=&m=&from=&to=`, `GET /wallet/categories/{id}` |
 | `budgets` | Overall + category budgets, budget vs actual | `GET /budgets?month=`, `PUT /budgets/overall`, `PUT /budgets/category-period`, `PUT/DELETE /budgets/categories/{id}`, `GET /budgets/vs-actual?month=` |
 | `alerts` | Alert engine, humorous and serious copy, breach detection | `GET /alerts?month=`; `breaches` and `large_expense` inside transaction create and update responses, through `transactions.WriteWatch` |

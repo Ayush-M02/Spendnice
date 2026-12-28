@@ -13,7 +13,6 @@ from tests.support import ReadLogs, SignInAs
 
 from spendnice.core.dates import today_for, utc_now
 from spendnice.core.db import SessionFactory
-from spendnice.core.errors import FieldMessage
 from spendnice.modules.auth import find_user_id
 from spendnice.modules.transactions import has_transactions, purge_deleted_transactions
 from spendnice.modules.transactions.models import Transaction
@@ -24,7 +23,6 @@ LUNCH = {
     "amount": "450",
     "category_id": "food",
     "date": "2026-12-11",
-    "description": "Zomato",
     "payment_method": "upi",
 }
 
@@ -50,10 +48,11 @@ def field_errors(response: Response) -> dict[str, str]:
     return errors
 
 
-async def descriptions(client: AsyncClient, **params: Any) -> list[str]:
+async def amounts(client: AsyncClient, **params: Any) -> list[int]:
+    """The listed transactions' amounts in paise, which the tests keep apart to tell rows apart."""
     response = await client.get(URL, params=params)
     assert response.status_code == 200, response.text
-    return [item["description"] for item in response.json()["items"]]
+    return [item["amount_paise"] for item in response.json()["items"]]
 
 
 # Adding
@@ -61,13 +60,12 @@ async def descriptions(client: AsyncClient, **params: Any) -> list[str]:
 
 async def test_adds_an_expense(client: AsyncClient, sign_in_as: SignInAs) -> None:
     await sign_in_as("Ananya Iyer")
-    body = await add(client, amount="1,50,000.50", description="  New   laptop ")
+    body = await add(client, amount="1,50,000.50")
     # A large expense: alerts/test_alerts.py checks what is said about it.
     assert body.pop("large_expense")["amount_paise"] == 1_50_000_50
     assert body == {
         "id": body["id"],
         "date": "2026-12-11",
-        "description": "New laptop",
         "type": "expense",
         "category_id": "food",
         "amount_paise": 1_50_000_50,
@@ -108,13 +106,6 @@ async def test_adds_income(client: AsyncClient, sign_in_as: SignInAs) -> None:
         ({"date": "2026-08-31"}, "date", "Date is too far back."),
         ({"date": ""}, "date", "Pick a date."),
         ({"date": None}, "date", "Pick a date."),
-        (
-            {"description": "   "},
-            "description",
-            FieldMessage.DESCRIPTION_MISSING,
-        ),
-        ({"description": "x" * 141}, "description", "Use 140 characters or fewer."),
-        ({"description": "tab\there"}, "description", "Remove any special control characters."),
     ],
 )
 async def test_refuses_bad_input_with_the_spec_copy(
@@ -153,7 +144,8 @@ async def test_manual_entry_cannot_add_a_transfer(
 
 async def test_refuses_fields_it_does_not_know(client: AsyncClient, sign_in_as: SignInAs) -> None:
     await sign_in_as("Ananya Iyer")
-    for field in ("user_id", "source", "amount_paise"):
+    # Descriptions are gone: a client that still sends one is told so.
+    for field in ("user_id", "source", "amount_paise", "description"):
         response = await client.post(URL, json=LUNCH | {field: "x"})
         assert field in field_errors(response)
 
@@ -179,65 +171,50 @@ async def test_the_database_refuses_a_category_of_another_type(
 async def test_lists_newest_first_ten_at_a_time(client: AsyncClient, sign_in_as: SignInAs) -> None:
     await sign_in_as("Ananya Iyer")
     for day in range(1, 13):
-        await add(client, date=f"2026-11-{day:02d}", description=f"Day {day}")
+        await add(client, date=f"2026-11-{day:02d}", amount=str(day))
     first = (await client.get(URL)).json()
     assert (first["total"], first["page"], first["page_size"]) == (12, 1, 10)
-    assert [item["description"] for item in first["items"]][:2] == ["Day 12", "Day 11"]
-    assert await descriptions(client, page=2) == ["Day 2", "Day 1"]
-    assert await descriptions(client, page=3) == []
+    assert [item["amount_paise"] for item in first["items"]][:2] == [12_00, 11_00]
+    assert await amounts(client, page=2) == [2_00, 1_00]
+    assert await amounts(client, page=3) == []
 
 
 async def test_same_day_rows_keep_their_order_across_pages(
     client: AsyncClient, sign_in_as: SignInAs
 ) -> None:
     await sign_in_as("Ananya Iyer")
-    for n in range(5):
-        await add(client, description=f"Coffee {n}")
-    pages = [await descriptions(client, page=page, page_size=2) for page in (1, 2, 3)]
-    in_pages = [row for page in pages for row in page]
-    assert in_pages == await descriptions(client, page_size=5)
-    assert sorted(in_pages) == [f"Coffee {n}" for n in range(5)]
+    # The same amount too, so only the tiebreak orders them.
+    ids = {(await add(client))["id"] for _ in range(5)}
+    pages = [
+        (await client.get(URL, params={"page": page, "page_size": 2})).json()["items"]
+        for page in (1, 2, 3)
+    ]
+    in_pages = [row["id"] for page in pages for row in page]
+    everything = (await client.get(URL, params={"page_size": 5})).json()["items"]
+    assert in_pages == [row["id"] for row in everything]
+    assert set(in_pages) == ids
 
 
 async def test_sorts_by_amount(client: AsyncClient, sign_in_as: SignInAs) -> None:
     await sign_in_as("Ananya Iyer")
     for day, amount in ((1, "20"), (2, "300"), (3, "1")):
-        await add(client, amount=amount, description=f"Spent {amount}", date=f"2026-12-0{day}")
-    assert await descriptions(client, sort="largest") == ["Spent 300", "Spent 20", "Spent 1"]
-    assert await descriptions(client, sort="smallest") == ["Spent 1", "Spent 20", "Spent 300"]
-    assert await descriptions(client, sort="oldest") == ["Spent 20", "Spent 300", "Spent 1"]
-    assert await descriptions(client) == ["Spent 1", "Spent 300", "Spent 20"]
-
-
-async def test_searches_descriptions(client: AsyncClient, sign_in_as: SignInAs) -> None:
-    await sign_in_as("Ananya Iyer")
-    await add(client, description="UPI/ZOMATO/412345678901/lunch")
-    await add(client, description="Swiggy Instamart")
-    await add(client, description="100% cotton shirt")
-    assert await descriptions(client, q="zomato") == ["UPI/ZOMATO/412345678901/lunch"]
-    assert await descriptions(client, q="  INSTA ") == ["Swiggy Instamart"]
-    # % and _ are plain characters, not wildcards.
-    assert await descriptions(client, q="100%") == ["100% cotton shirt"]
-    assert await descriptions(client, q="%") == ["100% cotton shirt"]
-    assert await descriptions(client, q="_") == []
-    # A pasted reference number or a lone separator matches nothing, rather than everything.
-    assert await descriptions(client, q="412345678901") == []
-    assert await descriptions(client, q="/") == []
+        await add(client, amount=amount, date=f"2026-12-0{day}")
+    assert await amounts(client, sort="largest") == [300_00, 20_00, 1_00]
+    assert await amounts(client, sort="smallest") == [1_00, 20_00, 300_00]
+    assert await amounts(client, sort="oldest") == [20_00, 300_00, 1_00]
+    assert await amounts(client) == [1_00, 300_00, 20_00]
 
 
 async def test_filters(client: AsyncClient, sign_in_as: SignInAs) -> None:
     await sign_in_as("Ananya Iyer")
-    await add(client, description="Lunch", date="2026-12-01")
-    await add(client, description="Cab", category_id="trans", payment_method="cash")
-    await add(client, description="Salary", type="income", category_id="salary", date="2026-12-10")
-    assert await descriptions(client, type="income") == ["Salary"]
-    assert await descriptions(client, category_id="trans") == ["Cab"]
-    assert await descriptions(client, payment_method="cash") == ["Cab"]
-    assert await descriptions(client, source="bank_upload") == []
-    assert await descriptions(client, date_from="2026-12-01", date_to="2026-12-10") == [
-        "Salary",
-        "Lunch",
-    ]
+    await add(client, amount="1", date="2026-12-01")
+    await add(client, amount="2", category_id="trans", payment_method="cash")
+    await add(client, amount="3", type="income", category_id="salary", date="2026-12-10")
+    assert await amounts(client, type="income") == [3_00]
+    assert await amounts(client, category_id="trans") == [2_00]
+    assert await amounts(client, payment_method="cash") == [2_00]
+    assert await amounts(client, source="bank_upload") == []
+    assert await amounts(client, date_from="2026-12-01", date_to="2026-12-10") == [3_00, 1_00]
 
 
 async def test_refuses_a_reversed_date_range(client: AsyncClient, sign_in_as: SignInAs) -> None:
@@ -249,7 +226,8 @@ async def test_refuses_a_reversed_date_range(client: AsyncClient, sign_in_as: Si
 
 
 @pytest.mark.parametrize(
-    "params", [{"page": 0}, {"page_size": 101}, {"sort": "random"}, {"user_id": "x"}]
+    "params",
+    [{"page": 0}, {"page_size": 101}, {"sort": "random"}, {"user_id": "x"}, {"q": "zomato"}],
 )
 async def test_refuses_bad_list_options(
     client: AsyncClient, sign_in_as: SignInAs, params: dict[str, Any]
@@ -264,11 +242,9 @@ async def test_refuses_bad_list_options(
 async def test_changes_only_what_is_sent(client: AsyncClient, sign_in_as: SignInAs) -> None:
     await sign_in_as("Ananya Iyer")
     created = await add(client)
-    response = await client.patch(
-        f"{URL}/{created['id']}", json={"amount": "500.25", "description": "Swiggy dinner"}
-    )
-    assert response.json() == created | {"amount_paise": 500_25, "description": "Swiggy dinner"}
-    assert await descriptions(client, q="dinner") == ["Swiggy dinner"]
+    response = await client.patch(f"{URL}/{created['id']}", json={"amount": "500.25"})
+    assert response.json() == created | {"amount_paise": 500_25}
+    assert await amounts(client) == [500_25]
 
 
 async def test_an_edit_can_make_a_transfer(client: AsyncClient, sign_in_as: SignInAs) -> None:
@@ -305,7 +281,9 @@ async def test_an_edit_checks_the_date(client: AsyncClient, sign_in_as: SignInAs
 async def test_an_edit_refuses_nulls(client: AsyncClient, sign_in_as: SignInAs) -> None:
     await sign_in_as("Ananya Iyer")
     created = await add(client)
-    response = await client.patch(f"{URL}/{created['id']}", json={"description": None})
+    response = await client.patch(f"{URL}/{created['id']}", json={"amount": None})
+    assert "amount" in field_errors(response)
+    response = await client.patch(f"{URL}/{created['id']}", json={"description": "Lunch"})
     assert "description" in field_errors(response)
 
 
@@ -318,14 +296,14 @@ async def test_delete_then_undo(client: AsyncClient, sign_in_as: SignInAs) -> No
     path = f"{URL}/{created['id']}"
     assert (await client.delete(path)).status_code == 204
     assert (await client.delete(path)).status_code == 204
-    assert await descriptions(client) == []
+    assert await amounts(client) == []
     assert (await client.patch(path, json={"amount": "1"})).status_code == 404
     # Restoring returns the transaction, without the alerts its first save set off.
     details = {k: v for k, v in created.items() if k not in {"breaches", "large_expense"}}
     restored = await client.post(f"{path}/restore")
     assert (restored.status_code, restored.json()) == (200, details)
     assert (await client.post(f"{path}/restore")).json() == details
-    assert await descriptions(client) == ["Zomato"]
+    assert await amounts(client) == [450_00]
 
 
 async def test_unknown_ids_are_not_found(client: AsyncClient, sign_in_as: SignInAs) -> None:
@@ -341,9 +319,9 @@ async def test_purges_rows_deleted_over_30_days_ago(
     client: AsyncClient, sign_in_as: SignInAs, session_factory: SessionFactory
 ) -> None:
     await sign_in_as("Ananya Iyer")
-    old = await add(client, description="Old")
-    recent = await add(client, description="Recent")
-    await add(client, description="Live")
+    old = await add(client, amount="1")
+    recent = await add(client, amount="2")
+    await add(client, amount="3")
     now = utc_now()
     async with session_factory() as session, session.begin():
         for row, age in ((old, 31), (recent, 29)):
@@ -356,7 +334,7 @@ async def test_purges_rows_deleted_over_30_days_ago(
     assert await purge_deleted_transactions(session_factory, storage, now=now) == 1
     assert (await client.post(f"{URL}/{old['id']}/restore")).status_code == 404
     assert (await client.post(f"{URL}/{recent['id']}/restore")).status_code == 200
-    assert sorted(await descriptions(client)) == ["Live", "Recent"]
+    assert sorted(await amounts(client)) == [2_00, 3_00]
 
 
 # Other people's transactions
@@ -367,12 +345,11 @@ async def test_another_person_cannot_see_or_touch_them(
 ) -> None:
     await sign_in_as("Ananya Iyer")
     created = await add(client)
-    await add(client, description="Brewhouse Café")
-    await client.delete(f"{URL}/{(await add(client, description='Deleted'))['id']}")
+    await add(client, amount="2")
+    await client.delete(f"{URL}/{(await add(client, amount='3'))['id']}")
     await sign_in_as("Rohan Mehta")
     path = f"{URL}/{created['id']}"
-    assert await descriptions(client) == []
-    assert await descriptions(client, q="zomato") == []
+    assert await amounts(client) == []
     assert (await client.patch(path, json={"amount": "1"})).status_code == 404
     assert (await client.delete(path)).status_code == 404
     assert (await client.post(f"{path}/restore")).status_code == 404
@@ -380,11 +357,8 @@ async def test_another_person_cannot_see_or_touch_them(
         "transactions_recorded": 0,
         "months_tracked": 0,
     }
-    for term in ("brewhouse", "deleted"):
-        suggestions = await client.get(f"{URL}/suggestions", params={"q": term})
-        assert suggestions.json() == []
     await sign_in_as("Ananya Iyer")
-    assert sorted(await descriptions(client)) == ["Brewhouse Café", "Zomato"]
+    assert sorted(await amounts(client)) == [2_00, 450_00]
 
 
 async def test_has_transactions_looks_only_at_that_person(
@@ -408,37 +382,7 @@ async def test_needs_a_session(client: AsyncClient) -> None:
     assert (await client.get(f"{URL}/stats")).status_code == 401
 
 
-# Suggestions and stats
-
-
-async def test_suggests_known_merchants(client: AsyncClient, sign_in_as: SignInAs) -> None:
-    await sign_in_as("Ananya Iyer")
-    response = await client.get(f"{URL}/suggestions", params={"q": "zom"})
-    assert response.json() == [{"description": "Zomato", "category_id": "food"}]
-
-
-async def test_own_descriptions_come_first_with_their_last_category(
-    client: AsyncClient, sign_in_as: SignInAs
-) -> None:
-    await sign_in_as("Ananya Iyer")
-    await add(client, description="Swiggy", category_id="food", date="2026-12-01")
-    await add(client, description="swiggy", category_id="groc", date="2026-12-05")
-    response = await client.get(f"{URL}/suggestions", params={"q": "swig"})
-    assert response.json() == [
-        {"description": "swiggy", "category_id": "groc"},
-        {"description": "Swiggy Instamart", "category_id": "groc"},
-    ]
-
-
-async def test_income_suggests_only_past_payers(client: AsyncClient, sign_in_as: SignInAs) -> None:
-    await sign_in_as("Ananya Iyer")
-    await add(client, type="income", category_id="salary", description="Kestrel Labs")
-    params = {"q": "k", "type": "income"}
-    assert (await client.get(f"{URL}/suggestions", params=params)).json() == [
-        {"description": "Kestrel Labs", "category_id": "salary"}
-    ]
-    params = {"q": "zomato", "type": "income"}
-    assert (await client.get(f"{URL}/suggestions", params=params)).json() == []
+# Stats
 
 
 async def test_counts_transactions_and_months(client: AsyncClient, sign_in_as: SignInAs) -> None:
@@ -458,10 +402,8 @@ async def test_logs_nothing_personal(
 ) -> None:
     await sign_in_as("Ananya Iyer")
     log_lines()
-    created = await add(client, description="Pharmacy for Mum", amount="1234.56")
-    await client.patch(f"{URL}/{created['id']}", json={"description": "Clinic visit"})
-    await client.get(URL, params={"q": "clinic"})
-    await client.get(f"{URL}/suggestions", params={"q": "pharm"})
+    created = await add(client, amount="1234.56")
+    await client.patch(f"{URL}/{created['id']}", json={"amount": "6543.21"})
     text = json.dumps(log_lines())
-    for secret in ("Pharmacy", "Mum", "Clinic", "clinic", "pharm", "1234.56", "123456"):
+    for secret in ("1234.56", "123456", "6543.21", "654321"):
         assert secret not in text

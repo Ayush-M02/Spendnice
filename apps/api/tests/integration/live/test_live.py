@@ -328,6 +328,16 @@ async def test_every_account_write_signals_once(
     await expect_signals(client, ananya, steps, signalled)
 
 
+async def test_deleting_the_account_signals(
+    client: AsyncClient, ananya: uuid.UUID, signalled: list[str]
+) -> None:
+    gone = {"current_password": PASSWORD, "confirmation": "DELETE"}
+    steps: list[tuple[str, str, dict[str, Any], int]] = [
+        ("DELETE", "/api/v1/auth/me", {"json": gone}, 1),
+    ]
+    await expect_signals(client, ananya, steps, signalled)
+
+
 async def test_every_emergency_fund_write_signals_once(
     client: AsyncClient, ananya: uuid.UUID, signalled: list[str]
 ) -> None:

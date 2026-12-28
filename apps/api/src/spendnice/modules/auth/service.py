@@ -249,3 +249,16 @@ async def purge_dead_rows(session_factory: SessionFactory, *, now: datetime) -> 
             attempts=await repository.delete_old_attempts(session, now=now),
             links=await repository.delete_old_tokens(session, now=now),
         )
+
+
+async def delete_user(
+    session: AsyncSession, user_id: uuid.UUID, *, password_hash: str | None
+) -> None:
+    """Delete the account and everything that cascades from it, in the caller's transaction.
+
+    `password_hash` is the one the caller checked; if it changed meanwhile, nothing is deleted.
+    """
+    user = await repository.lock_user(session, user_id)
+    if user is None or user.password_hash != password_hash:
+        raise UnauthorizedError("account changed during the request")
+    await repository.delete_user(session, user_id)

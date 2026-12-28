@@ -39,7 +39,7 @@ async def attach_receipt(
     async with received_file(body, max_bytes=MAX_ATTACHMENT_BYTES) as file:
         kind = require_file_type(file, ATTACHMENT_TYPES)
         size, digest = _measure(file)
-        key = f"attachments/{user_id}/{uuid.uuid4()}"
+        key = f"{receipts_prefix(user_id)}{uuid.uuid4()}"
         await storage.put_private(key, file, content_type=MIME_TYPES[kind])
     new = Attachment(storage_key=key, mime_type=MIME_TYPES[kind], size_bytes=size, sha256=digest)
     try:
@@ -56,6 +56,16 @@ async def attach_receipt(
     log.info("transactions.receipt_attached", transaction_id=str(transaction_id), kind=kind)
     await delete_unused(storage, old_key, event=_NOT_DELETED)
     return details
+
+
+def receipts_prefix(user_id: uuid.UUID) -> str:
+    """Where the user's receipts are stored: every key starts with this."""
+    return f"attachments/{user_id}/"
+
+
+async def delete_all_receipts(storage: Storage, user_id: uuid.UUID) -> int:
+    """Delete every receipt file of a deleted account, live, deleted or half-uploaded."""
+    return await storage.delete_prefix(receipts_prefix(user_id))
 
 
 async def remove_receipt(

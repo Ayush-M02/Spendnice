@@ -1,6 +1,7 @@
 """Income, expenses and transfers: entry, search, edit, delete and restore."""
 
 from spendnice.modules.transactions.models import PaymentMethod, Source
+from spendnice.modules.transactions.receipts import delete_all_receipts
 from spendnice.modules.transactions.repository import CategoryTotals, sum_by_category
 from spendnice.modules.transactions.router import attachments_router, router
 from spendnice.modules.transactions.schemas import (
@@ -34,6 +35,7 @@ __all__ = [
     "TransactionQuery",
     "WriteWatch",
     "attachments_router",
+    "delete_all_receipts",
     "export_transactions",
     "find_page",
     "has_transactions",

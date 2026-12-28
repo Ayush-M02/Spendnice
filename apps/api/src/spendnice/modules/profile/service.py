@@ -66,7 +66,7 @@ async def replace_photo(
     async with received_file(body, max_bytes=MAX_PROFILE_PHOTO_BYTES) as file:
         photo = await asyncio.to_thread(prepare_photo, file)
     # A new key every time, so a cached old photo can never stand in for this one.
-    key = f"profile-photos/{user_id}/{uuid.uuid4()}"
+    key = f"{photos_prefix(user_id)}{uuid.uuid4()}"
     await storage.put_private(key, io.BytesIO(photo), content_type=PHOTO_CONTENT_TYPE)
     async with session.begin():
         old_key = await repository.swap_photo(session, user_id, key)
@@ -75,6 +75,16 @@ async def replace_photo(
     log.info("profile.photo_changed")
     await delete_unused(storage, old_key, event="profile.old_photo_not_deleted")
     return details
+
+
+def photos_prefix(user_id: uuid.UUID) -> str:
+    """Where the user's photos are stored: every key starts with this."""
+    return f"profile-photos/{user_id}/"
+
+
+async def delete_all_photos(storage: Storage, user_id: uuid.UUID) -> int:
+    """Delete every photo file of a deleted account, including one still uploading."""
+    return await storage.delete_prefix(photos_prefix(user_id))
 
 
 async def remove_photo(session: AsyncSession, storage: Storage, user_id: uuid.UUID) -> None:

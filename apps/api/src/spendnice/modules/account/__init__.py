@@ -1,4 +1,4 @@
-"""Use cases that span auth, profile and preferences. Those modules must not import this one."""
+"""Use cases that span auth, profile, preferences and transactions. None may import this one."""
 
 from spendnice.modules.account.router import router
 from spendnice.modules.account.service import create_account

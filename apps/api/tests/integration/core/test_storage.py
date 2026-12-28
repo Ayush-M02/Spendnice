@@ -32,6 +32,20 @@ async def test_stores_streams_and_deletes(storage: Storage) -> None:
         await read(storage, KEY)
 
 
+async def test_deletes_everything_under_a_prefix_and_nothing_beside_it(storage: Storage) -> None:
+    keys = [f"attachments/p1/{n}" for n in range(3)]
+    neighbour = "attachments/p10/file"
+    for key in [*keys, neighbour]:
+        await storage.put_private(key, io.BytesIO(b"x"), content_type="image/png")
+    assert await storage.delete_prefix("attachments/p1/") == 3
+    assert await storage.delete_prefix("attachments/p1/") == 0
+    assert await read(storage, neighbour) == b"x"
+    # Without the slash, p1 would also take p10's files.
+    with pytest.raises(ValueError, match="end with /"):
+        await storage.delete_prefix("attachments/p1")
+    await storage.delete(neighbour)
+
+
 async def test_objects_are_private_except_through_a_signed_url(
     storage: Storage, settings: Settings
 ) -> None:

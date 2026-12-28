@@ -1,6 +1,6 @@
-"""Sign-up and who am I. Under /auth because that is what they are to callers."""
+"""Sign-up, who am I and deleting the account. Under /auth: that is what they are to callers."""
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.responses import RedirectResponse
 
 from spendnice.core.audit import Client
@@ -11,12 +11,14 @@ from spendnice.core.logging import get_logger
 from spendnice.core.rate_limit import Limit, Limiter, RateLimit, by_ip
 from spendnice.core.tasks import Queue
 from spendnice.modules.account import service
-from spendnice.modules.account.schemas import Me, SignUpRequest
+from spendnice.modules.account.deletion import delete_account
+from spendnice.modules.account.schemas import DeleteAccountRequest, Me, SignUpRequest
 from spendnice.modules.auth import (
     GOOGLE_FLOW_COOKIE,
     CheckEmail,
     CurrentUser,
     clear_google_flow_cookie,
+    clear_session_cookie,
     read_google_flow,
     read_session_cookie,
     set_session_cookie,
@@ -60,6 +62,21 @@ async def sign_up(
 async def me(user: CurrentUser, session: DbSession) -> Me:
     """Return the signed-in user."""
     return await service.describe_me(session, user)
+
+
+@router.delete("/me", operation_id="auth_delete_me", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_me(
+    body: DeleteAccountRequest,
+    response: Response,
+    user: CurrentUser,
+    session: DbSession,
+    limiter: Limiter,
+    queue: Queue,
+    client: Client,
+) -> None:
+    """Delete the account and all its data, after checking the password. Signs out everywhere."""
+    await delete_account(session, user, body, limiter=limiter, queue=queue, client=client)
+    clear_session_cookie(response)
 
 
 @router.get(

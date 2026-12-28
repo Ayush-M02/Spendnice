@@ -43,6 +43,7 @@ Build in this order. Launch comes after M6; M5 moved after launch. Each mileston
 
 ## M6 — Hardening and launch
 - Export my data and Delete my account (re-auth); audit review.
+- Built in five PRs: account data API, export and delete (28 Dec 2026); Settings UI for both; security and audit review with malicious-file tests and the load test; Sentry, alerts and the privacy notice; deploy, backups and a restore test.
 - Security review (`SECURITY.md` §14), malicious-file tests for receipts and profile photos, load test Wallet queries with 5 years of data (this decides whether totals need a rollup table or cache, `ARCHITECTURE.md` §10).
 - Sentry, alerts, backups and restore test, production deploy with a migration release step, privacy notice.
 
@@ -51,7 +52,7 @@ Build in this order. Launch comes after M6; M5 moved after launch. Each mileston
 - Mobile app in `apps/mobile/` (React Native with Expo) on the same API. Agree its sign-in design first (`SECURITY.md` §2).
 
 ## M5 — Statement import (after launch)
-- Moved after launch (28 Dec 2026): the launch version shows **Upload file** as Coming soon (PRODUCT_SPEC.md §5.2). It keeps the name M5, which code and docs refer to; the nullable description columns, `merchants.py` and the `bank_upload` source wait for it.
+- Moved after launch (28 Dec 2026): the launch version shows **Upload file** as Coming soon (PRODUCT_SPEC.md §5.2). It keeps the name M5, which code and docs refer to; the nullable description columns, `merchants.py` and the `bank_upload` source wait for it. Once imports keep the bank's text, Export my data must include it.
 - API: upload route (streamed byte cap, magic bytes), storage, imports and import_rows, `imports.extract` task with timeouts and limits, parsers (CSV, XLSX, XLS, PDF with password), generic adapter then HDFC, ICICI, SBI; type classification, categorisation rules, dedupe, skip rows before 01 Sep 2026, review edits, commit, cancel, periodic purges.
 - Web: upload dropzone, password prompt, progress steps (polling), review table, all error states.
 

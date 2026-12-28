@@ -7,7 +7,7 @@ Spendnice holds bank statements and spending history: treat every byte as sensit
 1. **Deny by default.** Every API route needs a session unless it is on the short public list (sign-up, sign-in, sign-out, verify email and its resend and renew routes, forgot/reset password, health, config). Routers get `CurrentUser` as a router-level dependency.
 2. **Never trust the client.** Re-validate everything in the API: ids, types, sizes, file contents, ownership. The web's validation is only for a better experience.
 3. **Least data.** Collect only what a feature needs; delete statements after extraction; never store full account or card numbers.
-4. **Least privilege.** The API's DB role cannot change the schema; Alembic runs with a separate migration role. Storage credentials can only touch the Spendnice bucket.
+4. **Least privilege.** The API's DB role cannot change the schema; Alembic runs with a separate migration role. Storage credentials can only touch the Spendnice bucket, and need to list it as well as read, write and delete: deleting an account deletes everything under its folders.
 5. **Defence in depth.** Pydantic validation + ownership checks + DB constraints + headers + rate limits.
 6. **Fail closed.** On any doubt (unknown file type, failed check, missing session), refuse and log.
 
@@ -124,7 +124,7 @@ Exceeding a limit raises `RateLimitError` (429 with `Retry-After`) and logs `war
 ## 10. Data protection and privacy (DPDP Act 2023)
 
 - Plain-language privacy notice and consent at sign-up. Record when each user accepted the Terms and Privacy Policy.
-- **Export my data** (JSON + CSV) and **Delete my account** in Settings; deletion completes within 24 h, including storage objects.
+- **Export my data** (a ZIP of JSON and CSV; receipts and the photo are listed, not included) and **Delete my account** in Settings, both after the password. Deletion removes the rows at once; the files under `attachments/{user_id}/` and `profile-photos/{user_id}/` go in a job that retries, and a daily sweep repeats it for accounts deleted in the last two days, so files are gone within 24 h. The audit trail keeps only the deleted account's id, for one year.
 - Database and storage in an India region where possible; TLS 1.2+ in transit; encryption at rest.
 - No third-party analytics or ad trackers on signed-in pages. Any future analytics must not receive amounts, descriptions or emails.
 - Backups encrypted, kept 30 days, restore tested quarterly.

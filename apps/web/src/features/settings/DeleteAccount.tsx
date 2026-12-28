@@ -65,8 +65,8 @@ function DeleteAccountForm({ onClose }: { onClose: () => void }) {
         every device. It can’t be undone.
       </Banner>
       <p className="text-ink-2">
-        Want a copy first? Use Export my data. You can sign up again with the same email later, as a
-        new account.
+        Want a copy first? Use Export my data. Security records stay for a year, without your email.
+        You can sign up again with the same email later, as a new account.
       </p>
       {deletion.problem && <Banner variant="error">{deletion.problem.message}</Banner>}
       <PasswordField

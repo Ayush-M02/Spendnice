@@ -40,11 +40,13 @@ test('my data can be exported, then the account deleted for good', async ({ page
   });
 
   await test.step('delete the account, even when the live signal arrives first', async () => {
-    // Holds the answer back, so the signal that the account changed comes before it.
+    // Holds the answer back, so that the live signal alone has to take the page to sign-in.
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
     await page.route('**/api/v1/auth/me', async (route) => {
       if (route.request().method() !== 'DELETE') return route.fallback();
       const response = await route.fetch();
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      await released;
       return route.fulfill({ response });
     });
     await page.getByRole('button', { name: 'Delete account' }).click();
@@ -53,6 +55,7 @@ test('my data can be exported, then the account deleted for good', async ({ page
     await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
     await dialog.getByRole('button', { name: 'Delete my account' }).click();
     await expect(page).toHaveURL('/sign-in');
+    release();
     await expect(toast(page, 'Your account has been deleted.')).toBeVisible();
     // That one toast and nothing else, such as an error from the session ending first.
     await expect(

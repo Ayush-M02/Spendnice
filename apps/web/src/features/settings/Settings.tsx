@@ -107,7 +107,7 @@ export function Settings({ user, preferences }: SettingsProps) {
         <SettingsRow
           icon={<Trash2 />}
           title="Delete my account"
-          description="Deletes all your data for good"
+          description="Deletes your account and data for good"
         >
           <DeleteAccount email={user.email} hasPassword={hasPassword} />
         </SettingsRow>

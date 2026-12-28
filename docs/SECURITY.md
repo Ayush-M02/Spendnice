@@ -94,7 +94,8 @@ Two kinds: **statements** (PDF, CSV, XLS, XLSX ≤ 10 MB) and **attachments** (J
 | Google sign-in | 30 per 15 min per IP, for the start and the callback each |
 | Statement upload | 10 per hour per user, 1 in progress at a time |
 | Attachment upload | 60 per hour per user |
-| Export | 10 per hour per user |
+| Export (the list's CSV and Export my data, together) | 10 per hour per user |
+| Delete my account | 5 per 15 min per user |
 | Live sync connections | 60 per minute per user, and 10 open at once per user in each API process |
 | Other writes | 120 per minute per user (`WriteLimit` from `modules/auth`) |
 

@@ -7,7 +7,7 @@ Five years cannot be entered today, because nothing is allowed before 01 Sep 202
 process here moves the clock to 31 Aug 2031 with time-machine, a dev dependency, and the data
 runs from Sep 2026 to Aug 2031, as it will for someone who joined at launch.
 
-    python -m tests.load.wallet_load seed      # users, transactions and sessions
+    python -m tests.load.wallet_load seed      # users, transactions, sessions: spendnice_load only
     python -m tests.load.wallet_load serve     # the API on 127.0.0.1:8100, one process
     python -m tests.load.wallet_load drive     # the requests, then the results
 """
@@ -26,6 +26,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 import time_machine
@@ -44,7 +45,7 @@ from spendnice.scripts.seed_demo import demo_transactions
 # 31 Aug 2031, midday in India: five years after launch.
 NOW = datetime(2031, 8, 31, 6, 30, tzinfo=UTC)
 TODAY = NOW.date()
-# A heavy user adds about 160 transactions a month; an ordinary one about 27.
+# A heavy user adds about 150 transactions a month, 9,000 in five years; an ordinary one 25.
 HEAVY_USERS, HEAVY_COPIES = 10, 6
 ORDINARY_USERS = 190
 DELETED_SHARE = 0.03
@@ -76,10 +77,22 @@ def percentile(values: list[float], share: float) -> float:
     return values[min(len(values) - 1, int(share * len(values)))]
 
 
+# run.sh makes this database and drops it afterwards.
+LOAD_DATABASE = "spendnice_load"
+
+
 def refuse_unless_local() -> None:
+    """Exit unless this is the throwaway database on a development machine.
+
+    Seeding adds 376,000 rows and marks 3% of every transaction deleted, so it must never
+    meet the local database with the demo account, let alone a real one.
+    """
     settings = get_settings()
     if settings.env is not Environment.LOCAL:
         sys.exit(f"The load test is for a local throwaway database only, not {settings.env}.")
+    database = urlsplit(str(settings.database_url)).path.lstrip("/")
+    if database != LOAD_DATABASE:
+        sys.exit(f"The load test runs only on {LOAD_DATABASE}, not {database}: use make load-test.")
 
 
 def _copies(copies: int, rng: random.Random) -> list[NewTransaction]:

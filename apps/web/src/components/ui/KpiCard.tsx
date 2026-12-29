@@ -10,11 +10,14 @@ interface KpiCardProps {
   value: string;
   /** The hero number of the screen (`figure-xl`), or an ordinary KPI (`figure`). */
   hero?: boolean;
-  /** `expense` shows the value in red, such as an amount over budget. */
-  tone?: 'expense';
+  /** `expense` shows the value in red, such as an amount over budget; `muted` greys a figure
+   * that has nothing behind it yet. */
+  tone?: 'expense' | 'muted';
   /** Under the value: a change, a bar, a legend. */
   children?: ReactNode;
 }
+
+const TONES = { expense: 'text-expense', muted: 'text-ink-3' } as const;
 
 /** A labelled figure with its explanation. The parent gives it a card or a band to sit in. */
 export function KpiCard({ label, explanation, value, hero = false, tone, children }: KpiCardProps) {
@@ -25,7 +28,7 @@ export function KpiCard({ label, explanation, value, hero = false, tone, childre
         <InfoTip label={`About ${label}`}>{explanation}</InfoTip>
       </div>
       <p
-        className={`tabular-nums ${hero ? 'text-figure-xl' : 'text-figure'} ${tone === 'expense' ? 'text-expense' : ''} break-words`}
+        className={`tabular-nums ${hero ? 'text-figure-xl' : 'text-figure'} ${tone ? TONES[tone] : ''} break-words`}
       >
         {value}
       </p>

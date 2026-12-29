@@ -27,6 +27,7 @@ export function AccountMenu({ fullName, photoUrl }: AccountMenuProps) {
       <Menu
         side="right"
         align="end"
+        width="narrow"
         trigger={
           <button ref={button} type="button" title={fullName} className={sidebarItemClass}>
             <span className={sidebarIconClass}>

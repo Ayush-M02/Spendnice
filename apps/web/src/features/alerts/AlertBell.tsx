@@ -53,7 +53,7 @@ export function AlertBell() {
           sideOffset={8}
           collisionPadding={8}
           aria-label="Budget alerts"
-          className={`${popoverClass} w-80 max-w-[calc(100vw-1rem)]`}
+          className={`${popoverClass} w-80`}
         >
           <p className="px-3 pt-2 text-body-strong">Budget alerts</p>
           {alerts.isPending ? (

@@ -21,15 +21,26 @@ beforeEach(() => {
 });
 
 it('marks the open page, and remembers a collapsed sidebar', async () => {
-  render(<Sidebar fullName="Ananya Iyer" photoUrl={null} initiallyCollapsed={false} />);
+  render(<Sidebar initiallyCollapsed={false} account={<button type="button">Account</button>} />);
   expect(screen.getByRole('link', { name: 'Wallet View' })).toHaveAttribute('aria-current', 'page');
   expect(screen.getByRole('link', { name: 'Budget' })).not.toHaveAttribute('aria-current');
 
-  await userEvent.click(screen.getByRole('button', { name: 'Collapse' }));
+  // Beside the logo, at the top.
+  const collapse = screen.getByRole('button', { name: 'Collapse sidebar' });
+  expect(collapse.previousElementSibling).toHaveAttribute('href', '/wallet');
+  await userEvent.click(collapse);
   expect(document.cookie).toContain('sn_sidebar=collapsed');
-  expect(screen.getByRole('link', { name: /^Profile:\s*Ananya Iyer$/ })).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
   expect(document.cookie).toContain('sn_sidebar=open');
+});
+
+it('puts the account under Settings, which Profile counts as', () => {
+  path.name = '/profile';
+  render(<Sidebar initiallyCollapsed={false} account={<button type="button">Account</button>} />);
+  const settings = screen.getByRole('link', { name: 'Settings' });
+  expect(settings).toHaveAttribute('aria-current', 'page');
+  expect(settings.nextElementSibling).toHaveTextContent('Account');
+  expect(screen.queryByRole('link', { name: /Profile/ })).not.toBeInTheDocument();
 });
 
 it('keeps Settings and Profile under More on phones', async () => {

@@ -1,35 +1,31 @@
 'use client';
 
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 
-import { Avatar } from '@/components/ui/Avatar';
 import { Logo } from '@/components/ui/Logo';
 import { rememberChoice } from '@/lib/cookies';
 import { SIDEBAR_COOKIE } from '@/lib/sidebar';
 
-import { isOpen, MAIN_PAGES, PERSONAL_PAGES } from './navigation';
-
-const itemClass =
-  'flex min-h-11 w-full items-center gap-3 rounded-pill px-3.5 font-medium text-ink-2 hover:bg-hover aria-[current=page]:bg-brand-weak aria-[current=page]:font-semibold aria-[current=page]:text-brand';
-// Hidden from sight, but not from screen readers, while only icons show.
-const labelClass = 'sr-only lg:group-data-[collapsed=false]/sidebar:not-sr-only';
+import { isOpen, MAIN_PAGES } from './navigation';
+import { sidebarIconClass, sidebarItemClass, sidebarLabelClass } from './sidebarStyles';
 
 interface SidebarProps {
-  fullName: string;
-  photoUrl: string | null;
   initiallyCollapsed: boolean;
   /** Drawn on the Budget link's icon, such as how many alerts need attention. */
   budgetBadge?: ReactNode;
+  /** The account at the foot, under Settings: a menu with Log out. */
+  account: ReactNode;
 }
 
 /** Navigation from tablets up. Tablets always get icons only; desktops can choose. */
-export function Sidebar({ fullName, photoUrl, initiallyCollapsed, budgetBadge }: SidebarProps) {
+export function Sidebar({ initiallyCollapsed, budgetBadge, account }: SidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(initiallyCollapsed);
   const CollapseIcon = isCollapsed ? PanelLeftOpen : PanelLeftClose;
+  const pathname = usePathname();
 
   function toggle() {
     setIsCollapsed(!isCollapsed);
@@ -41,82 +37,77 @@ export function Sidebar({ fullName, photoUrl, initiallyCollapsed, budgetBadge }:
       data-collapsed={isCollapsed}
       className="group/sidebar sticky top-0 hidden h-dvh w-18 shrink-0 flex-col gap-1 overflow-y-auto border-r border-line bg-surface px-3 py-4 md:flex lg:data-[collapsed=false]:w-61"
     >
-      <Link href="/wallet" className="mb-4 rounded-sm px-1">
-        <Logo wordmarkClassName="hidden lg:group-data-[collapsed=false]/sidebar:inline" />
-      </Link>
+      {/* The logo, and beside it the button that collapses the sidebar. Collapsed on a desktop,
+          the button takes the logo's place; tablets always show icons, so have no button. */}
+      <div className="mb-4 flex min-h-11 items-center gap-1">
+        <Link
+          href="/wallet"
+          className="rounded-sm px-1 lg:group-data-[collapsed=true]/sidebar:hidden"
+        >
+          <Logo wordmarkClassName="hidden lg:group-data-[collapsed=false]/sidebar:inline" />
+        </Link>
+        <button
+          type="button"
+          aria-expanded={!isCollapsed}
+          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          onClick={toggle}
+          className="ml-auto grid size-11 shrink-0 place-items-center rounded-pill text-ink-2 hover:bg-hover max-lg:hidden lg:group-data-[collapsed=true]/sidebar:mx-auto"
+        >
+          <CollapseIcon aria-hidden className="size-5" />
+        </button>
+      </div>
       <nav aria-label="Main" className="flex grow flex-col gap-1">
         {MAIN_PAGES.map(({ href, label, icon: Icon }) => (
           <SidebarLink
             key={href}
             href={href}
             title={label}
+            isCurrent={isOpen(href, pathname)}
             icon={<Icon aria-hidden />}
             badge={href === '/budget' ? budgetBadge : undefined}
           >
             {label}
           </SidebarLink>
         ))}
-        <button
-          type="button"
-          aria-expanded={!isCollapsed}
-          title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          onClick={toggle}
-          className={`${itemClass} mt-auto max-lg:hidden`}
+        <hr className="mx-1 mt-auto mb-2 border-line" />
+        {/* Profile opens from Settings, so it counts as Settings here. */}
+        <SidebarLink
+          href="/settings"
+          title="Settings"
+          isCurrent={isOpen('/settings', pathname) || isOpen('/profile', pathname)}
+          icon={<Settings aria-hidden />}
         >
-          <CollapseIcon aria-hidden className="size-5 shrink-0" />
-          <span className={labelClass}>{isCollapsed ? 'Expand sidebar' : 'Collapse'}</span>
-        </button>
-        <hr className="mx-1 my-2 border-line max-lg:mt-auto" />
-        {PERSONAL_PAGES.map(({ href, label, icon: Icon }) => (
-          <SidebarLink
-            key={href}
-            href={href}
-            title={label}
-            icon={
-              href === '/profile' ? (
-                <Avatar fullName={fullName} photoUrl={photoUrl} size="sm" />
-              ) : (
-                <Icon aria-hidden />
-              )
-            }
-          >
-            {href === '/profile' ? (
-              <>
-                <span className="sr-only">Profile: </span>
-                {fullName}
-              </>
-            ) : (
-              label
-            )}
-          </SidebarLink>
-        ))}
+          Settings
+        </SidebarLink>
+        {account}
       </nav>
     </aside>
   );
 }
 
 interface SidebarLinkProps {
-  href: (typeof MAIN_PAGES | typeof PERSONAL_PAGES)[number]['href'];
+  href: (typeof MAIN_PAGES)[number]['href'] | '/settings';
   title: string;
+  isCurrent: boolean;
   icon: ReactNode;
   badge?: ReactNode;
   children: ReactNode;
 }
 
-function SidebarLink({ href, title, icon, badge, children }: SidebarLinkProps) {
-  const isCurrent = isOpen(href, usePathname());
+function SidebarLink({ href, title, isCurrent, icon, badge, children }: SidebarLinkProps) {
   return (
     <Link
       href={href}
       title={title}
       aria-current={isCurrent ? 'page' : undefined}
-      className={itemClass}
+      className={sidebarItemClass}
     >
-      <span className="relative -mx-1.5 grid size-8 shrink-0 place-items-center [&>svg]:size-5">
+      <span className={sidebarIconClass}>
         {icon}
         {badge}
       </span>
-      <span className={`min-w-0 ${labelClass}`}>
+      <span className={`min-w-0 ${sidebarLabelClass}`}>
         <span className="block truncate">{children}</span>
       </span>
     </Link>

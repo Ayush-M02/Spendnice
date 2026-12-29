@@ -4,11 +4,13 @@ import {
   IndianRupee,
   KeyRound,
   LogOut as LogOutIcon,
+  UserRound,
   Mail,
   Trash2,
 } from 'lucide-react';
 
 import type { Me, PreferencesDetails } from '@/api';
+import { ButtonLink } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { formatDate } from '@/lib/format';
 
@@ -36,7 +38,16 @@ export function Settings({ user, preferences }: SettingsProps) {
       <SettingsSection title="Appearance" description="Choose how Spendnice looks.">
         <ThemePicker savedTheme={preferences.theme} />
       </SettingsSection>
-      <SettingsSection title="Account" description="Password and email preferences.">
+      <SettingsSection title="Account" description="Your profile, password and email preferences.">
+        <SettingsRow
+          icon={<UserRound />}
+          title="Profile"
+          description="Your photo, name and household details"
+        >
+          <ButtonLink href="/profile" variant="secondary" size="sm">
+            Open
+          </ButtonLink>
+        </SettingsRow>
         <SettingsRow
           icon={<KeyRound />}
           title="Password"

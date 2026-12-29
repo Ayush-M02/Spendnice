@@ -10,15 +10,19 @@ export const popoverClass =
 interface MenuProps {
   trigger: ReactNode;
   children: ReactNode;
+  /** Where the panel opens beside the trigger: under it unless told otherwise. */
+  side?: 'bottom' | 'top' | 'right';
+  align?: 'start' | 'end';
 }
 
-export function Menu({ trigger, children }: MenuProps) {
+export function Menu({ trigger, children, side = 'bottom', align = 'end' }: MenuProps) {
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
-          align="end"
+          side={side}
+          align={align}
           sideOffset={8}
           collisionPadding={8}
           className={popoverClass}
@@ -35,7 +39,7 @@ interface MenuItemProps {
   title: string;
   /** Beside the title, such as a "Coming soon" chip. */
   badge?: ReactNode;
-  description: string;
+  description?: string;
   onSelect: () => void;
 }
 
@@ -51,7 +55,7 @@ export function MenuItem({ icon, title, badge, description, onSelect }: MenuItem
           {title}
           {badge}
         </span>
-        <span className="block text-small text-ink-2">{description}</span>
+        {description && <span className="block text-small text-ink-2">{description}</span>}
       </span>
     </DropdownMenu.Item>
   );

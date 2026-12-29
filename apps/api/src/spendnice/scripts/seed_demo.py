@@ -91,7 +91,7 @@ def demo_transactions(today: dt.date) -> list[NewTransaction]:
             type=kind,
             category_id=category,
             amount_paise=rupees * 100,
-            payment_method=method,
+            payment_method=None if kind is TransactionType.INCOME else method,
         )
         for day, kind, category, rupees, method in rows
         if day <= today

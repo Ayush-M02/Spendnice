@@ -115,9 +115,9 @@ def _csv_text(rows: list[TransactionDetails]) -> str:
 def _row(transaction: TransactionDetails) -> tuple[object, ...]:
     return (
         format_date(transaction.date),
-        CATEGORIES_BY_ID[transaction.category_id].name,
+        transaction.other_name or CATEGORIES_BY_ID[transaction.category_id].name,
         _TYPES[transaction.type],
-        _PAYMENT_METHODS[transaction.payment_method],
+        _PAYMENT_METHODS[transaction.payment_method] if transaction.payment_method else "",
         _signed_rupees(transaction),
         _SOURCES[transaction.source],
     )

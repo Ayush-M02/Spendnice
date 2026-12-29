@@ -19,7 +19,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from spendnice.core.limits import MAX_DESCRIPTION_CHARS
+from spendnice.core.limits import MAX_DESCRIPTION_CHARS, MAX_OTHER_NAME_CHARS
 from spendnice.db.base import Base, Timestamps, UuidPrimaryKey, pg_enum
 from spendnice.modules.categories import TransactionType
 
@@ -45,6 +45,14 @@ class Transaction(UuidPrimaryKey, Timestamps, Base):
         # The same limits as core/limits.py: MAX_TRANSACTION_PAISE, EARLIEST_TRANSACTION_DATE.
         CheckConstraint("amount_paise > 0 AND amount_paise <= 1000000000", name="amount_in_range"),
         CheckConstraint("date >= '2026-09-01'", name="date_not_too_early"),
+        # Money coming in has no payment method; money going out always has one.
+        CheckConstraint(
+            "(type = 'income') = (payment_method IS NULL)", name="payment_method_unless_income"
+        ),
+        # The same ids as NAMED_CATEGORY_IDS in categories/registry.py.
+        CheckConstraint(
+            "other_name IS NULL OR category_id IN ('oth', 'oinc')", name="only_others_have_names"
+        ),
         Index(
             "ix_transactions_user_id_date_live",
             "user_id",
@@ -71,7 +79,13 @@ class Transaction(UuidPrimaryKey, Timestamps, Base):
     type: Mapped[TransactionType] = mapped_column(pg_enum(TransactionType, "transaction_type"))
     category_id: Mapped[str] = mapped_column(Text)
     amount_paise: Mapped[int] = mapped_column(BigInteger)
-    payment_method: Mapped[PaymentMethod] = mapped_column(pg_enum(PaymentMethod, "payment_method"))
+    # None for income.
+    payment_method: Mapped[PaymentMethod | None] = mapped_column(
+        pg_enum(PaymentMethod, "payment_method")
+    )
+    # What an Others or Other income transaction was for, typed by the person and shown in
+    # place of the category's name.
+    other_name: Mapped[str | None] = mapped_column(String(MAX_OTHER_NAME_CHARS))
     source: Mapped[Source] = mapped_column(pg_enum(Source, "transaction_source"))
     deleted_at: Mapped[dt.datetime | None]
     # Loaded with every query, so a list can say which rows have a receipt.

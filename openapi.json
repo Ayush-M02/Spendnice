@@ -3248,6 +3248,12 @@
           "is_essential": {
             "type": "boolean",
             "title": "Is Essential"
+          },
+          "takes_name": {
+            "type": "boolean",
+            "title": "Takes Name",
+            "description": "A transaction in it may have a name of its own, typed by the person.",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -3257,7 +3263,8 @@
           "type",
           "color_token",
           "icon",
-          "is_essential"
+          "is_essential",
+          "takes_name"
         ],
         "title": "CategoryDetails"
       },
@@ -3626,6 +3633,9 @@
           "Amount must be more than ₹0.",
           "That looks too large. Check the amount.",
           "Choose a category.",
+          "Use 40 characters or fewer.",
+          "Only Others and Other income take a name.",
+          "Choose a payment method.",
           "Pick a date.",
           "Date can't be in the future.",
           "Date is too far back.",
@@ -3653,6 +3663,9 @@
           "AMOUNT_NOT_POSITIVE",
           "AMOUNT_TOO_LARGE",
           "CATEGORY_MISSING",
+          "OTHER_NAME_TOO_LONG",
+          "OTHER_NAME_NOT_ALLOWED",
+          "PAYMENT_METHOD_MISSING",
           "DATE_MISSING",
           "DATE_IN_FUTURE",
           "DATE_TOO_EARLY",
@@ -4060,6 +4073,10 @@
           "check_email",
           "sign_in"
         ]
+      },
+      "OtherName": {
+        "type": "string",
+        "maxLength": 40
       },
       "OverallBudgetUpdate": {
         "properties": {
@@ -4628,8 +4645,24 @@
             "$ref": "#/components/schemas/TransactionDate"
           },
           "payment_method": {
-            "$ref": "#/components/schemas/PaymentMethod",
-            "default": "upi"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "other_name": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OtherName"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -4669,7 +4702,25 @@
             "title": "Amount Paise"
           },
           "payment_method": {
-            "$ref": "#/components/schemas/PaymentMethod"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "other_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Name"
           },
           "source": {
             "$ref": "#/components/schemas/Source"
@@ -4693,6 +4744,7 @@
           "category_id",
           "amount_paise",
           "payment_method",
+          "other_name",
           "source",
           "attachment"
         ],
@@ -4753,7 +4805,25 @@
             "title": "Amount Paise"
           },
           "payment_method": {
-            "$ref": "#/components/schemas/PaymentMethod"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "other_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Name"
           },
           "source": {
             "$ref": "#/components/schemas/Source"
@@ -4794,6 +4864,7 @@
           "category_id",
           "amount_paise",
           "payment_method",
+          "other_name",
           "source",
           "attachment",
           "breaches",
@@ -4846,6 +4917,16 @@
           },
           "payment_method": {
             "$ref": "#/components/schemas/PaymentMethod"
+          },
+          "other_name": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OtherName"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,

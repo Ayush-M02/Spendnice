@@ -67,3 +67,6 @@ CATEGORIES: Final = tuple(
     for order, (id_, name, kind, icon, essential) in enumerate(_ROWS, start=1)
 )
 CATEGORIES_BY_ID: Final = {category.id: category for category in CATEGORIES}
+# A transaction in one of these may carry a name the person typed, shown in place of the
+# category's (PRODUCT_SPEC.md §5.1). Budgets and charts still count it here.
+NAMED_CATEGORY_IDS: Final = frozenset({"oth", "oinc"})

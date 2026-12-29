@@ -20,6 +20,7 @@ async def test_lists_every_category_in_registry_order(
     assert response.status_code == 200
     expected = [
         {key: value for key, value in asdict(category).items() if key != "sort_order"}
+        | {"takes_name": category.id in {"oth", "oinc"}}
         for category in CATEGORIES
     ]
     assert response.json() == expected
@@ -30,6 +31,7 @@ async def test_lists_every_category_in_registry_order(
         "color_token": "cat-rent",
         "icon": "house",
         "is_essential": True,
+        "takes_name": False,
     }
 
 

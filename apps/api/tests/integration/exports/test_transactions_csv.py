@@ -50,7 +50,7 @@ async def test_exports_every_matching_transaction(
     assert rows_of(response.text) == [
         ["Date", "Category", "Type", "Payment method", "Amount", "Source"],
         ["11 Dec 2026", "Food & Dining", "Expense", "Credit card", "-1234.50", "Manual"],
-        ["01 Dec 2026", "Salary", "Income", "Net banking", "60000.00", "Manual"],
+        ["01 Dec 2026", "Salary", "Income", "", "60000.00", "Manual"],
     ]
 
 

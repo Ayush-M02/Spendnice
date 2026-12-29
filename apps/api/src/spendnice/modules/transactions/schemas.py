@@ -17,7 +17,7 @@ from pydantic import (
 from spendnice.core.errors import FieldMessage
 from spendnice.core.limits import MAX_PAGE_SIZE, TRANSACTIONS_PAGE_SIZE
 from spendnice.core.urls import API_PREFIX
-from spendnice.core.validators import RupeeAmount, TransactionDate, unset
+from spendnice.core.validators import OtherName, RupeeAmount, TransactionDate, unset
 from spendnice.modules.categories import TransactionType
 from spendnice.modules.transactions.models import PaymentMethod, Source
 
@@ -36,7 +36,10 @@ class TransactionCreate(BaseModel):
     amount: RupeeAmount
     category_id: CategoryId
     date: TransactionDate
-    payment_method: PaymentMethod = PaymentMethod.UPI
+    # Expenses only; an expense without one is UPI. Income has none, so it is ignored there.
+    payment_method: PaymentMethod | None = None
+    # For Others and Other income only.
+    other_name: OtherName | None = None
 
 
 class TransactionUpdate(BaseModel):
@@ -48,7 +51,10 @@ class TransactionUpdate(BaseModel):
     amount: RupeeAmount = unset()
     category_id: CategoryId = unset()
     date: TransactionDate = unset()
+    # Ignored when the transaction is or becomes income, which has none.
     payment_method: PaymentMethod = unset()
+    # Null or empty removes it. Moving to a category without names removes it too.
+    other_name: OtherName | None = None
 
 
 class AttachmentDetails(BaseModel):
@@ -74,7 +80,10 @@ class TransactionDetails(BaseModel):
     category_id: str
     # Always positive; the type gives the sign.
     amount_paise: int
-    payment_method: PaymentMethod
+    # None for income.
+    payment_method: PaymentMethod | None
+    # What an Others or Other income transaction was for, shown in place of the category.
+    other_name: str | None
     source: Source
     # The receipt or bill, if one was added.
     attachment: AttachmentDetails | None

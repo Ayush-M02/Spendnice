@@ -35,7 +35,7 @@ export function Sidebar({ initiallyCollapsed, budgetBadge, account }: SidebarPro
   return (
     <aside
       data-collapsed={isCollapsed}
-      className="group/sidebar sticky top-0 hidden h-dvh w-18 shrink-0 flex-col gap-1 overflow-y-auto border-r border-line bg-surface px-3 py-4 md:flex lg:data-[collapsed=false]:w-61"
+      className="group/sidebar sticky top-0 hidden h-dvh w-18 shrink-0 flex-col gap-1 overflow-y-auto border-r border-line bg-surface px-3 py-4 md:flex lg:data-[collapsed=false]:w-68"
     >
       {/* The logo, and beside it the button that collapses the sidebar. Collapsed on a desktop,
           the button takes the logo's place; tablets always show icons, so have no button. */}

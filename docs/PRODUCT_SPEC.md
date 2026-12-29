@@ -22,7 +22,7 @@ Spendnice helps a young earner in India see where their money goes and stay with
 
 ## 3. Navigation and app shell
 
-- **Desktop:** collapsible left sidebar with **Wallet View** and **Budget** at the top; **Settings** and **Profile** at the bottom. Top bar: page title, **Add transaction** button (opens menu), budget alert **bell** with count, theme toggle.
+- **Desktop:** collapsible left sidebar: the logo with the collapse button beside it (collapsed, the button takes the logo's place; tablets show icons only and have no button), **Wallet View** and **Budget** at the top; **Settings** and the account (photo and name) at the bottom. The account opens a menu with only **Log out** (confirm); it does not open a page. Profile opens from Settings, and the sidebar marks Settings while it is open. Top bar: page title, **Add transaction** button (opens menu), budget alert **bell** with count, theme toggle. No avatar in the top bar.
 - **Phone (< 768px):** bottom tab bar with Wallet View, Budget, More (Settings, Profile). Top bar has a round **+** button for Add transaction and the bell.
 - The Budget nav item shows a badge when there are non-ok alerts and alerts are on.
 
@@ -50,7 +50,7 @@ Under Available balance: a thin bar split into spent / saved / available.
 - Donut of expenses by category for the period, slices in category colours with white category icons inside slices that are large enough.
 - No list of categories beside the chart: a slice's category name and amount appear in the hole only while it is pointed at (or focused with the keyboard). Otherwise the hole shows total spending.
 - Click, tap or Enter on a slice selects it and shows a detail panel: category name, amount, share of spend, change vs previous period, and its newest transactions in the period (date, payment method and amount). **See all N in history** opens the Transactions card below, filtered to that category.
-- Legend lists categories with amounts. Empty state when no expenses in the period.
+- Legend lists categories with amounts. With no expenses in the period, the donut's place shows a grey ring with ₹0 and "No spending yet".
 
 ### 4.4 Emergency fund calculator (compact)
 - Exactly **4 inputs** and the result, no explanatory text:
@@ -69,7 +69,7 @@ Under Available balance: a thin bar split into spent / saved / available.
 - **Export** downloads CSV of the current filters (columns: Date, Category, Type, Payment method, Amount, Source; Account joins them when accounts arrive after M2). Dates as `11 Dec 2026`; amounts in rupees, negative for expenses. Excel and PDF are later.
 
 ### 4.6 Empty state (new user)
-"Let's build your money picture" with an **Add a transaction** button and 3 steps: add your transactions, set a monthly budget, check your emergency fund cover. **Upload a statement** joins it when statement import arrives (after launch).
+The page keeps its usual layout: the period filter on the current month, the KPIs at ₹0, the donut as a grey ring, the emergency fund card and an empty Transactions card. The subtitle says "Add your first transaction with Add transaction, and these fill in." (Before 29 Dec 2026 a "Let's build your money picture" card stood in their place.)
 
 ## 5. Add transaction
 
@@ -85,13 +85,14 @@ Each opens a wide dialog with two tabs (Manual entry | Upload file).
 | Type | Expense (default) or Income, segmented | |
 | Amount | Required, > ₹0, ≤ ₹1,00,00,000, max 2 decimals | "Enter an amount." / "Amount must be more than ₹0." / "That looks too large. Check the amount." |
 | Category | Required, from the categories for the chosen type | "Choose a category." |
+| Category name | Only for **Others** and **Other income**, optional, up to 40 characters. Shown in place of the category in the list, the toast and the CSV; budgets and the donut still count it as Others | "Use 40 characters or fewer." |
 | Date | Required, default today, not in the future, not before **01 Sep 2026** (`EARLIEST_TRANSACTION_DATE` in `core/limits.py` in the API) | "Pick a date." / "Date can't be in the future." / "Date is too far back." |
-| Payment method | UPI (default), Debit card, Credit card, Net banking, Cash | |
+| Payment method | Expenses only: UPI (default), Debit card, Credit card, Net banking, Cash. Income has none (hidden, never sent); an income edited into an expense or transfer must get one | "Choose a payment method." |
 | Account | Optional, user's accounts. Hidden until accounts can be created (after M2) | |
 
-Laid out as in the design: the type, then Amount and Category, then Payment method and Date, in two columns (one on phones). There is no description, and no receipt here: a receipt or bill (image or PDF, up to 5 MB) is added by editing the transaction.
+Laid out as in the design: the type, then Amount and Category, then Category name (Others only), Payment method (expenses only) and Date, in two columns (one on phones). There is no description, and no receipt here: a receipt or bill (image or PDF, up to 5 MB) is added by editing the transaction.
 
-Buttons, on the right: **Clear**, then **Save transaction**. On save: toast "Transaction saved · −₹450 · Food & Dining · 11 Dec 2026" with Undo; focus moves to the amount for the next entry. Type, date and payment method stay as they were, for a run of similar entries; Clear resets them too. On validation error, focus the first invalid field.
+Buttons, on the right: **Clear**, then **Save transaction**. On save: toast "Transaction saved · −₹450 · Food & Dining · 11 Dec 2026" with Undo, the dialog closes and Wallet View shows (keeping its period when already open). **Clear** resets the form. On validation error, focus the first invalid field.
 
 Changing the type clears the category, since categories belong to one type. **Edit** has the same fields (with Transfer as a type) and the receipt: add, view, replace or remove it.
 
@@ -186,7 +187,7 @@ When saving a transaction or import pushes a budget into `near` or `over` (it wa
 
 ## 7. Settings (`/settings`)
 - **Appearance:** Light, Dark, System default.
-- **Account:** Change password (current, new, confirm; min 12 chars), with the date it last changed. Email preferences: Monthly money report (on), Weekly spending digest (off), Product updates (off).
+- **Account:** **Profile** (opens `/profile`). Change password (current, new, confirm; min 12 chars), with the date it last changed. Email preferences: Monthly money report (on), Weekly spending digest (off), Product updates (off).
 - **Notifications:** Budget alerts on/off; Alert tone Humorous | Serious; Warn me at 70 / 80 / 90% used; Large expense alert for any single expense of ₹5,000 or more.
 - **Region:** Currency ₹ INR; Date and number format DD MMM YYYY, 1,50,000 (read-only in v1).
 - **Support:** Contact us, Help and support (FAQ), Report an issue. Hidden until there is a real support address.

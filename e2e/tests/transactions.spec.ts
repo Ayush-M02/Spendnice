@@ -26,6 +26,13 @@ test('an expense is added with the keyboard and undone', async ({ page }) => {
   // Amount, category, payment method and date: no description, and receipts come with Edit.
   await expect(dialog.getByLabel(/Description/)).toHaveCount(0);
   await expect(dialog.getByLabel(/Receipt/)).toHaveCount(0);
+  // Income has no payment method; Others takes a name.
+  await dialog.getByRole('radio', { name: 'Income' }).click();
+  await expect(dialog.getByLabel('Payment method')).toHaveCount(0);
+  await dialog.getByLabel('Category').selectOption({ label: 'Other income' });
+  await expect(dialog.getByLabel(/Category name/)).toBeVisible();
+  await dialog.getByRole('radio', { name: 'Expense' }).click();
+  await expect(dialog.getByLabel('Payment method')).toBeVisible();
 
   // Every problem at once, and the first one focused.
   await dialog.getByRole('button', { name: 'Save transaction' }).press('Enter');
@@ -44,8 +51,9 @@ test('an expense is added with the keyboard and undone', async ({ page }) => {
 
   const saved = /^Transaction saved · −₹450\.50 · Food & Dining · \d\d \w{3} \d{4}$/;
   await expect(page.getByText(saved)).toBeVisible();
-  await expect(dialog.getByLabel('Amount')).toBeFocused();
-  await expect(dialog.getByLabel('Amount')).toHaveValue('');
+  // Done: the dialog closes on Wallet View.
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/wallet/);
 
   // Whether it is listed, by its id: other tests add food on the same day.
   const isListed = () =>

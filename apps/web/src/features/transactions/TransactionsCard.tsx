@@ -520,7 +520,7 @@ function TransactionsBrowser({ dateFrom, dateTo, categoryId }: TransactionsBrows
         }}
       >
         {deleting &&
-          `${categoryById.get(deleting.category_id)?.name ?? deleting.category_id} · ${formatINR(deleting.amount_paise)} · ${formatDate(deleting.date)}. You can undo this straight after.`}
+          `${deleting.other_name ?? categoryById.get(deleting.category_id)?.name ?? deleting.category_id} · ${formatINR(deleting.amount_paise)} · ${formatDate(deleting.date)}. You can undo this straight after.`}
       </ConfirmDialog>
     </div>
   );
@@ -541,7 +541,7 @@ function Row({ transaction, category, onEdit, onDelete }: RowProps) {
   const sign = type === 'income' ? 'income' : type === 'expense' ? 'expense' : undefined;
   // Names the row for its buttons: "Food & Dining, ₹450, 11 Dec 2026".
   const name = [
-    category?.name ?? transaction.category_id,
+    transaction.other_name ?? category?.name ?? transaction.category_id,
     formatINR(transaction.amount_paise),
     formatDate(transaction.date),
   ].join(', ');
@@ -551,7 +551,7 @@ function Row({ transaction, category, onEdit, onDelete }: RowProps) {
         {formatDate(transaction.date)}
       </td>
       <td data-label="Category" className={cellClass}>
-        <CategoryTag category={category} />
+        <CategoryTag category={category} name={transaction.other_name} />
       </td>
       <td data-label="Type" className={cellClass}>
         <Chip variant={type}>{TYPE_LABELS[type]}</Chip>

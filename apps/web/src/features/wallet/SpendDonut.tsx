@@ -1,13 +1,11 @@
 'use client';
 
-import { PieChart } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import type { CategoryDetails, CategorySpendDetails, PeriodDetails } from '@/api';
-import { Donut } from '@/components/charts/Donut';
+import { Donut, EmptyDonut } from '@/components/charts/Donut';
 import { categoryFill, categoryIcon } from '@/components/category/CategoryIcon';
 import { Card } from '@/components/ui/Card';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { formatINR, formatTenths } from '@/lib/format';
 
 import { CategoryPanel } from './CategoryPanel';
@@ -52,12 +50,14 @@ export function SpendDonut({ spending, categories, totalPaise, period }: SpendDo
       }
     >
       {named.length === 0 ? (
-        <EmptyState
-          icon={<PieChart aria-hidden className="size-7" />}
-          title="No spending in this period"
-        >
-          <p>Pick another period or add a transaction.</p>
-        </EmptyState>
+        // The chart's place, greyed, so the page keeps its shape until there is spending.
+        <div className="flex flex-col items-center gap-3">
+          <EmptyDonut
+            label="No spending in this period"
+            centre={{ value: formatINR(0), caption: 'No spending yet' }}
+          />
+          <p className="text-small text-ink-2">Expenses you add show here by category.</p>
+        </div>
       ) : (
         <div className="flex flex-col gap-5">
           <div className="flex justify-center">

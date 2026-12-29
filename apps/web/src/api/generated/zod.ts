@@ -429,7 +429,8 @@ export const CategoriesListResponseItem = zod.object({
   "type": zod.enum(['income', 'expense', 'transfer']),
   "color_token": zod.union([zod.string(),zod.null()]),
   "icon": zod.string(),
-  "is_essential": zod.boolean()
+  "is_essential": zod.boolean(),
+  "takes_name": zod.boolean().describe('A transaction in it may have a name of its own, typed by the person.')
 })
 export const CategoriesListResponse = zod.array(CategoriesListResponseItem)
 
@@ -469,7 +470,8 @@ export const TransactionsListResponse = zod.object({
   "type": zod.enum(['income', 'expense', 'transfer']),
   "category_id": zod.string(),
   "amount_paise": zod.int(),
-  "payment_method": zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),
+  "payment_method": zod.union([zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),zod.null()]),
+  "other_name": zod.union([zod.string(),zod.null()]),
   "source": zod.enum(['manual', 'bank_upload']),
   "attachment": zod.union([zod.object({
   "id": zod.uuid(),
@@ -494,14 +496,17 @@ export const transactionsCreateBodyAmountMax = 20;
 
 export const transactionsCreateBodyCategoryIdMax = 20;
 
-export const transactionsCreateBodyPaymentMethodDefault = `upi`;
+export const transactionsCreateBodyOtherNameOneMax = 40;
+
+
 
 export const TransactionsCreateBody = zod.object({
   "type": zod.enum(['income', 'expense']).default(transactionsCreateBodyTypeDefault),
   "amount": zod.string().min(transactionsCreateBodyAmountMin).max(transactionsCreateBodyAmountMax),
   "category_id": zod.string().max(transactionsCreateBodyCategoryIdMax),
   "date": zod.iso.date(),
-  "payment_method": zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']).default(transactionsCreateBodyPaymentMethodDefault)
+  "payment_method": zod.union([zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),zod.null()]).optional(),
+  "other_name": zod.union([zod.string().max(transactionsCreateBodyOtherNameOneMax),zod.null()]).optional()
 })
 
 export const TransactionsCreateResponse = zod.object({
@@ -510,7 +515,8 @@ export const TransactionsCreateResponse = zod.object({
   "type": zod.enum(['income', 'expense', 'transfer']),
   "category_id": zod.string(),
   "amount_paise": zod.int(),
-  "payment_method": zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),
+  "payment_method": zod.union([zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),zod.null()]),
+  "other_name": zod.union([zod.string(),zod.null()]),
   "source": zod.enum(['manual', 'bank_upload']),
   "attachment": zod.union([zod.object({
   "id": zod.uuid(),
@@ -557,6 +563,8 @@ export const transactionsUpdateBodyAmountMax = 20;
 
 export const transactionsUpdateBodyCategoryIdMax = 20;
 
+export const transactionsUpdateBodyOtherNameOneMax = 40;
+
 
 
 export const TransactionsUpdateBody = zod.object({
@@ -564,7 +572,8 @@ export const TransactionsUpdateBody = zod.object({
   "amount": zod.string().min(transactionsUpdateBodyAmountMin).max(transactionsUpdateBodyAmountMax).optional(),
   "category_id": zod.string().max(transactionsUpdateBodyCategoryIdMax).optional(),
   "date": zod.iso.date().optional(),
-  "payment_method": zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']).optional()
+  "payment_method": zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']).optional(),
+  "other_name": zod.union([zod.string().max(transactionsUpdateBodyOtherNameOneMax),zod.null()]).optional()
 }).describe('Only the fields that are sent change.')
 
 export const TransactionsUpdateResponse = zod.object({
@@ -573,7 +582,8 @@ export const TransactionsUpdateResponse = zod.object({
   "type": zod.enum(['income', 'expense', 'transfer']),
   "category_id": zod.string(),
   "amount_paise": zod.int(),
-  "payment_method": zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),
+  "payment_method": zod.union([zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),zod.null()]),
+  "other_name": zod.union([zod.string(),zod.null()]),
   "source": zod.enum(['manual', 'bank_upload']),
   "attachment": zod.union([zod.object({
   "id": zod.uuid(),
@@ -622,7 +632,8 @@ export const TransactionsRestoreResponse = zod.object({
   "type": zod.enum(['income', 'expense', 'transfer']),
   "category_id": zod.string(),
   "amount_paise": zod.int(),
-  "payment_method": zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),
+  "payment_method": zod.union([zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),zod.null()]),
+  "other_name": zod.union([zod.string(),zod.null()]),
   "source": zod.enum(['manual', 'bank_upload']),
   "attachment": zod.union([zod.object({
   "id": zod.uuid(),
@@ -649,7 +660,8 @@ export const TransactionsAttachReceiptResponse = zod.object({
   "type": zod.enum(['income', 'expense', 'transfer']),
   "category_id": zod.string(),
   "amount_paise": zod.int(),
-  "payment_method": zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),
+  "payment_method": zod.union([zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),zod.null()]),
+  "other_name": zod.union([zod.string(),zod.null()]),
   "source": zod.enum(['manual', 'bank_upload']),
   "attachment": zod.union([zod.object({
   "id": zod.uuid(),
@@ -776,7 +788,8 @@ export const WalletCategoryResponse = zod.object({
   "type": zod.enum(['income', 'expense', 'transfer']),
   "category_id": zod.string(),
   "amount_paise": zod.int(),
-  "payment_method": zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),
+  "payment_method": zod.union([zod.enum(['upi', 'debit_card', 'credit_card', 'net_banking', 'cash']),zod.null()]),
+  "other_name": zod.union([zod.string(),zod.null()]),
   "source": zod.enum(['manual', 'bank_upload']),
   "attachment": zod.union([zod.object({
   "id": zod.uuid(),

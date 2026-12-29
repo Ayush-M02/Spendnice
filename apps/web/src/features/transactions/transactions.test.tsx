@@ -6,14 +6,18 @@ import { toastStore } from '@/lib/toast';
 import { Providers } from '@/components/layout/Providers';
 import { todayIn } from '@/lib/dates';
 
-import { AddTransactionButton, AddTransactionMenu } from '.';
+import { AddTransactionMenu } from '.';
 import { categories, failure, fakeApi, saved, savedWrite } from './testing';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn(), push: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+let pathname = '/wallet';
+vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => pathname }));
 
 const { fetchMock, answer, reset, writes } = fakeApi();
-beforeEach(reset);
+beforeEach(() => {
+  reset();
+  pathname = '/wallet';
+});
 
 const sentBody = () => {
   const call = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
@@ -72,7 +76,7 @@ it('explains an amount it cannot read', async () => {
   expect(dialog.getByLabelText('Amount')).toHaveFocus();
 });
 
-it('saves, says what was saved, and gets ready for the next one', async () => {
+it('saves, says what was saved, and closes on Wallet View', async () => {
   answer('POST', '/transactions', () =>
     Response.json(savedWrite({ ...saved, payment_method: 'cash' }), { status: 201 }),
   );
@@ -95,12 +99,72 @@ it('saves, says what was saved, and gets ready for the next one', async () => {
     date: '2026-12-11',
     payment_method: 'cash',
   });
-  const amount = dialog.getByLabelText('Amount');
-  await vi.waitFor(() => expect(amount).toHaveFocus());
-  expect(amount).toHaveValue('');
-  expect(dialog.getByLabelText('Category')).toHaveValue('');
-  expect(dialog.getByLabelText('Payment method')).toHaveValue('cash');
-  expect(dialog.getByLabelText('Date')).toHaveValue('2026-12-11');
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  // Already on Wallet View, which keeps its period.
+  expect(router.push).not.toHaveBeenCalled();
+});
+
+it('goes to Wallet View after a save made elsewhere', async () => {
+  pathname = '/budget';
+  answer('POST', '/transactions', () => Response.json(savedWrite(), { status: 201 }));
+  const dialog = await openForm();
+  await fillIn(dialog);
+  await userEvent.click(dialog.getByRole('button', { name: 'Save transaction' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(router.push).toHaveBeenCalledWith('/wallet');
+});
+
+it('asks no payment method for income', async () => {
+  answer('POST', '/transactions', () =>
+    Response.json(
+      savedWrite({ ...saved, type: 'income', category_id: 'salary', payment_method: null }),
+      { status: 201 },
+    ),
+  );
+  const dialog = await openForm();
+  expect(await field(dialog, 'Payment method')).toBeVisible();
+  await userEvent.click(dialog.getByRole('radio', { name: 'Income' }));
+  expect(dialog.queryByLabelText('Payment method')).not.toBeInTheDocument();
+  await userEvent.type(dialog.getByLabelText('Amount'), '60000');
+  await userEvent.selectOptions(dialog.getByLabelText('Category'), 'salary');
+  await userEvent.click(dialog.getByRole('button', { name: 'Save transaction' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(sentBody()).toEqual({
+    type: 'income',
+    amount: '60000',
+    category_id: 'salary',
+    date: todayIn('Asia/Kolkata'),
+  });
+});
+
+it('takes a name for Others, and shows it in place of the category', async () => {
+  answer('POST', '/transactions', () =>
+    Response.json(savedWrite({ ...saved, category_id: 'oth', other_name: 'Birthday gift' }), {
+      status: 201,
+    }),
+  );
+  const dialog = await openForm();
+  await userEvent.type(await field(dialog, 'Amount'), '450');
+  expect(dialog.queryByLabelText(/Category name/)).not.toBeInTheDocument();
+  await userEvent.selectOptions(dialog.getByLabelText('Category'), 'oth');
+  await userEvent.type(dialog.getByLabelText(/Category name/), 'Birthday gift');
+  await userEvent.click(dialog.getByRole('button', { name: 'Save transaction' }));
+  expect(
+    await screen.findByText('Transaction saved · −₹450 · Birthday gift · 11 Dec 2026'),
+  ).toBeVisible();
+  expect(sentBody()).toMatchObject({ category_id: 'oth', other_name: 'Birthday gift' });
+});
+
+it('sends no name for a category that takes none', async () => {
+  answer('POST', '/transactions', () => Response.json(savedWrite(), { status: 201 }));
+  const dialog = await openForm();
+  await userEvent.type(await field(dialog, 'Amount'), '450');
+  await userEvent.selectOptions(dialog.getByLabelText('Category'), 'oth');
+  await userEvent.type(dialog.getByLabelText(/Category name/), 'Gift');
+  await userEvent.selectOptions(dialog.getByLabelText('Category'), 'food');
+  await userEvent.click(dialog.getByRole('button', { name: 'Save transaction' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(sentBody()).not.toHaveProperty('other_name');
 });
 
 it('undoes a save, even after the dialog is closed', async () => {
@@ -134,10 +198,10 @@ it('offers the categories of the chosen type, and forgets one that no longer fit
     within(select)
       .getAllByRole('option')
       .map((option) => option.textContent);
-  expect(names()).toEqual(['Choose a category', 'Food & Dining', 'Groceries']);
+  expect(names()).toEqual(['Choose a category', 'Food & Dining', 'Groceries', 'Others']);
   await userEvent.selectOptions(select, 'Groceries');
   await userEvent.click(dialog.getByRole('radio', { name: 'Income' }));
-  expect(names()).toEqual(['Choose a category', 'Salary']);
+  expect(names()).toEqual(['Choose a category', 'Salary', 'Other income']);
   expect(select).toHaveValue('');
 });
 
@@ -177,25 +241,6 @@ it('marks upload as coming soon in the menu and the dialog', async () => {
   expect(dialog.getByText('Statement upload is coming soon')).toBeVisible();
 });
 
-it('opens the same dialog from an empty page, and gives the focus back there', async () => {
-  render(
-    <Providers>
-      <AddTransactionMenu />
-      <AddTransactionButton />
-    </Providers>,
-  );
-  const button = screen.getByRole('button', { name: 'Add a transaction' });
-  await userEvent.click(button);
-  const dialog = await screen.findByRole('dialog', { name: 'Add transaction' });
-  expect(within(dialog).getByRole('tab', { name: 'Manual entry' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
-  await userEvent.keyboard('{Escape}');
-  expect(screen.queryByRole('dialog')).toBeNull();
-  expect(button).toHaveFocus();
-});
-
 it('says when a save takes a budget over, with a way to it', async () => {
   answer('POST', '/transactions', () =>
     Response.json(
@@ -224,6 +269,5 @@ it('says when a save takes a budget over, with a way to it', async () => {
   );
   act(() => toastStore.getSnapshot()[1]!.action!.onClick());
   expect(router.push).toHaveBeenCalledWith('/budget');
-  // The form stays open for the next entry, so going to Budget closes it.
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });

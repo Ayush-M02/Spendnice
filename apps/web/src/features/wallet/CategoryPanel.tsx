@@ -93,7 +93,7 @@ function Figures({ detail, period }: { detail: CategoryDetail; period: PeriodDet
                 {formatDateShort(transaction.date)}
               </td>
               <td className="w-full py-2 pr-3 text-ink-2">
-                {PAYMENT_METHOD_LABELS[transaction.payment_method]}
+                {transaction.payment_method && PAYMENT_METHOD_LABELS[transaction.payment_method]}
               </td>
               <td className="py-2 text-right whitespace-nowrap text-expense tabular-nums">
                 {formatINR(transaction.amount_paise, { sign: 'expense' })}

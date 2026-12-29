@@ -29,6 +29,7 @@ const category = (id: string, name: string, type: 'expense' | 'income' = 'expens
     color_token: type === 'expense' ? `cat-${id}` : null,
     icon: 'utensils',
     is_essential: false,
+    takes_name: false,
   }) satisfies CategoryDetails;
 const CATEGORIES = [
   category('food', 'Food & Dining'),

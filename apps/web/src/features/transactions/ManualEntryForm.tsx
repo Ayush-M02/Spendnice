@@ -1,7 +1,7 @@
 'use client';
 
 import { Check } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
@@ -18,7 +18,7 @@ import { showToast } from '@/lib/toast';
 import type { EntryData } from './EntryData';
 import { closeAddTransaction } from './opener';
 import type { TransactionValues } from './TransactionFields';
-import { TransactionFields, transactionForm } from './TransactionFields';
+import { newTransaction, TransactionFields, transactionForm } from './TransactionFields';
 
 const TYPES = ['expense', 'income'] as const;
 
@@ -27,7 +27,7 @@ export interface ManualEntryFormProps extends EntryData {
   onUndo: (transactionId: string) => void;
 }
 
-/** Add one income or expense (PRODUCT_SPEC.md §5.1), and then the next. Receipts are added by editing. */
+/** Add one income or expense (PRODUCT_SPEC.md §5.1), then show Wallet View. Receipts are added by editing. */
 export function ManualEntryForm({ categories, today, earliestDate, onUndo }: ManualEntryFormProps) {
   const blank: TransactionValues = {
     type: 'expense',
@@ -35,11 +35,13 @@ export function ManualEntryForm({ categories, today, earliestDate, onUndo }: Man
     category_id: '',
     date: today,
     payment_method: PaymentMethod.upi,
+    other_name: '',
   };
   const form = useForm({ resolver: formResolver(transactionForm), defaultValues: blank });
   const router = useRouter();
+  const pathname = usePathname();
 
-  const [entriesSaved, setEntriesSaved] = useState(0);
+  const [timesCleared, setTimesCleared] = useState(0);
 
   // On the hook, not the call, so the toast and Undo still happen if the dialog is closed
   // while saving.
@@ -47,14 +49,14 @@ export function ManualEntryForm({ categories, today, earliestDate, onUndo }: Man
     onSuccess: (saved) => afterSave(saved),
   });
 
-  // After a save or Clear, ready for the next entry. In an effect, once the fields are back.
+  // After Clear, ready to start again. In an effect, once the fields are back.
   useEffect(() => {
-    if (entriesSaved > 0) form.setFocus('amount');
-  }, [entriesSaved, form]);
+    if (timesCleared > 0) form.setFocus('amount');
+  }, [timesCleared, form]);
 
-  const startOver = (keep: Partial<TransactionValues> = {}) => {
-    form.reset({ ...blank, ...keep });
-    setEntriesSaved((count) => count + 1);
+  const startOver = () => {
+    form.reset(blank);
+    setTimesCleared((count) => count + 1);
   };
 
   const announce = (saved: TransactionSaved) => {
@@ -62,7 +64,8 @@ export function ManualEntryForm({ categories, today, earliestDate, onUndo }: Man
     const amount = formatINR(saved.amount_paise, {
       sign: saved.type === 'income' ? 'income' : 'expense',
     });
-    const parts = ['Transaction saved', amount, category?.name, formatDate(saved.date)];
+    const name = saved.other_name ?? category?.name;
+    const parts = ['Transaction saved', amount, name, formatDate(saved.date)];
     showToast({
       variant: 'success',
       title: parts.filter(Boolean).join(' · '),
@@ -71,19 +74,15 @@ export function ManualEntryForm({ categories, today, earliestDate, onUndo }: Man
   };
 
   const save = (typed: TransactionValues) => {
-    // Only Expense and Income are offered here.
-    create.send({ data: { ...typed, type: typed.type === 'income' ? 'income' : 'expense' } });
+    create.send({ data: newTransaction(typed, categories) });
   };
 
   const afterSave = (saved: TransactionSaved) => {
     announce(saved);
-    announceSaveAlerts(saved, () => {
-      // The dialog stays open for the next entry; going to Budget closes it.
-      closeAddTransaction();
-      router.push('/budget');
-    });
-    // The type, date and payment method stay, for the next of a few similar entries.
-    startOver({ type: saved.type, date: saved.date, payment_method: saved.payment_method });
+    announceSaveAlerts(saved, () => router.push('/budget'));
+    // Done: the dialog closes on Wallet View, where the new figures show.
+    closeAddTransaction();
+    if (pathname !== '/wallet') router.push('/wallet');
   };
 
   return (

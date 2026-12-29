@@ -33,6 +33,7 @@ const MESSAGES: Record<string, (issue: Issue) => FieldMessage> = {
   amount: (issue) =>
     issue.code === 'too_small' ? FieldMessage.AMOUNT_MISSING : FieldMessage.AMOUNT_INVALID,
   category_id: () => FieldMessage.CATEGORY_MISSING,
+  other_name: () => FieldMessage.OTHER_NAME_TOO_LONG,
   date: () => FieldMessage.DATE_MISSING,
   // Budgets. Amounts share the transaction rules above.
   start_date: () => FieldMessage.DATE_MISSING,

@@ -21,6 +21,7 @@ const category = (id: string, name: string, icon: string, color: string): Catego
   color_token: color,
   icon,
   is_essential: false,
+  takes_name: false,
 });
 const categories = [
   category('rent', 'Rent & Housing', 'house', 'cat-rent'),
@@ -58,6 +59,7 @@ const detail = (overrides: Partial<CategoryDetail> = {}): CategoryDetail => ({
       category_id: 'food',
       amount_paise: 6_000,
       payment_method: 'upi',
+      other_name: null,
       source: 'manual',
       attachment: null,
     },
@@ -161,8 +163,9 @@ describe('SpendDonut', () => {
 
   it('says when nothing was spent', () => {
     renderCard([]);
-    expect(screen.getByText('No spending in this period')).toBeVisible();
-    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    // The chart's place stays, greyed, with nothing to point at.
+    expect(screen.getByRole('img', { name: 'No spending in this period' })).toBeVisible();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it.each([

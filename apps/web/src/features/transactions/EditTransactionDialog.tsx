@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 
 import type { TransactionDetails, TransactionUpdate } from '@/api';
 import {
+  PaymentMethod,
   useTransactionsAttachReceipt,
   useTransactionsRemoveReceipt,
   useTransactionsUpdate,
@@ -25,6 +26,7 @@ import type { EntryData } from './EntryData';
 import { WithEntryData } from './EntryData';
 import type { TransactionValues } from './TransactionFields';
 import {
+  fieldApplies,
   RECEIPT_TYPES,
   receiptProblem,
   TransactionFields,
@@ -38,6 +40,7 @@ const FIELDS = [
   'category_id',
   'date',
   'payment_method',
+  'other_name',
 ] as const satisfies readonly (keyof TransactionValues)[];
 
 interface EditTransactionDialogProps {
@@ -96,7 +99,9 @@ function EditForm({ transaction, onClose, categories, today, earliestDate }: Edi
       amount: formatAmountInput(transaction.amount_paise),
       category_id: transaction.category_id,
       date: transaction.date,
-      payment_method: transaction.payment_method,
+      // Income has none; this is what it gets if it becomes an expense.
+      payment_method: transaction.payment_method ?? PaymentMethod.upi,
+      other_name: transaction.other_name ?? '',
     },
   });
   const router = useRouter();
@@ -112,7 +117,16 @@ function EditForm({ transaction, onClose, categories, today, earliestDate }: Edi
   const { dirtyFields } = form.formState;
   const save = (typed: TransactionValues) => {
     // Only what changed, so an edit made elsewhere in the meantime is not undone.
-    const changed = FIELDS.filter((field) => dirtyFields[field]);
+    const changed = FIELDS.filter((field) => {
+      if (field === 'payment_method') {
+        // Income sends none. Leaving income, the expense needs one, even if left as it was.
+        if (!fieldApplies(field, typed, categories)) return false;
+        return dirtyFields[field] || (dirtyFields.type && transaction.type === 'income');
+      }
+      // A category without names drops the name on its own.
+      if (field === 'other_name' && !fieldApplies(field, typed, categories)) return false;
+      return dirtyFields[field];
+    });
     if (changed.length === 0) {
       onClose();
       return;

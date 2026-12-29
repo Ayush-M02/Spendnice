@@ -1,4 +1,4 @@
-"""Verifying an email and resetting or changing a password, through the API."""
+"""Resetting or changing a password, through the API."""
 
 import asyncio
 import uuid
@@ -10,7 +10,7 @@ from httpx import AsyncClient, Response
 from sqlalchemy import delete, select
 from tests.support import APP_ORIGIN, BREACHED_PASSWORD, Outbox, ReadLogs, token_in
 
-from spendnice.core.audit import AuditEvent, ClientInfo
+from spendnice.core.audit import AuditEvent
 from spendnice.core.db import Database, SessionFactory
 from spendnice.core.errors import LinkExpiredError
 from spendnice.core.security import hash_token
@@ -45,18 +45,16 @@ async def is_verified(session_factory: SessionFactory, email: str = EMAIL) -> bo
         ) is not None
 
 
-async def sign_up(client: AsyncClient, outbox: Outbox, email: str, name: str) -> str:
-    """Create an account and return the token from its verification email."""
+async def sign_up(client: AsyncClient, email: str, name: str) -> None:
+    """Create an account, leaving `client` signed out."""
     response = await post(client, "sign-up", full_name=name, email=email, password=PASSWORD)
-    assert response.status_code == 202
-    ((to, content),) = await outbox.deliver()
-    assert to == email
-    return token_in(content)
+    assert response.status_code == 204
+    client.cookies.clear()
 
 
 @pytest.fixture
-async def verify_token(client: AsyncClient, outbox: Outbox) -> str:
-    return await sign_up(client, outbox, EMAIL, "Ananya Iyer")
+async def account(client: AsyncClient) -> None:
+    await sign_up(client, EMAIL, "Ananya Iyer")
 
 
 async def ask_for_reset(client: AsyncClient, outbox: Outbox, email: str = EMAIL) -> str:
@@ -72,76 +70,18 @@ def assert_expired(response: Response) -> None:
     assert response.json()["error"]["code"] == "LINK_EXPIRED"
 
 
-async def test_a_link_verifies_only_its_own_email_and_only_once(
-    client: AsyncClient, outbox: Outbox, session_factory: SessionFactory, verify_token: str
-) -> None:
-    await sign_up(client, outbox, OTHER, "Ravi Kumar")
-    assert (await post(client, "verify-email", token=verify_token)).status_code == 204
-    assert await is_verified(session_factory)
-    assert not await is_verified(session_factory, OTHER)
-    assert_expired(await post(client, "verify-email", token=verify_token))
-
-
-async def test_resending_keeps_earlier_links_until_one_is_used(
-    client: AsyncClient, outbox: Outbox, verify_token: str
-) -> None:
-    assert (await post(client, "resend-verification", email=EMAIL)).status_code == 202
-    ((_, content),) = await outbox.deliver()
-    assert (await post(client, "verify-email", token=verify_token)).status_code == 204
-    assert_expired(await post(client, "verify-email", token=token_in(content)))
-
-
 async def test_links_expire(client: AsyncClient, outbox: Outbox) -> None:
     with time_machine.travel(START, tick=False) as clock:
-        verify = await sign_up(client, outbox, EMAIL, "Ananya Iyer")
+        await sign_up(client, EMAIL, "Ananya Iyer")
         reset = await ask_for_reset(client, outbox)
         clock.shift(timedelta(hours=1))
         assert_expired(await post(client, "reset-password", token=reset, password=NEW_PASSWORD))
-        clock.shift(timedelta(hours=23))
-        assert_expired(await post(client, "verify-email", token=verify))
 
 
-async def test_a_link_works_until_the_moment_it_expires(
-    client: AsyncClient, outbox: Outbox
-) -> None:
-    with time_machine.travel(START, tick=False) as clock:
-        verify = await sign_up(client, outbox, EMAIL, "Ananya Iyer")
-        clock.shift(timedelta(hours=24) - timedelta(seconds=1))
-        assert (await post(client, "verify-email", token=verify)).status_code == 204
-
-
-async def test_links_work_only_for_their_own_purpose(
-    client: AsyncClient, outbox: Outbox, verify_token: str
-) -> None:
-    reset = await ask_for_reset(client, outbox)
-    assert_expired(await post(client, "verify-email", token=reset))
-    assert_expired(await post(client, "renew-verification", token=reset))
-    assert_expired(await post(client, "reset-password", token=verify_token, password=NEW_PASSWORD))
-
-
-async def test_an_expired_link_can_be_swapped_for_a_new_one(
-    client: AsyncClient, outbox: Outbox, session_factory: SessionFactory
-) -> None:
-    with time_machine.travel(START, tick=False) as clock:
-        old = await sign_up(client, outbox, EMAIL, "Ananya Iyer")
-        clock.shift(timedelta(days=6))
-        await purge_dead_rows(session_factory, now=START + timedelta(days=6))
-        response = await post(client, "renew-verification", token=old)
-        assert (response.status_code, response.json()) == (202, {"next_step": "check_email"})
-        ((to, content),) = await outbox.deliver()
-        assert to == EMAIL
-        assert (await post(client, "verify-email", token=token_in(content))).status_code == 204
-
-        response = await post(client, "renew-verification", token=old)
-        assert response.json() == {"next_step": "sign_in"}
-        assert await outbox.deliver() == []
-        assert_expired(await post(client, "renew-verification", token="made-up"))
-
-
-@pytest.mark.parametrize("path", ["forgot-password", "resend-verification"])
 async def test_unknown_emails_get_the_same_answer_and_no_email(
-    client: AsyncClient, outbox: Outbox, verify_token: str, path: str
+    client: AsyncClient, outbox: Outbox, account: None
 ) -> None:
+    path = "forgot-password"
     known = await post(client, path, email=EMAIL)
     unknown = await post(client, path, email="nobody@example.com")
     assert (known.status_code, known.content) == (unknown.status_code, unknown.content)
@@ -150,18 +90,10 @@ async def test_unknown_emails_get_the_same_answer_and_no_email(
     assert [to for to, _ in await outbox.deliver()] == [EMAIL]
 
 
-async def test_verified_people_get_no_more_verification_emails(
-    client: AsyncClient, outbox: Outbox, verify_token: str
-) -> None:
-    await post(client, "verify-email", token=verify_token)
-    assert (await post(client, "resend-verification", email=EMAIL)).status_code == 202
-    assert await outbox.deliver() == []
-
-
 async def test_reset_changes_the_password_and_signs_out_everywhere(
-    client: AsyncClient, outbox: Outbox, session_factory: SessionFactory, verify_token: str
+    client: AsyncClient, outbox: Outbox, session_factory: SessionFactory, account: None
 ) -> None:
-    others_link = await sign_up(client, outbox, OTHER, "Ravi Kumar")
+    await sign_up(client, OTHER, "Ravi Kumar")
     await sign_in(client, OTHER)
     others_session = client.cookies[SESSION_COOKIE]
     client.cookies.clear()
@@ -178,18 +110,16 @@ async def test_reset_changes_the_password_and_signs_out_everywhere(
 
     assert (await me(client, session)).status_code == 401
     assert (await me(client, others_session)).status_code == 200
-    assert (await post(client, "verify-email", token=others_link)).status_code == 204
     # The link showed they can read the email, and every older link stopped working.
     assert await is_verified(session_factory)
     for used in (token, unused):
         assert_expired(await post(client, "reset-password", token=used, password=NEW_PASSWORD))
-    assert_expired(await post(client, "verify-email", token=verify_token))
     assert (await sign_in(client)).status_code == 401
     assert (await sign_in(client, password=NEW_PASSWORD)).status_code == 204
 
 
 async def test_reset_lifts_a_lock_and_the_limit_on_attempts(
-    client: AsyncClient, outbox: Outbox, verify_token: str
+    client: AsyncClient, outbox: Outbox, account: None
 ) -> None:
     with time_machine.travel(datetime.now(UTC), tick=False) as clock:
         for _ in range(9):
@@ -207,7 +137,7 @@ async def test_reset_lifts_a_lock_and_the_limit_on_attempts(
 
 
 async def test_a_refused_password_does_not_use_up_the_link(
-    client: AsyncClient, outbox: Outbox, verify_token: str
+    client: AsyncClient, outbox: Outbox, account: None
 ) -> None:
     token = await ask_for_reset(client, outbox)
     for password, message in (
@@ -222,9 +152,9 @@ async def test_a_refused_password_does_not_use_up_the_link(
 
 
 async def test_changing_the_password_keeps_only_this_session(
-    client: AsyncClient, outbox: Outbox, verify_token: str
+    client: AsyncClient, outbox: Outbox, account: None
 ) -> None:
-    await sign_up(client, outbox, OTHER, "Ravi Kumar")
+    await sign_up(client, OTHER, "Ravi Kumar")
     others_reset = await ask_for_reset(client, outbox, OTHER)
     await sign_in(client, OTHER)
     others_session = client.cookies[SESSION_COOKIE]
@@ -246,8 +176,6 @@ async def test_changing_the_password_keeps_only_this_session(
         assert (await me(client, old)).status_code == 401
     assert_expired(await post(client, "reset-password", token=reset, password=NEW_PASSWORD))
     assert (await me(client, others_session)).status_code == 200
-    # A pending verification link has nothing to do with the password.
-    assert (await post(client, "verify-email", token=verify_token)).status_code == 204
     ((to, content),) = await outbox.deliver()
     assert (to, content.subject) == (EMAIL, "Your Spendnice password was changed")
     response = await post(client, "reset-password", token=others_reset, password=NEW_PASSWORD)
@@ -255,7 +183,7 @@ async def test_changing_the_password_keeps_only_this_session(
 
 
 async def test_changing_the_password_does_not_extend_the_session(
-    client: AsyncClient, verify_token: str
+    client: AsyncClient, account: None
 ) -> None:
     with time_machine.travel(datetime.now(UTC), tick=False) as clock:
         await post(client, "sign-in", email=EMAIL, password=PASSWORD, keep_signed_in=False)
@@ -271,7 +199,7 @@ async def test_changing_the_password_does_not_extend_the_session(
 
 
 async def test_changing_the_password_needs_the_current_one(
-    client: AsyncClient, verify_token: str
+    client: AsyncClient, account: None
 ) -> None:
     body = {"current_password": "not the password", "new_password": NEW_PASSWORD}
     assert (await post(client, "change-password", **body)).status_code == 401
@@ -290,8 +218,8 @@ async def test_changing_the_password_needs_the_current_one(
     assert (await me(client)).status_code == 200
 
 
-@pytest.mark.parametrize("path", ["forgot-password", "resend-verification"])
-async def test_limits_emails_per_address_and_per_caller(client: AsyncClient, path: str) -> None:
+async def test_limits_emails_per_address_and_per_caller(client: AsyncClient) -> None:
+    path = "forgot-password"
     statuses = [(await post(client, path, email=EMAIL)).status_code for _ in range(4)]
     assert statuses == [202, 202, 202, 429]
     others = [
@@ -301,10 +229,9 @@ async def test_limits_emails_per_address_and_per_caller(client: AsyncClient, pat
     assert others[-1] == 429
 
 
-@pytest.mark.parametrize("path", ["verify-email", "reset-password"])
-async def test_limits_guesses_at_links(client: AsyncClient, path: str) -> None:
-    body = {"token": "made-up"} | ({"password": NEW_PASSWORD} if path == "reset-password" else {})
-    statuses = [(await post(client, path, **body)).status_code for _ in range(21)]
+async def test_limits_guesses_at_links(client: AsyncClient) -> None:
+    body = {"token": "made-up", "password": NEW_PASSWORD}
+    statuses = [(await post(client, "reset-password", **body)).status_code for _ in range(21)]
     assert statuses == [410] * 20 + [429]
 
 
@@ -315,10 +242,9 @@ async def test_tokens_exist_only_in_the_email(
     await post(client, "sign-up", full_name="Ananya Iyer", email=EMAIL, password=PASSWORD)
     await post(client, "forgot-password", email=EMAIL)
     assert EMAIL not in str(outbox.jobs)
-    (_, verify), (_, reset) = await outbox.deliver()
-    tokens = [token_in(verify), token_in(reset)]
-    await post(client, "verify-email", token=tokens[0])
-    await post(client, "reset-password", token=tokens[1], password=NEW_PASSWORD)
+    ((_, reset),) = await outbox.deliver()
+    tokens = [token_in(reset)]
+    await post(client, "reset-password", token=tokens[0], password=NEW_PASSWORD)
 
     async with session_factory() as session:
         stored = set((await session.scalars(select(AuthToken.token_hash))).all())
@@ -327,7 +253,6 @@ async def test_tokens_exist_only_in_the_email(
     assert events == {
         "auth.sign_up",
         "auth.password_reset_requested",
-        "auth.email_verified",
         "auth.password_reset",
     }
     lines = str(log_lines())
@@ -339,8 +264,9 @@ async def test_purge_deletes_links_a_week_after_they_expire(
     client: AsyncClient, outbox: Outbox, session_factory: SessionFactory
 ) -> None:
     with time_machine.travel(START, tick=False):
-        await sign_up(client, outbox, EMAIL, "Ananya Iyer")
-    gone_at = START + timedelta(days=8)
+        await sign_up(client, EMAIL, "Ananya Iyer")
+        await ask_for_reset(client, outbox)
+    gone_at = START + timedelta(days=7, hours=1)
     assert (await purge_dead_rows(session_factory, now=gone_at - timedelta(seconds=1))).links == 0
     assert (await purge_dead_rows(session_factory, now=gone_at)).links == 1
 
@@ -348,7 +274,6 @@ async def test_purge_deletes_links_a_week_after_they_expire(
 async def test_a_link_used_twice_at_once_works_once(database: Database) -> None:
     # Real connections: a shared test transaction would hide the race.
     email, token = f"{uuid.uuid4()}@example.com", str(uuid.uuid4())
-    client = ClientInfo(ip_hash=email, user_agent="test")
     now = datetime.now(UTC)
     async with database.session_factory() as session, session.begin():
         user_id = await repository.insert_user(session, email=email, password_hash="x", now=now)
@@ -356,7 +281,7 @@ async def test_a_link_used_twice_at_once_works_once(database: Database) -> None:
         repository.add_token(
             session,
             user_id,
-            purpose=TokenPurpose.VERIFY_EMAIL,
+            purpose=TokenPurpose.RESET_PASSWORD,
             token_hash=hash_token(token),
             expires_at=now + timedelta(hours=1),
         )
@@ -364,7 +289,8 @@ async def test_a_link_used_twice_at_once_works_once(database: Database) -> None:
     async def attempt() -> bool:
         async with database.session_factory() as session:
             try:
-                await link_service.verify_email(session, token, client=client)
+                async with session.begin():
+                    await link_service.use_link(session, token, TokenPurpose.RESET_PASSWORD)
             except LinkExpiredError:
                 return False
             return True
@@ -373,3 +299,14 @@ async def test_a_link_used_twice_at_once_works_once(database: Database) -> None:
     async with database.session_factory() as session, session.begin():
         await session.execute(delete(User).where(User.email == email))
         await session.execute(delete(AuditEvent).where(AuditEvent.ip_hash == email))
+
+
+async def test_a_reset_unlinks_google(
+    client: AsyncClient, outbox: Outbox, session_factory: SessionFactory, account: None
+) -> None:
+    async with session_factory() as session, session.begin():
+        (await session.scalars(select(User))).one().google_sub = "google-1"
+    token = await ask_for_reset(client, outbox)
+    await post(client, "reset-password", token=token, password=NEW_PASSWORD)
+    async with session_factory() as session:
+        assert (await session.scalars(select(User.google_sub))).one() is None

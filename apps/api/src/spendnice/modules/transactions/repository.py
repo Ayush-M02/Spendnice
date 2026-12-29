@@ -6,9 +6,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import ColumnElement, delete, distinct, func, select
+from sqlalchemy import ColumnElement, delete, distinct, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from spendnice.core.limits import MAX_EXPORT_ROWS
 from spendnice.core.money import Paise
 from spendnice.modules.categories import TransactionType
 from spendnice.modules.transactions.models import Attachment, Transaction
@@ -94,6 +95,8 @@ async def list_all_transactions(
         select(Transaction)
         .where(*_live(user_id), *_filter_clauses(query))
         .order_by(*_ORDER[query.sort])
+        # One more than allowed, to tell that there are too many.
+        .limit(MAX_EXPORT_ROWS + 1)
     )
     return rows.all()
 
@@ -128,7 +131,11 @@ async def count_transactions(session: AsyncSession, user_id: uuid.UUID) -> tuple
 
 
 async def sum_by_category(
-    session: AsyncSession, user_id: uuid.UUID, ranges: Sequence[tuple[dt.date, dt.date]]
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    ranges: Sequence[tuple[dt.date, dt.date]],
+    *,
+    only_within_ranges: bool = False,
 ) -> list[CategoryTotals]:
     """Add up each category the user has used, over date ranges that include both their days."""
     sums = [
@@ -145,7 +152,14 @@ async def sum_by_category(
             func.min(Transaction.date),
             *sums,
         )
-        .where(*_live(user_id))
+        .where(
+            *_live(user_id),
+            *(
+                [or_(*(Transaction.date.between(first, last) for first, last in ranges))]
+                if only_within_ranges
+                else []
+            ),
+        )
         .group_by(Transaction.type, Transaction.category_id)
     )
     # Postgres adds bigints up as `numeric`, which arrives as an exact Decimal.
@@ -191,6 +205,18 @@ async def find_attachment(
         )
     ).one_or_none()
     return (row[0], row[1]) if row else None
+
+
+async def receipt_bytes(
+    session: AsyncSession, user_id: uuid.UUID, *, excluding_transaction: uuid.UUID
+) -> int:
+    """Add up the user's receipts, leaving out the one about to be replaced."""
+    total = await session.scalar(
+        select(func.coalesce(func.sum(Attachment.size_bytes), 0)).where(
+            Attachment.user_id == user_id, Attachment.transaction_id != excluding_transaction
+        )
+    )
+    return int(total or 0)
 
 
 async def swap_attachment(

@@ -4,7 +4,7 @@ Spendnice holds bank statements and spending history: treat every byte as sensit
 
 ## 1. Principles
 
-1. **Deny by default.** Every API route needs a session unless it is on the short public list (sign-up, sign-in, sign-out, verify email and its resend and renew routes, forgot/reset password, confirming a changed email, Google sign-in's start and callback, health, config). Routers get `CurrentUser` as a router-level dependency.
+1. **Deny by default.** Every API route needs a session unless it is on the short public list (sign-up, sign-in, sign-out, forgot/reset password, confirming a changed email, Google sign-in's start and callback, health, config). Routers get `CurrentUser` as a router-level dependency.
 2. **Never trust the client.** Re-validate everything in the API: ids, types, sizes, file contents, ownership. The web's validation is only for a better experience.
 3. **Least data.** Collect only what a feature needs; delete statements after extraction; never store full account or card numbers.
 4. **Least privilege.** The API's DB role cannot change the schema; Alembic runs with a separate migration role. Storage credentials can only touch the Spendnice bucket, and need to list it as well as read, write and delete: deleting an account deletes everything under its folders.
@@ -15,9 +15,9 @@ Spendnice holds bank statements and spending history: treat every byte as sensit
 
 | Topic | Rule |
 |---|---|
-| Method | Email + password; Google sign-in optional (OpenID Connect with `state`, `nonce` and PKCE; see the Google row). Email must be verified before importing statements |
-| Sign-up | Always answers "Check your email", whether or not the email has an account. An existing owner gets an email saying someone tried to sign up. Sign-up does not create a session, because that would give the answer away |
-| Google and existing accounts | Accept only emails Google says are verified. If the matching account never verified its email, remove its password and sessions before linking, so nobody can claim another person's email first |
+| Method | Email + password; Google sign-in optional (OpenID Connect with `state`, `nonce` and PKCE; see the Google row). Sign-up does not verify the email address |
+| Sign-up | Creates the account and a session. A taken email answers 409 `EMAIL_REGISTERED`, which tells the caller that it has an account (accepted, and limited by IP and email). Anyone can register an address they do not own: its owner takes it back with Forgot password, and sees what was entered |
+| Google and existing accounts | Accept only emails Google says are verified. If the matching account never verified its email, remove its password and sessions before linking, so nobody can claim another person's email first. Link an existing account only when Google runs the mailbox (`@gmail.com`, or a Workspace `hd` claim) |
 | Google sign-in flow | Off, and `GET /auth/google/start` a 404, until `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are both set. Start keeps `state`, `nonce`, the PKCE verifier and "keep me signed in" in `__Host-sn_google` (10 minutes, HttpOnly, SameSite=Lax, encrypted with the app key ring) and sends the browser to Google. The callback needs that cookie and a matching `state`, deletes it, swaps the code with the verifier and client secret, and checks the ID token's signature against Google's published keys (fetched again when an unknown key id appears), issuer, audience, expiry and nonce. An account is found by Google's `sub` first, then linked by email; an email already linked to another Google account is refused. New accounts get no password and a verified email; the button says that continuing accepts the Terms. People without a password set one with an emailed reset link, and need it to change their email. Every failure redirects to `/sign-in?google_error=cancelled|unverified|failed`; nothing about the person is logged |
 | Passwords | 12–128 characters. Check against breached passwords (Have I Been Pwned k-anonymity range API; fail open with a `warn` log if unreachable). Hash with **pwdlib argon2id** (`core/security.py`); rehash on login if parameters change. Never log or return them |
 | Session token | 32 random bytes (`secrets.token_urlsafe(32)`) in the cookie; only its SHA-256 hash is stored in `sessions` |
@@ -25,11 +25,11 @@ Spendnice holds bank statements and spending history: treat every byte as sensit
 | Session fixation | New session on every sign-in; old one deleted |
 | Sign out | Deletes the session row and clears the cookie. Password change deletes all other sessions and gives this one a new token |
 | Brute force | Rate limit by IP and by email (§7) plus backoff per email: after 10 failures, lock for 15 minutes (`sign_in_attempts`). Same message for unknown email and wrong password: "Email or password is incorrect." Constant-time comparison; hash a dummy password when the user does not exist so timing is equal. "Too many attempts" must behave the same for unknown emails, so it does not reveal who has an account |
-| Tokens (verify, reset, change email) | Random, stored hashed, single use, expire in 24 h (verify, change email) and 1 h (reset). Sent only by email. The worker creates the token as it sends, so a raw token is never in a job or a log. Links carry it after `#`, which browsers do not send to servers, and opening a link changes nothing until the page posts it. Forgot-password always answers "If that email exists, we've sent a link." |
-| Using a link | Posting it uses it up, and cancels the user's other links of that kind. A reset cancels links of every kind, ends every session, verifies the email and lifts a sign-in lock. An expired verification link can be swapped for a new one, sent to the same address, for 7 days |
+| Tokens (reset, change email) | Random, stored hashed, single use, expire in 24 h (change email) and 1 h (reset). Sent only by email. The worker creates the token as it sends, so a raw token is never in a job or a log. Links carry it after `#`, which browsers do not send to servers, and opening a link changes nothing until the page posts it. Forgot-password always answers "If that email exists, we've sent a link." |
+| Using a link | Posting it uses it up, and cancels the user's other links of that kind. A reset cancels links of every kind, ends every session, unlinks Google, marks the email verified and lifts a sign-in lock |
 | Email content | Never includes text a user typed, such as a name: anyone can enter a stranger's address, so it would let them send their own words from our domain. A password change or reset is always followed by an email saying so |
 | Re-authentication | Changing email or password, exporting all data and deleting the account require the current password |
-| Changing email | `POST /auth/change-email` takes the new address and the current password, saves the address as `users.pending_email` and voids earlier change-email links, so only the newest can finish. It always answers 202. The worker emails the new address a link, or, if that address already has an account, a note saying so with no link; the old address gets a notice with a way to reset the password. `POST /auth/confirm-email` uses the link (signed in or not), checks the address is still free (409 `EMAIL_TAKEN` otherwise), marks it verified, and voids every other link, which went to the old address. Sessions stay signed in. Resetting or changing the password cancels a waiting change. Addresses are never logged |
+| Changing email | `POST /auth/change-email` takes the new address and the current password, saves the address as `users.pending_email` and voids earlier change-email links, so only the newest can finish. It always answers 202. The worker emails the new address a link, or, if that address already has an account, a note saying so with no link; the old address gets a notice with a way to reset the password. `POST /auth/confirm-email` uses the link (signed in or not), checks the address is still free (409 `EMAIL_TAKEN` otherwise), marks it verified, unlinks Google and voids every other link, which went to the old address. The page posts the link only when the person presses Confirm. The old address is captured when the change is asked for (encrypted in the job), so the notice cannot follow the account. Each new address can be asked for 3 times an hour. Sessions stay signed in. Resetting or changing the password cancels a waiting change. Addresses are never logged |
 | Mobile app (after launch) | Same opaque session token, kept in the device's secure storage (Keychain/Keystore) and sent in an `Authorization` header. Design this, including how it passes the CSRF check, before the app is built |
 | 2FA | Plan TOTP (pyotp) later; not in v1 |
 
@@ -86,7 +86,8 @@ Two kinds: **statements** (PDF, CSV, XLS, XLSX ≤ 10 MB) and **attachments** (J
 | Action | Limit |
 |---|---|
 | Sign in | 5 per 15 min per email, 20 per 15 min per IP |
-| Sign up, forgot password, resend verification | 3 per hour per email, 10 per hour per IP |
+| Sign up, forgot password | 3 per hour per email (forgot password: per email and network, 20 per email), 10 per hour per IP |
+| Reads of the user's data | 3,000 per minute per user |
 | Using an emailed link | 20 per 15 min per IP |
 | Change password | 5 per 15 min per user |
 | Change email | 5 per hour per user, 10 per hour per IP |
@@ -99,7 +100,9 @@ Two kinds: **statements** (PDF, CSV, XLS, XLSX ≤ 10 MB) and **attachments** (J
 | Live sync connections | 60 per minute per user, and 10 open at once per user in each API process |
 | Other writes | 120 per minute per user (`WriteLimit` from `modules/auth`) |
 
-Exceeding a limit raises `RateLimitError` (429 with `Retry-After`) and logs `warn`. The client IP comes from Caddy's `X-Forwarded-For`, trusted only from Caddy's address (uvicorn `--forwarded-allow-ips`).
+An IPv6 /64 counts as one caller. Also capped: 200 MB of receipts per user, 50,000 rows in an export (which refuses cross-site requests), 60 s to send an upload, 100 scans in a JPEG photo, and 10 s for any database statement. Sign-in attempts are limited per email and network (and 100 an hour per email), so a stranger cannot lock someone out.
+
+Exceeding a limit raises `RateLimitError` (429 with `Retry-After`) and logs `warn`. The client IP comes from Caddy's `X-Forwarded-For`, trusted only from Caddy's address (uvicorn `--forwarded-allow-ips`). Caddy takes the header only from the proxy in front of it: set `FRONT_PROXY_RANGES` when deploying, or every visitor shares one IP limit. Production refuses a database URL without `?ssl=verify-full`.
 
 ## 8. CSRF, CORS and headers
 
@@ -142,7 +145,7 @@ Exceeding a limit raises `RateLimitError` (429 with `Retry-After`) and logs `war
 
 ## 12. Security logging and monitoring
 
-Security events (sign-up, sign-in success and failure, lockouts, sign-out, password and email changes and resets, email verification, Google linking, exports, account deletion) are written to `audit_events` and logged. Rate-limit hits (429) and refused sessions (401) are logged as warnings but not written to `audit_events`: one row per refused request would let anyone grow the table, and many have no user. A row that is not the user's is a plain 404, since user-scoped lookups cannot tell it from one that does not exist. Alert on spikes in failed sign-ins and 5xx responses. See `ERROR_HANDLING_AND_LOGGING.md`.
+Security events (sign-up, sign-in success and failure, lockouts, sign-out, password and email changes and resets, Google linking, exports, account deletion) are written to `audit_events` and logged. Rate-limit hits (429) and refused sessions (401) are logged as warnings but not written to `audit_events`: one row per refused request would let anyone grow the table, and many have no user. A row that is not the user's is a plain 404, since user-scoped lookups cannot tell it from one that does not exist. Alert on spikes in failed sign-ins and 5xx responses. See `ERROR_HANDLING_AND_LOGGING.md`.
 
 ## 13. OWASP Top 10 (2025) checklist
 

@@ -7,6 +7,8 @@ export interface ToastMessage {
   /** A second line, such as what a budget alert says. */
   description?: string;
   action?: { label: string; onClick: () => void };
+  /** Still shown after sign-out, such as "Your account has been deleted". */
+  outlivesSession?: boolean;
 }
 
 const NONE: readonly ToastMessage[] = [];
@@ -21,6 +23,11 @@ export function showToast(toast: Omit<ToastMessage, 'id'>): void {
 
 export function dismissToast(id: number): void {
   update(toasts.filter((toast) => toast.id !== id));
+}
+
+/** Drop the toasts that belong to whoever is signing out. */
+export function clearToasts(): void {
+  update(toasts.filter((toast) => toast.outlivesSession));
 }
 
 export const toastStore = {

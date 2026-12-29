@@ -25,7 +25,6 @@ async def test_the_demo_user_can_sign_in_and_is_made_once(
         "/api/v1/auth/sign-in", json={"email": EMAIL, "password": PASSWORD}
     )
     assert response.status_code == 204
-    assert (await client.get("/api/v1/auth/me")).json()["is_email_verified"]
     profile = (await client.get("/api/v1/profile")).json()
     assert (profile["full_name"], profile["city"]) == ("Ananya Iyer", "Bengaluru")
 

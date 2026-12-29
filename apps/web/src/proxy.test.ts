@@ -27,7 +27,6 @@ it.each([
   '/sign-up',
   '/forgot-password',
   '/reset-password',
-  '/verify-email',
   '/confirm-email',
   '/terms',
 ])('lets anyone open %s', (path) => {

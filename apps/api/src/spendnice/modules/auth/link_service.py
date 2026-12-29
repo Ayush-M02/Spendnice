@@ -13,53 +13,17 @@ from spendnice.core.tasks import TaskQueue
 from spendnice.modules.auth import repository
 from spendnice.modules.auth.domain.emails import EmailKind
 from spendnice.modules.auth.models import TokenPurpose, User
-from spendnice.modules.auth.schemas import NextStep, ResetPasswordRequest
-from spendnice.modules.auth.service import SIGN_IN_PER_EMAIL, sign_in_attempts_key
+from spendnice.modules.auth.schemas import ResetPasswordRequest
+from spendnice.modules.auth.service import (
+    SIGN_IN_PER_ADDRESS,
+    SIGN_IN_PER_EMAIL,
+    email_and_network,
+    sign_in_attempts_key,
+)
 from spendnice.modules.auth.tasks import SendEmailArgs, send_email
 
-RESEND_PER_EMAIL = Limit("resend_verification.email", max_hits=3, window_seconds=60 * 60)
 FORGOT_PER_EMAIL = Limit("forgot_password.email", max_hits=3, window_seconds=60 * 60)
-
-
-async def resend_verification(
-    session: AsyncSession, email: str, *, limiter: RateLimiter, queue: TaskQueue
-) -> None:
-    """Send another verification link, if the email has an account that needs one."""
-    await limiter.hit(RESEND_PER_EMAIL, email)
-    async with session.begin():
-        user = await repository.find_user_by_email(session, email)
-    await queue.defer(
-        send_email, SendEmailArgs(kind=EmailKind.VERIFY_EMAIL, user_id=user.id if user else None)
-    )
-
-
-async def renew_verification(
-    session: AsyncSession, token: str, *, limiter: RateLimiter, queue: TaskQueue
-) -> NextStep:
-    """Send another link to whoever holds an old one, which shows they can read the email."""
-    async with session.begin():
-        found = await repository.find_token(
-            session, hash_token(token), purpose=TokenPurpose.VERIFY_EMAIL
-        )
-        user = await repository.find_user(session, found.user_id) if found else None
-    if user is None:
-        raise LinkExpiredError("unknown verification link")
-    if user.email_verified_at is not None:
-        return "sign_in"
-    await limiter.hit(RESEND_PER_EMAIL, user.email)
-    await queue.defer(send_email, SendEmailArgs(kind=EmailKind.VERIFY_EMAIL, user_id=user.id))
-    return "check_email"
-
-
-async def verify_email(session: AsyncSession, token: str, *, client: ClientInfo) -> None:
-    """Mark the email as verified."""
-    async with session.begin():
-        user = await use_link(session, token, TokenPurpose.VERIFY_EMAIL)
-        now = utc_now()
-        user.email_verified_at = user.email_verified_at or now
-        await repository.void_tokens(session, user.id, [TokenPurpose.VERIFY_EMAIL], now=now)
-        record_audit_event(session, "auth.email_verified", client=client, user_id=user.id)
-        await notify_user_changed(session, user.id)
+FORGOT_PER_ADDRESS = Limit("forgot_password.address", max_hits=20, window_seconds=60 * 60)
 
 
 async def forgot_password(
@@ -68,10 +32,12 @@ async def forgot_password(
     *,
     limiter: RateLimiter,
     queue: TaskQueue,
+    network: str,
     client: ClientInfo,
 ) -> None:
     """Send a reset link, if the email has an account."""
-    await limiter.hit(FORGOT_PER_EMAIL, email)
+    await limiter.hit(FORGOT_PER_EMAIL, email_and_network(email, network))
+    await limiter.hit(FORGOT_PER_ADDRESS, email)
     async with session.begin():
         user = await repository.find_user_by_email(session, email)
         user_id = user.id if user else None
@@ -87,6 +53,7 @@ async def reset_password(
     breached_passwords: BreachedPasswords,
     hash_key: bytes,
     queue: TaskQueue,
+    network: str,
     client: ClientInfo,
 ) -> None:
     """Set a new password, sign out everywhere and lift any sign-in lock."""
@@ -112,11 +79,16 @@ async def reset_password(
         await repository.void_tokens(session, user.id, list(TokenPurpose), now=now)
         # Whoever asked for a new email may not have been them.
         user.pending_email = None
+        # Nor may a linked Google account be theirs. Signing in with Google links it again.
+        user.google_sub = None
         await repository.delete_sessions(session, user.id)
-        await repository.clear_failures(session, sign_in_attempts_key(hash_key, user.email))
+        await repository.clear_failures(
+            session, sign_in_attempts_key(hash_key, user.email, network)
+        )
         record_audit_event(session, "auth.password_reset", client=client, user_id=user.id)
         await notify_user_changed(session, user.id)
-    await limiter.clear(SIGN_IN_PER_EMAIL, user.email)
+    await limiter.clear(SIGN_IN_PER_EMAIL, email_and_network(user.email, network))
+    await limiter.clear(SIGN_IN_PER_ADDRESS, user.email)
     await queue.defer(send_email, SendEmailArgs(kind=EmailKind.PASSWORD_CHANGED, user_id=user.id))
 
 

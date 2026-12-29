@@ -87,6 +87,11 @@ async def link_google_identity(
     user = await repository.lock_user(session, match.id)
     if user is None:
         return None
+    if user.email != identity.email:
+        raise GoogleSignInError("email changed while signing in")
+    if not identity.is_authoritative:
+        # Google does not run this mailbox, so its check may be years old.
+        raise GoogleSignInError("google is not authoritative for this email")
     if user.google_sub is not None:
         # The address belongs to an account linked to another Google account.
         raise GoogleSignInError("email linked to another google account")

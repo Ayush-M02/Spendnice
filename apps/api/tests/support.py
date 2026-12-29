@@ -4,7 +4,7 @@ import asyncio
 import os
 import subprocess
 import sys
-from base64 import b64encode
+from base64 import b64decode, b64encode
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
@@ -17,6 +17,7 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 from testcontainers.community.postgres import PostgresContainer
 
 from spendnice.core.config import Settings
+from spendnice.core.crypto import KeyRing
 from spendnice.core.db import SessionFactory
 from spendnice.core.email_template import EmailContent
 from spendnice.core.mailer import Mailer
@@ -42,6 +43,8 @@ PRODUCTION_MAIL = {
     "smtp_security": "starttls",
     "smtp_username": "user",
     "smtp_password": "secret",
+    # Production also refuses a database connection without verified TLS.
+    "database_url": "postgresql+asyncpg://app:secret@db.internal/spendnice?ssl=verify-full",
 }
 
 type ReadLogs = Callable[[], list[dict[str, object]]]
@@ -50,6 +53,11 @@ type SignInAs = Callable[[str], Awaitable[None]]
 
 def random_key() -> str:
     return b64encode(os.urandom(32)).decode()
+
+
+# One key for the app and the fake worker, which decrypts what the app encrypted.
+TEST_ENCRYPTION_KEY = random_key()
+TEST_KEY_RING = KeyRing({"k1": b64decode(TEST_ENCRYPTION_KEY)})
 
 
 class IsolatedSettings(Settings):
@@ -74,7 +82,7 @@ def make_settings(**overrides: object) -> Settings:
         "log_level": "INFO",
         "app_origin": APP_ORIGIN,
         "database_url": "postgresql+asyncpg://spendnice_app:spendnice@localhost:1/spendnice",
-        "app_encryption_keys": {"k1": random_key()},
+        "app_encryption_keys": {"k1": TEST_ENCRYPTION_KEY},
         "audit_hash_key": "h" * 40,
         "s3_endpoint_url": "http://localhost:1",
         "s3_region": "ap-south-1",
@@ -190,6 +198,7 @@ class Outbox(TaskQueue):
             self.session_factory,
             self.mailer,
             APP_ORIGIN,
+            TEST_KEY_RING,
             no_storage if storage is None else using(storage),
         )
         for task, args in jobs:

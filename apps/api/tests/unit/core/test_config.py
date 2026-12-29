@@ -48,3 +48,10 @@ def test_secrets_are_masked() -> None:
     assert key not in repr(settings)
     ring = settings.key_ring
     assert ring.decrypt(ring.encrypt("x", context="c"), context="c") == "x"
+
+
+@pytest.mark.parametrize("query", ["", "?ssl=require"])
+def test_production_needs_a_database_connection_with_verified_tls(query: str) -> None:
+    url = f"postgresql+asyncpg://app:secret@db.internal/spendnice{query}"
+    with pytest.raises(ValueError, match="verify-full"):
+        make_settings(env="production", **PRODUCTION_MAIL | {"database_url": url})

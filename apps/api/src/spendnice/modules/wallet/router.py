@@ -5,14 +5,14 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from spendnice.core.db import DbSession
-from spendnice.modules.auth import CurrentUser, SignedIn
+from spendnice.modules.auth import CurrentUser, ReadLimit, SignedIn
 from spendnice.modules.wallet import service
 from spendnice.modules.wallet.schemas import CategoryDetail, PeriodQuery, WalletSummary
 
 router = APIRouter(prefix="/wallet", tags=["wallet"], dependencies=[SignedIn])
 
 
-@router.get("/summary", operation_id="wallet_summary")
+@router.get("/summary", operation_id="wallet_summary", dependencies=[ReadLimit])
 async def get_summary(
     query: Annotated[PeriodQuery, Query()], user: CurrentUser, session: DbSession
 ) -> WalletSummary:
@@ -20,7 +20,7 @@ async def get_summary(
     return await service.get_summary(session, user.id, query.choice())
 
 
-@router.get("/categories/{category_id}", operation_id="wallet_category")
+@router.get("/categories/{category_id}", operation_id="wallet_category", dependencies=[ReadLimit])
 async def get_category(
     category_id: str,
     query: Annotated[PeriodQuery, Query()],

@@ -10,10 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from spendnice.core.audit import ClientInfo, record_audit_event
 from spendnice.core.breached_passwords import BreachedPasswords, refuse_breached_password
 from spendnice.core.dates import local_date
+from spendnice.core.errors import ConflictError, ErrorCode
 from spendnice.core.google import GoogleEmailUnverifiedError, GoogleIdentity, GoogleSignInError
 from spendnice.core.rate_limit import Limit, RateLimiter
 from spendnice.core.security import hash_password
-from spendnice.core.tasks import TaskQueue
 from spendnice.core.validators import FullName
 from spendnice.modules.account.schemas import Me, SignUpRequest
 from spendnice.modules.auth import (
@@ -21,7 +21,6 @@ from spendnice.modules.auth import (
     SignUpOutcome,
     create_user,
     link_google_identity,
-    send_sign_up_email,
     start_session,
 )
 from spendnice.modules.preferences import create_default_preferences, get_preferences
@@ -36,14 +35,16 @@ async def sign_up(
     *,
     limiter: RateLimiter,
     breached_passwords: BreachedPasswords,
-    queue: TaskQueue,
     client: ClientInfo,
-) -> None:
-    """Create an account. Callers cannot tell whether the email already had one."""
+    replaced_token: str | None,
+) -> tuple[str, timedelta]:
+    """Create an account and sign it in. Returns the session token and lifetime.
+
+    The email is not verified: a taken one is refused, which says that it has an account.
+    """
     await refuse_breached_password(breached_passwords, request.password, field="password")
     # After the check, so that choosing a better password does not use up the limit.
     await limiter.hit(SIGN_UP_PER_EMAIL, request.email)
-    # Hashed even when the email turns out to be taken, so both answers take about as long.
     password_hash = await hash_password(request.password.get_secret_value())
     async with session.begin():
         outcome = await create_account(
@@ -53,7 +54,21 @@ async def sign_up(
             password_hash=password_hash,
             client=client,
         )
-    await send_sign_up_email(queue, outcome)
+        started = (
+            await start_session(
+                session,
+                outcome.user_id,
+                keep_signed_in=True,
+                client=client,
+                replaced_token=replaced_token,
+            )
+            if outcome.is_new and outcome.user_id is not None
+            else None
+        )
+    # Outside the transaction, so that the attempt stays in the audit log.
+    if started is None:
+        raise ConflictError("sign-up with a taken email", code=ErrorCode.EMAIL_REGISTERED)
+    return started
 
 
 async def create_account(
@@ -84,7 +99,6 @@ async def describe_me(session: AsyncSession, user: SignedInUser) -> Me:
         id=user.id,
         full_name=profile.full_name,
         email=user.email,
-        is_email_verified=user.is_email_verified,
         pending_email=user.pending_email,
         password_changed_on=local_date(changed_at, profile) if changed_at else None,
         theme=preferences.theme,

@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, status
 
 from spendnice.core.db import DbSession
-from spendnice.modules.auth import CurrentUser, SignedIn, WriteLimit
+from spendnice.modules.auth import CurrentUser, ReadLimit, SignedIn, WriteLimit
 from spendnice.modules.budgets import service
 from spendnice.modules.budgets.schemas import (
     BudgetMonthQuery,
@@ -21,7 +21,7 @@ from spendnice.modules.budgets.schemas import (
 router = APIRouter(prefix="/budgets", tags=["budgets"], dependencies=[SignedIn])
 
 
-@router.get("", operation_id="budgets_get")
+@router.get("", operation_id="budgets_get", dependencies=[ReadLimit])
 async def get_budgets(
     query: Annotated[BudgetMonthQuery, Query()], user: CurrentUser, session: DbSession
 ) -> BudgetOverview:
@@ -29,7 +29,7 @@ async def get_budgets(
     return await service.get_overview(session, user.id, query.month)
 
 
-@router.get("/vs-actual", operation_id="budgets_vs_actual")
+@router.get("/vs-actual", operation_id="budgets_vs_actual", dependencies=[ReadLimit])
 async def get_vs_actual(
     query: Annotated[BudgetMonthQuery, Query()], user: CurrentUser, session: DbSession
 ) -> BudgetVsActual:

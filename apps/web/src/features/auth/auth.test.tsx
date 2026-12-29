@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Providers } from '@/components/layout/Providers';
 
-import { ConfirmEmail, ForgotPassword, ResetPassword, SignIn, SignUp, VerifyEmail } from '.';
+import { ConfirmEmail, ForgotPassword, ResetPassword, SignIn, SignUp } from '.';
 import { passwordHint } from './passwordStrength';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn() }));
@@ -146,22 +146,19 @@ describe('SignUp', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('leads to "Check your email", can resend once a minute, and can start over', async () => {
-    fetchMock.mockImplementation(() => Promise.resolve(checkEmail()));
+  it('opens the app once the account is made', async () => {
+    fetchMock.mockResolvedValue(done());
     await fillIn();
-    expect(await screen.findByRole('heading', { name: 'Check your email' })).toHaveFocus();
-    expect(document.title).toBe('Check your email · Spendnice');
+    expect(router.replace).toHaveBeenCalledWith('/wallet');
+  });
 
-    await press('Resend email');
-    expect(await screen.findByRole('button', { name: /Resend in \d+s/ })).toBeDisabled();
-    expect(sent()[1]).toEqual([
-      '/api/v1/auth/resend-verification',
-      { email: 'ananya@example.com' },
-    ]);
-
-    await press('Use a different email');
-    expect(screen.getByLabelText('Email')).toHaveValue('');
-    expect(screen.getByLabelText('Full name')).toHaveValue('Ananya Iyer');
+  it('says when the email already has an account', async () => {
+    fetchMock.mockResolvedValue(
+      failure(409, 'EMAIL_REGISTERED', 'An account with this email already exists.'),
+    );
+    await fillIn();
+    expect(await screen.findByText('An account with this email already exists.')).toBeVisible();
+    expect(router.replace).not.toHaveBeenCalled();
   });
 });
 
@@ -173,56 +170,19 @@ it('ForgotPassword never says whether the account exists', async () => {
   expect(await screen.findByText(/If an account exists for/)).toBeVisible();
 });
 
-describe('VerifyEmail', () => {
-  const open = (hash: string) => {
-    window.history.replaceState(null, '', `/verify-email${hash}`);
-    show(<VerifyEmail />);
-  };
-
-  it('uses the link once and takes it out of the address bar', async () => {
-    fetchMock.mockResolvedValue(done());
-    open('#token=abc_-1');
-    expect(await screen.findByRole('heading', { name: 'You’re all set' })).toBeVisible();
-    expect(sent()).toEqual([['/api/v1/auth/verify-email', { token: 'abc_-1' }]]);
-    expect(window.location.hash).toBe('');
-  });
-
-  it.each([
-    ['check_email', 'Check your email'],
-    ['sign_in', 'You’re already verified'],
-  ])('swaps an expired link for a new one: %s', async (next_step, title) => {
-    fetchMock
-      .mockResolvedValueOnce(failure(410, 'LINK_EXPIRED', 'Expired.'))
-      .mockResolvedValueOnce(Response.json({ next_step }, { status: 202 }));
-    open('#token=old');
-    await userEvent.click(await screen.findByRole('button', { name: 'Send a new link' }));
-    expect(await screen.findByRole('heading', { name: title })).toBeVisible();
-    expect(sent()[1]).toEqual(['/api/v1/auth/renew-verification', { token: 'old' }]);
-  });
-
-  it('can try again when offline', async () => {
-    fetchMock.mockRejectedValueOnce(new TypeError('offline')).mockResolvedValueOnce(done());
-    open('#token=abc');
-    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('heading', { name: 'You’re all set' })).toBeVisible();
-  });
-
-  it('says when the link has no token', async () => {
-    open('');
-    expect(await screen.findByRole('heading', { name: 'This link is incomplete' })).toBeVisible();
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-});
-
 describe('ConfirmEmail', () => {
   const open = (hash: string) => {
     window.history.replaceState(null, '', `/confirm-email${hash}`);
     show(<ConfirmEmail />);
   };
 
-  it('uses the link once and takes it out of the address bar', async () => {
+  const confirm = () => press('Confirm this email');
+
+  it('uses the link only once confirmed, and takes it out of the address bar', async () => {
     fetchMock.mockResolvedValue(done());
     open('#token=abc');
+    expect(fetchMock).not.toHaveBeenCalled();
+    await confirm();
     expect(await screen.findByRole('heading', { name: 'Your email has changed' })).toBeVisible();
     expect(sent()).toEqual([['/api/v1/auth/confirm-email', { token: 'abc' }]]);
     expect(window.location.hash).toBe('');
@@ -231,6 +191,7 @@ describe('ConfirmEmail', () => {
   it('says when the link has expired', async () => {
     fetchMock.mockResolvedValue(failure(410, 'LINK_EXPIRED', 'Expired.'));
     open('#token=old');
+    await confirm();
     expect(await screen.findByRole('heading', { name: 'This link has expired' })).toBeVisible();
   });
 
@@ -239,6 +200,7 @@ describe('ConfirmEmail', () => {
       failure(409, 'EMAIL_TAKEN', 'Another account now uses this email.'),
     );
     open('#token=abc');
+    await confirm();
     expect(await screen.findByText('Another account now uses this email.')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });

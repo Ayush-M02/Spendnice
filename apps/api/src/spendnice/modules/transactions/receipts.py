@@ -2,15 +2,15 @@
 
 import hashlib
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import IO
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from spendnice.core.dates import format_date
-from spendnice.core.errors import NotFoundError
+from spendnice.core.errors import ConflictError, ErrorCode, NotFoundError
 from spendnice.core.file_types import ATTACHMENT_TYPES, EXTENSIONS, MIME_TYPES, require_file_type
-from spendnice.core.limits import MAX_ATTACHMENT_BYTES
+from spendnice.core.limits import MAX_ATTACHMENT_BYTES, MAX_RECEIPT_STORAGE_BYTES
 from spendnice.core.live_sync import notify_user_changed
 from spendnice.core.logging import get_logger
 from spendnice.core.storage import Storage, delete_unused
@@ -31,6 +31,8 @@ async def attach_receipt(
     user_id: uuid.UUID,
     transaction_id: uuid.UUID,
     body: AsyncIterator[bytes],
+    *,
+    recheck: Callable[[], Awaitable[object]],
 ) -> TransactionDetails:
     """Store an uploaded receipt on the transaction, replacing any it had."""
     # Before reading the body, so nobody uploads 5 MB only to hear the row is not theirs.
@@ -39,13 +41,18 @@ async def attach_receipt(
     async with received_file(body, max_bytes=MAX_ATTACHMENT_BYTES) as file:
         kind = require_file_type(file, ATTACHMENT_TYPES)
         size, digest = _measure(file)
+        async with session.begin():
+            await _require_room(session, user_id, transaction_id, size)
         key = f"{receipts_prefix(user_id)}{uuid.uuid4()}"
         await storage.put_private(key, file, content_type=MIME_TYPES[kind])
     new = Attachment(storage_key=key, mime_type=MIME_TYPES[kind], size_bytes=size, sha256=digest)
     try:
+        # The upload may have outlasted the session, such as through a password reset.
+        await recheck()
         async with session.begin():
             # Again, in case it was deleted while the file was uploading.
             transaction = await find_live(session, user_id, transaction_id)
+            await _require_room(session, user_id, transaction_id, size)
             old_key = await repository.swap_attachment(session, user_id, transaction, new)
             await session.flush()
             details = TransactionDetails.model_validate(transaction)
@@ -56,6 +63,14 @@ async def attach_receipt(
     log.info("transactions.receipt_attached", transaction_id=str(transaction_id), kind=kind)
     await delete_unused(storage, old_key, event=_NOT_DELETED)
     return details
+
+
+async def _require_room(
+    session: AsyncSession, user_id: uuid.UUID, transaction_id: uuid.UUID, size: int
+) -> None:
+    used = await repository.receipt_bytes(session, user_id, excluding_transaction=transaction_id)
+    if used + size > MAX_RECEIPT_STORAGE_BYTES:
+        raise ConflictError("receipt storage full", code=ErrorCode.RECEIPT_STORAGE_FULL)
 
 
 def receipts_prefix(user_id: uuid.UUID) -> str:

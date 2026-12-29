@@ -15,8 +15,8 @@ from spendnice.modules.account.deletion import delete_account
 from spendnice.modules.account.schemas import DeleteAccountRequest, Me, SignUpRequest
 from spendnice.modules.auth import (
     GOOGLE_FLOW_COOKIE,
-    CheckEmail,
     CurrentUser,
+    ReadLimit,
     clear_google_flow_cookie,
     clear_session_cookie,
     read_google_flow,
@@ -35,30 +35,31 @@ log = get_logger(__name__)
 @router.post(
     "/sign-up",
     operation_id="auth_sign_up",
-    status_code=status.HTTP_202_ACCEPTED,
+    status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[Depends(RateLimit(SIGN_UP_PER_IP, by=by_ip))],
 )
 async def sign_up(
     body: SignUpRequest,
+    request: Request,
+    response: Response,
     session: DbSession,
     limiter: Limiter,
     breached_passwords: BreachCheck,
-    queue: Queue,
     client: Client,
-) -> CheckEmail:
-    """Create an account. It does not sign in, because that would reveal a taken email."""
-    await service.sign_up(
+) -> None:
+    """Create an account and sign in to it."""
+    token, lifetime = await service.sign_up(
         session,
         body,
         limiter=limiter,
         breached_passwords=breached_passwords,
-        queue=queue,
         client=client,
+        replaced_token=read_session_cookie(request),
     )
-    return CheckEmail()
+    set_session_cookie(response, token, max_age=lifetime)
 
 
-@router.get("/me", operation_id="auth_me")
+@router.get("/me", operation_id="auth_me", dependencies=[ReadLimit])
 async def me(user: CurrentUser, session: DbSession) -> Me:
     """Return the signed-in user."""
     return await service.describe_me(session, user)

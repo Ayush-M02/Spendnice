@@ -7,7 +7,6 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { ThemeSync } from '@/components/layout/ThemeSync';
 import { TopBar } from '@/components/layout/TopBar';
 import { AlertBadge, AlertBell } from '@/features/alerts';
-import { VerifyEmailBanner } from '@/features/auth';
 import { AddTransactionMenu } from '@/features/transactions';
 import { currentUser } from '@/lib/api/server';
 import { isSidebarCollapsed, SIDEBAR_COOKIE } from '@/lib/sidebar';
@@ -42,7 +41,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           tabIndex={-1}
           className="mx-auto flex w-full max-w-7xl grow flex-col gap-6 px-4 pt-6 pb-24 outline-none md:px-8 md:pb-12"
         >
-          {!user.is_email_verified && <VerifyEmailBanner email={user.email} />}
           {children}
         </main>
         <BottomTabs theme={user.theme} budgetBadge={<AlertBadge />} />

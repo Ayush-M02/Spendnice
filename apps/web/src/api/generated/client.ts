@@ -481,8 +481,11 @@ export const ErrorCode = {
   NOT_FOUND: 'NOT_FOUND',
   CONFLICT: 'CONFLICT',
   EMAIL_TAKEN: 'EMAIL_TAKEN',
+  EMAIL_REGISTERED: 'EMAIL_REGISTERED',
   RATE_LIMITED: 'RATE_LIMITED',
   PAYLOAD_TOO_LARGE: 'PAYLOAD_TOO_LARGE',
+  RECEIPT_STORAGE_FULL: 'RECEIPT_STORAGE_FULL',
+  EXPORT_TOO_LARGE: 'EXPORT_TOO_LARGE',
   UNSUPPORTED_FILE: 'UNSUPPORTED_FILE',
   IMPORT_PASSWORD_REQUIRED: 'IMPORT_PASSWORD_REQUIRED',
   IMPORT_PASSWORD_WRONG: 'IMPORT_PASSWORD_WRONG',
@@ -554,21 +557,6 @@ export interface LargeExpenseAlert {
   message: string;
 }
 
-export type NextStep = typeof NextStep[keyof typeof NextStep];
-
-
-export const NextStep = {
-  check_email: 'check_email',
-  sign_in: 'sign_in',
-} as const;
-
-/**
- * `sign_in` means the email is already verified, so no link was sent.
- */
-export interface LinkRenewal {
-  next_step: NextStep;
-}
-
 /**
  * @minLength 1
  * @maxLength 100
@@ -603,7 +591,6 @@ export interface Me {
   id: string;
   full_name: string;
   email: string;
-  is_email_verified: boolean;
   pending_email: string | null;
   password_changed_on: string | null;
   theme: Theme;
@@ -1406,234 +1393,6 @@ export const useAuthSignOut = <TError = ErrorType<ErrorEnvelope>,
       return useMutation(getAuthSignOutMutationOptions(options), queryClient);
     }
 
-export const getAuthResendVerificationUrl = () => {
-
-
-
-
-  return `/api/v1/auth/resend-verification`
-}
-
-/**
- * Send another verification link.
- * @summary Resend Verification
- */
-export const authResendVerification = async (emailRequest: EmailRequest, options?: Parameters<typeof apiFetch>[1]): Promise<CheckEmail> => {
-
-  return apiFetch<CheckEmail>(getAuthResendVerificationUrl(),
-  {
-    ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(emailRequest)
-  }
-);}
-
-
-
-
-
-export const getAuthResendVerificationMutationKey = () => ['authResendVerification'] as const;
-
-export const getAuthResendVerificationMutationOptions = <TError = ErrorType<ErrorEnvelope>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authResendVerification>>, TError,AuthResendVerificationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof authResendVerification>>, TError,AuthResendVerificationMutationVariables, TContext> => {
-
-const mutationKey = getAuthResendVerificationMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authResendVerification>>, AuthResendVerificationMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  authResendVerification(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type AuthResendVerificationMutationResult = NonNullable<Awaited<ReturnType<typeof authResendVerification>>>
-    export type AuthResendVerificationMutationBody = EmailRequest
-    export type AuthResendVerificationMutationError = ErrorType<ErrorEnvelope>
-    export type AuthResendVerificationMutationVariables = {data: EmailRequest}
-
-    /**
- * Send another verification link.
- * @summary Resend Verification
- */
-export const useAuthResendVerification = <TError = ErrorType<ErrorEnvelope>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authResendVerification>>, TError,AuthResendVerificationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof authResendVerification>>,
-        TError,
-        AuthResendVerificationMutationVariables,
-        TContext
-      > => {
-      return useMutation(getAuthResendVerificationMutationOptions(options), queryClient);
-    }
-
-export const getAuthRenewVerificationUrl = () => {
-
-
-
-
-  return `/api/v1/auth/renew-verification`
-}
-
-/**
- * Exchange an expired verification link for a new one, sent to the same email.
- * @summary Renew Verification
- */
-export const authRenewVerification = async (linkRequest: LinkRequest, options?: Parameters<typeof apiFetch>[1]): Promise<LinkRenewal> => {
-
-  return apiFetch<LinkRenewal>(getAuthRenewVerificationUrl(),
-  {
-    ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(linkRequest)
-  }
-);}
-
-
-
-
-
-export const getAuthRenewVerificationMutationKey = () => ['authRenewVerification'] as const;
-
-export const getAuthRenewVerificationMutationOptions = <TError = ErrorType<ErrorEnvelope>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authRenewVerification>>, TError,AuthRenewVerificationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof authRenewVerification>>, TError,AuthRenewVerificationMutationVariables, TContext> => {
-
-const mutationKey = getAuthRenewVerificationMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authRenewVerification>>, AuthRenewVerificationMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  authRenewVerification(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type AuthRenewVerificationMutationResult = NonNullable<Awaited<ReturnType<typeof authRenewVerification>>>
-    export type AuthRenewVerificationMutationBody = LinkRequest
-    export type AuthRenewVerificationMutationError = ErrorType<ErrorEnvelope>
-    export type AuthRenewVerificationMutationVariables = {data: LinkRequest}
-
-    /**
- * Exchange an expired verification link for a new one, sent to the same email.
- * @summary Renew Verification
- */
-export const useAuthRenewVerification = <TError = ErrorType<ErrorEnvelope>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authRenewVerification>>, TError,AuthRenewVerificationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof authRenewVerification>>,
-        TError,
-        AuthRenewVerificationMutationVariables,
-        TContext
-      > => {
-      return useMutation(getAuthRenewVerificationMutationOptions(options), queryClient);
-    }
-
-export const getAuthVerifyEmailUrl = () => {
-
-
-
-
-  return `/api/v1/auth/verify-email`
-}
-
-/**
- * Use a verification link. Does not sign in.
- * @summary Verify Email
- */
-export const authVerifyEmail = async (linkRequest: LinkRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
-
-  return apiFetch<void>(getAuthVerifyEmailUrl(),
-  {
-    ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(linkRequest)
-  }
-);}
-
-
-
-
-
-export const getAuthVerifyEmailMutationKey = () => ['authVerifyEmail'] as const;
-
-export const getAuthVerifyEmailMutationOptions = <TError = ErrorType<ErrorEnvelope>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authVerifyEmail>>, TError,AuthVerifyEmailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof authVerifyEmail>>, TError,AuthVerifyEmailMutationVariables, TContext> => {
-
-const mutationKey = getAuthVerifyEmailMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authVerifyEmail>>, AuthVerifyEmailMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  authVerifyEmail(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type AuthVerifyEmailMutationResult = NonNullable<Awaited<ReturnType<typeof authVerifyEmail>>>
-    export type AuthVerifyEmailMutationBody = LinkRequest
-    export type AuthVerifyEmailMutationError = ErrorType<ErrorEnvelope>
-    export type AuthVerifyEmailMutationVariables = {data: LinkRequest}
-
-    /**
- * Use a verification link. Does not sign in.
- * @summary Verify Email
- */
-export const useAuthVerifyEmail = <TError = ErrorType<ErrorEnvelope>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authVerifyEmail>>, TError,AuthVerifyEmailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof authVerifyEmail>>,
-        TError,
-        AuthVerifyEmailMutationVariables,
-        TContext
-      > => {
-      return useMutation(getAuthVerifyEmailMutationOptions(options), queryClient);
-    }
-
 export const getAuthForgotPasswordUrl = () => {
 
 
@@ -2145,12 +1904,12 @@ export const getAuthSignUpUrl = () => {
 }
 
 /**
- * Create an account. It does not sign in, because that would reveal a taken email.
+ * Create an account and sign in to it.
  * @summary Sign Up
  */
-export const authSignUp = async (signUpRequest: SignUpRequest, options?: Parameters<typeof apiFetch>[1]): Promise<CheckEmail> => {
+export const authSignUp = async (signUpRequest: SignUpRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
 
-  return apiFetch<CheckEmail>(getAuthSignUpUrl(),
+  return apiFetch<void>(getAuthSignUpUrl(),
   {
     ...options,
     method: 'POST',
@@ -2198,7 +1957,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthSignUpMutationVariables = {data: SignUpRequest}
 
     /**
- * Create an account. It does not sign in, because that would reveal a taken email.
+ * Create an account and sign in to it.
  * @summary Sign Up
  */
 export const useAuthSignUp = <TError = ErrorType<ErrorEnvelope>,

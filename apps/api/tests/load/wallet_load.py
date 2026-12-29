@@ -37,7 +37,7 @@ from spendnice.core.config import Environment, get_settings
 from spendnice.core.db import Database
 from spendnice.core.security import hash_password
 from spendnice.modules.account import create_account
-from spendnice.modules.auth import mark_email_verified, start_session
+from spendnice.modules.auth import start_session
 from spendnice.modules.transactions import NewTransaction, Source, record_transactions
 from spendnice.modules.transactions.models import Transaction
 from spendnice.scripts.seed_demo import demo_transactions
@@ -126,7 +126,6 @@ async def seed() -> list[dict[str, object]]:
                 )
                 user_id = outcome.user_id
                 assert user_id is not None
-                await mark_email_verified(session, user_id)
                 entries = _copies(HEAVY_COPIES if heavy else 1, rng)
                 await record_transactions(session, user_id, entries, source=Source.MANUAL)
                 token, _ = await start_session(

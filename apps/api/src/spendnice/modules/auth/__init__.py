@@ -7,7 +7,13 @@ from spendnice.modules.auth.cookie import (
     read_session_cookie,
     set_session_cookie,
 )
-from spendnice.modules.auth.deps import CurrentUser, SignedIn, WriteLimit
+from spendnice.modules.auth.deps import (
+    CurrentUser,
+    ReadLimit,
+    SignedIn,
+    WriteLimit,
+    get_current_user,
+)
 from spendnice.modules.auth.google_service import link_google_identity, read_google_flow
 from spendnice.modules.auth.password_service import require_current_password
 from spendnice.modules.auth.router import router
@@ -19,9 +25,7 @@ from spendnice.modules.auth.service import (
     delete_user,
     find_session_owner,
     find_user_id,
-    mark_email_verified,
     purge_dead_rows,
-    send_sign_up_email,
     start_session,
 )
 
@@ -30,6 +34,7 @@ __all__ = [
     "AccountRecord",
     "CheckEmail",
     "CurrentUser",
+    "ReadLimit",
     "SignUpOutcome",
     "SignedIn",
     "SignedInUser",
@@ -41,14 +46,13 @@ __all__ = [
     "delete_user",
     "find_session_owner",
     "find_user_id",
+    "get_current_user",
     "link_google_identity",
-    "mark_email_verified",
     "purge_dead_rows",
     "read_google_flow",
     "read_session_cookie",
     "require_current_password",
     "router",
-    "send_sign_up_email",
     "set_session_cookie",
     "start_session",
 ]

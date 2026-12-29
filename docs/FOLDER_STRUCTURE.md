@@ -73,7 +73,7 @@ spendnice/
 │   │   ├── modules/
 │   │   │   ├── auth/                # router, schemas, repository, models, deps.py (CurrentUser)
 │   │   │   │   ├── service.py       # accounts and sessions
-│   │   │   │   ├── link_service.py  # verify, resend, forgot, reset
+│   │   │   │   ├── link_service.py  # forgot, reset
 │   │   │   │   ├── password_service.py  # change password
 │   │   │   │   ├── email_service.py # change email, confirm the new one
 │   │   │   │   ├── google_service.py  # Google flow cookie, linking a Google identity
@@ -146,7 +146,7 @@ spendnice/
         │   └── generated/           # Orval output. Never edit by hand
         ├── app/
         │   ├── layout.tsx  global-error.tsx  not-found.tsx
-        │   ├── (auth)/              # sign-in, sign-up, forgot-password, reset-password, verify-email, confirm-email
+        │   ├── (auth)/              # sign-in, sign-up, forgot-password, reset-password, confirm-email
         │   ├── (legal)/             # terms, privacy
         │   └── (app)/
         │       ├── layout.tsx       # loads /auth/me; Sidebar, TopBar, BottomTabs
@@ -157,7 +157,7 @@ spendnice/
         │       ├── settings/        # page.tsx, loading.tsx
         │       └── profile/         # page.tsx, loading.tsx
         ├── features/                # one folder per feature; import others only via index.ts
-        │   ├── auth/                # SignIn, SignUp, CheckEmail, VerifyEmail, ForgotPassword, ResetPassword, SidePanel, VerifyEmailBanner
+        │   ├── auth/                # SignIn, SignUp, ForgotPassword, ResetPassword, SidePanel
         │   ├── transactions/        # AddTransactionMenu (the one Add dialog and its Undo), opener.ts (opens it from anywhere), shower.ts (opens the Transactions card filtered to a category, from anywhere), AddTransactionButton, EntryData (what the forms need), TransactionFields (shared by add and edit), ManualEntry, ManualEntryForm, TransactionsCard, EditTransactionDialog, labels
         │   ├── imports/             # UploadDropzone, PasswordPrompt, ImportProgress, ReviewTable
         │   ├── wallet/              # PeriodFilter, BalanceBand (the KPIs), SpendSplitBar, ChangeChip, SpendDonut, CategoryPanel, WalletSkeleton, labels

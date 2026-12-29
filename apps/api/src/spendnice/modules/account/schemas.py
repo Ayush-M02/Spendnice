@@ -25,7 +25,6 @@ class Me(BaseModel):
     id: uuid.UUID
     full_name: str
     email: str
-    is_email_verified: bool
     # A new email waiting for the person to use the link sent to it.
     pending_email: str | None
     # Null for people who only use Google.

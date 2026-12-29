@@ -16,6 +16,7 @@ from fastapi import Depends, Request
 from procrastinate.connector import BaseAsyncConnector
 from pydantic import BaseModel, ConfigDict
 
+from spendnice.core.crypto import KeyRing
 from spendnice.core.db import SessionFactory
 from spendnice.core.errors import AppError, ErrorCode, ExternalServiceError
 from spendnice.core.logging import get_logger
@@ -42,6 +43,7 @@ class TaskResources:
     session_factory: SessionFactory
     mailer: Mailer
     app_origin: str
+    key_ring: KeyRing
     # Opens storage for the tasks that need it; most never do.
     open_storage: Callable[[], AbstractAsyncContextManager[Storage]]
 

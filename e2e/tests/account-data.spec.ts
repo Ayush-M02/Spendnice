@@ -33,8 +33,10 @@ test('my data can be exported, then the account deleted for good', async ({ page
     await expect(page.getByRole('img', { name: 'No spending in this period' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Emergency fund calculator' })).toBeVisible();
     await expect(page.getByText('0 recorded in all')).toBeVisible();
-    // Nothing earlier to look at yet.
-    await expect(page.getByRole('button', { name: 'Previous month' })).toBeDisabled();
+    // An earlier month opens the same way.
+    await page.getByRole('link', { name: 'Previous month' }).click();
+    await expect(page.getByRole('img', { name: 'No spending in this period' })).toBeVisible();
+    await expect(page).toHaveURL(/[?&]m=\d{4}-\d{2}/);
     expect(problems).toEqual([]);
   });
 

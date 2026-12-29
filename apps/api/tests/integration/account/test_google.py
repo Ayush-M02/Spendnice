@@ -22,7 +22,8 @@ START = "/api/v1/auth/google/start"
 CALLBACK = "/api/v1/auth/google/callback"
 EMAIL = "ananya@example.com"
 PASSWORD = "a short sentence"
-PERSON = {"sub": "google-1", "email": EMAIL, "name": "Ananya Iyer"}
+# `hd`: the address is on a Google Workspace domain, so Google's word about it is current.
+PERSON = {"sub": "google-1", "email": EMAIL, "name": "Ananya Iyer", "hd": "example.com"}
 
 
 @pytest.fixture
@@ -111,7 +112,7 @@ async def test_a_new_person_gets_a_verified_account_and_a_session(
     )
 
     me = (await client.get("/api/v1/auth/me")).json()
-    assert (me["email"], me["is_email_verified"], me["full_name"]) == (EMAIL, True, "Ananya Iyer")
+    assert (me["email"], me["full_name"]) == (EMAIL, "Ananya Iyer")
     assert me["password_changed_on"] is None
     (user,) = await users(session_factory)
     assert (user.google_sub, user.password_hash) == ("google-1", None)
@@ -181,6 +182,20 @@ async def test_an_unverified_account_with_the_email_loses_its_password_and_sessi
     client.cookies.clear()
     body = {"email": EMAIL, "password": PASSWORD}
     assert (await client.post("/api/v1/auth/sign-in", json=body)).status_code == 401
+
+
+async def test_an_account_is_not_linked_when_google_does_not_run_the_mailbox(
+    client: AsyncClient, google: FakeGoogle, sign_in_as: SignInAs, session_factory: SessionFactory
+) -> None:
+    await sign_in_as("Ananya Iyer")
+    client.cookies.clear()
+    stale = {name: value for name, value in PERSON.items() if name != "hd"}
+    assert sent_to(await sign_in_with_google(client, google, stale)) == (
+        "/sign-in?google_error=failed"
+    )
+    (user,) = await users(session_factory)
+    assert user.google_sub is None
+    assert user.password_hash is not None
 
 
 async def test_an_email_linked_to_another_google_account_is_refused(

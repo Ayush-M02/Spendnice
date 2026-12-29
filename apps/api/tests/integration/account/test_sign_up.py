@@ -8,6 +8,7 @@ from tests.support import BREACHED_PASSWORD, Outbox, ReadLogs
 from spendnice.core.audit import AuditEvent, ClientInfo
 from spendnice.core.db import Database, SessionFactory
 from spendnice.modules.auth import create_user
+from spendnice.modules.auth.cookie import SESSION_COOKIE
 from spendnice.modules.auth.models import User
 from spendnice.modules.preferences.models import Preferences
 from spendnice.modules.profile.models import Profile
@@ -27,8 +28,11 @@ async def test_creates_a_user_with_a_profile_and_default_preferences(
     client: AsyncClient, session_factory: SessionFactory
 ) -> None:
     response = await sign_up(client)
-    assert (response.status_code, response.json()) == (202, {"next_step": "check_email"})
-    assert "set-cookie" not in response.headers
+    assert response.status_code == 204
+    cookie = response.headers["set-cookie"]
+    assert cookie.startswith(f"{SESSION_COOKIE}=")
+    assert "httponly" in cookie.lower()
+    assert (await client.get("/api/v1/auth/me")).json()["email"] == "ananya@example.com"
 
     async with session_factory() as session:
         user = (await session.scalars(select(User))).one()
@@ -44,18 +48,16 @@ async def test_creates_a_user_with_a_profile_and_default_preferences(
     assert preferences.large_expense_paise == 5_000_00
 
 
-async def test_a_taken_email_gets_the_same_answer_and_changes_nothing(
+async def test_a_taken_email_is_refused_and_changes_nothing(
     client: AsyncClient, session_factory: SessionFactory, outbox: Outbox
 ) -> None:
-    first = await sign_up(client)
+    await sign_up(client)
+    client.cookies.clear()
     second = await sign_up(client, email="ANANYA@example.com", full_name="Someone Else")
-    assert (first.status_code, first.content) == (second.status_code, second.content)
-    (to, welcome), (other_to, warning) = await outbox.deliver()
-    assert to == other_to == "ananya@example.com"
-    assert welcome.subject == "Verify your email for Spendnice"
-    assert warning.subject == "You already have a Spendnice account"
-    # Someone else typed that name, so it must not reach the account's owner.
-    assert "Someone Else" not in str(warning)
+    assert second.status_code == 409
+    assert second.json()["error"]["code"] == "EMAIL_REGISTERED"
+    assert "set-cookie" not in second.headers
+    assert await outbox.deliver() == []
     async with session_factory() as session:
         assert (await session.scalars(select(Profile.full_name))).all() == ["Ananya Iyer"]
         events = (await session.scalars(select(AuditEvent.event))).all()
@@ -103,14 +105,14 @@ async def test_reports_every_bad_field_without_echoing_it(
 
 async def test_limits_sign_ups_per_email(client: AsyncClient) -> None:
     statuses = [(await sign_up(client)).status_code for _ in range(4)]
-    assert statuses == [202, 202, 202, 429]
+    assert statuses == [204, 409, 409, 429]
 
 
 async def test_limits_sign_ups_per_address(client: AsyncClient) -> None:
     statuses = [
         (await sign_up(client, email=f"user{n}@example.com")).status_code for n in range(11)
     ]
-    assert statuses == [202] * 10 + [429]
+    assert statuses == [204] * 10 + [429]
 
 
 async def test_refuses_another_site(client: AsyncClient) -> None:

@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 import time_machine
 from httpx import AsyncClient, Response
-from sqlalchemy import select, text, update
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.exc import DBAPIError
 from tests.support import ReadLogs
 
@@ -24,14 +24,18 @@ START = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
 
 
 @pytest.fixture(autouse=True)
-async def account(client: AsyncClient) -> None:
+async def account(client: AsyncClient, session_factory: SessionFactory) -> None:
     with time_machine.travel(START - timedelta(days=1), tick=False):
         await sign_up(client, EMAIL, "Ananya Iyer")
+    # These tests start with nobody signed in.
+    async with session_factory() as session, session.begin():
+        await session.execute(delete(UserSession))
 
 
 async def sign_up(client: AsyncClient, email: str, name: str) -> None:
     form = {"full_name": name, "email": email, "password": PASSWORD}
-    assert (await client.post("/api/v1/auth/sign-up", json=form)).status_code == 202
+    assert (await client.post("/api/v1/auth/sign-up", json=form)).status_code == 204
+    client.cookies.clear()
 
 
 async def sign_in(client: AsyncClient, **changes: object) -> Response:
@@ -58,7 +62,6 @@ async def test_signs_in_with_a_protected_cookie(
     assert body == {
         "full_name": "Ananya Iyer",
         "email": EMAIL,
-        "is_email_verified": False,
         "pending_email": None,
         "password_changed_on": "2026-11-30",
         "theme": "system",

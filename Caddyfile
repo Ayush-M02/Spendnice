@@ -2,6 +2,18 @@
 {
 	admin off
 	auto_https off
+	servers {
+		# Only the TLS terminator in front may name the client (X-Forwarded-For). Set
+		# FRONT_PROXY_RANGES to its addresses when deploying, or every visitor shares one
+		# IP rate limit.
+		trusted_proxies static {$FRONT_PROXY_RANGES:127.0.0.1/32}
+		trusted_proxies_strict
+		# Slow requests must not hold connections open. An 11 MiB upload fits in this.
+		timeouts {
+			read_header 10s
+			read_body 60s
+		}
+	}
 }
 
 # Close idle connections before the upstream does (uvicorn and Node.js both wait 5 seconds).

@@ -43,6 +43,9 @@ def unset() -> Any:  # `Any`: stands in for a value of the field's own type
 
 
 def _email(value: str) -> str:
+    # Before the parser, which would read a megabyte to say no.
+    if len(value.strip()) > MAX_EMAIL_CHARS:
+        raise ValueError(FieldMessage.EMAIL_INVALID)
     try:
         # No DNS lookup: it is slow, and the verification email is the real test.
         parsed = validate_email(value.strip(), check_deliverability=False)

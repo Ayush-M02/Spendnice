@@ -16,6 +16,7 @@ app = build_task_app(
         session_factory=Database(str(_settings.database_url)).session_factory,
         mailer=Mailer(_settings),
         app_origin=_settings.app_origin,
+        key_ring=_settings.key_ring,
         open_storage=lambda: Storage.connect(_settings),
     ),
 )

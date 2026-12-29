@@ -3,14 +3,14 @@
 from fastapi import APIRouter
 
 from spendnice.core.db import DbSession
-from spendnice.modules.auth import CurrentUser, SignedIn, WriteLimit
+from spendnice.modules.auth import CurrentUser, ReadLimit, SignedIn, WriteLimit
 from spendnice.modules.preferences import service
 from spendnice.modules.preferences.schemas import PreferencesDetails, PreferencesUpdate
 
 router = APIRouter(prefix="/preferences", tags=["preferences"], dependencies=[SignedIn])
 
 
-@router.get("", operation_id="preferences_get")
+@router.get("", operation_id="preferences_get", dependencies=[ReadLimit])
 async def get_preferences(user: CurrentUser, session: DbSession) -> PreferencesDetails:
     """Return the user's preferences."""
     return await service.get_preferences(session, user.id)

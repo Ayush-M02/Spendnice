@@ -46,6 +46,12 @@ def _without_trailing_slash(url: str) -> str:
 
 
 type AsyncpgDsn = Annotated[PostgresDsn, UrlConstraints(allowed_schemes=["postgresql+asyncpg"])]
+
+
+def _has_verified_tls(url: PostgresDsn) -> bool:
+    return ("ssl", "verify-full") in url.query_params()
+
+
 type BaseUrl = Annotated[str, AfterValidator(_without_trailing_slash)]
 
 
@@ -63,7 +69,17 @@ class _EnvSettings(BaseSettings):
 class MigrationSettings(_EnvSettings):
     """Read only by Alembic, so the running app never needs the schema owner's password."""
 
+    # Set ENV in the migration job too, or the check below cannot know it is production.
+    env: Environment = Environment.LOCAL
     database_migration_url: AsyncpgDsn
+
+    @model_validator(mode="after")
+    def _verified_migration_tls(self) -> Self:
+        if self.env is Environment.PRODUCTION and not _has_verified_tls(
+            self.database_migration_url
+        ):
+            raise ValueError("DATABASE_MIGRATION_URL must end in ?ssl=verify-full")
+        return self
 
 
 class Settings(_EnvSettings):
@@ -130,6 +146,8 @@ class Settings(_EnvSettings):
             raise ValueError("SMTP_SECURITY must be starttls or tls")
         if self.is_production and self.mail_from.email.endswith("@example.com"):
             raise ValueError("MAIL_FROM must be a real address")
+        if self.is_production and not _has_verified_tls(self.database_url):
+            raise ValueError("DATABASE_URL must end in ?ssl=verify-full")
         return self
 
     @model_validator(mode="after")

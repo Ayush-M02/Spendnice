@@ -17,7 +17,7 @@ CONTENT = EmailContent(
     heading="Hello <there>",
     paragraphs=("First & foremost.", "Second."),
     button_label="Open",
-    button_url="http://localhost:8080/verify-email#token=" + "x" * 43,
+    button_url="http://localhost:8080/reset-password#token=" + "x" * 43,
     footer="Ignore this.",
 )
 

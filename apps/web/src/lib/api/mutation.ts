@@ -61,7 +61,7 @@ export function useApiMutation<THook extends GeneratedMutation>(
       onSuccess: async (data) => {
         if (successMessage !== undefined) {
           const title = typeof successMessage === 'string' ? successMessage : successMessage(data);
-          showToast({ variant: 'success', title });
+          showToast({ variant: 'success', title, outlivesSession: endsSession === true });
         }
         onSuccess?.(data);
         if (endsSession) leaveApp();

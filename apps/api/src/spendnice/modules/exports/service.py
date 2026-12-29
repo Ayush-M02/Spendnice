@@ -62,7 +62,7 @@ async def transactions_csv(
             user_id=user_id,
             details={"kind": "transactions_csv", "rows": len(rows)},
         )
-    text = _csv_text(rows)
+    text = await asyncio.to_thread(_csv_text, rows)
     log.info("exports.transactions_csv", rows=len(rows))
     return f"spendnice-transactions-{today.isoformat()}.csv", text
 
@@ -95,16 +95,16 @@ async def my_data_zip(
             user_id=user.id,
             details={"kind": "my_data", "rows": len(rows)},
         )
-    archive = await asyncio.to_thread(_zip, data.model_dump_json(indent=2), _csv_text(rows))
+    archive = await asyncio.to_thread(_zip, data, rows)
     log.info("exports.my_data", rows=len(rows))
     return f"spendnice-data-{today.isoformat()}.zip", archive
 
 
-def _zip(data_json: str, transactions_csv: str) -> bytes:
+def _zip(data: MyData, rows: list[TransactionDetails]) -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("spendnice-data.json", data_json)
-        archive.writestr("transactions.csv", transactions_csv)
+        archive.writestr("spendnice-data.json", data.model_dump_json(indent=2))
+        archive.writestr("transactions.csv", _csv_text(rows))
     return buffer.getvalue()
 
 

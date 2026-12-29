@@ -11,6 +11,7 @@ from tests.support import APP_ORIGIN, Outbox, ReadLogs, token_in
 from spendnice.core.audit import AuditEvent
 from spendnice.core.db import SessionFactory
 from spendnice.modules.auth.cookie import SESSION_COOKIE
+from spendnice.modules.auth.models import User
 
 EMAIL = "ananya@example.com"
 NEW = "ananya.iyer@example.net"
@@ -30,10 +31,8 @@ async def me(client: AsyncClient) -> dict[str, object]:
 
 
 async def make_account(client: AsyncClient, outbox: Outbox, email: str, name: str) -> None:
-    """A verified account, signed in on `client`."""
+    """An account, signed in on `client` with a session of its own."""
     await post(client, "sign-up", full_name=name, email=email, password=PASSWORD)
-    ((_, content),) = await outbox.deliver()
-    assert (await post(client, "verify-email", token=token_in(content))).status_code == 204
     client.cookies.clear()
     assert (await post(client, "sign-in", email=email, password=PASSWORD)).status_code == 204
 
@@ -72,7 +71,7 @@ async def test_the_link_moves_the_account_and_keeps_it_signed_in(
     assert (await post(client, "confirm-email", token=token)).status_code == 410
     client.cookies.set(SESSION_COOKIE, session)
     body = await me(client)
-    assert (body["email"], body["pending_email"], body["is_email_verified"]) == (NEW, None, True)
+    assert (body["email"], body["pending_email"]) == (NEW, None)
 
     client.cookies.clear()
     assert (await post(client, "sign-in", email=EMAIL, password=PASSWORD)).status_code == 401
@@ -206,3 +205,29 @@ async def test_logs_no_addresses_or_tokens(
     for secret in (EMAIL, NEW, token, PASSWORD):
         assert secret not in lines
     assert NEW not in str(outbox.jobs)
+
+
+@pytest.mark.usefixtures("ananya")
+async def test_the_notice_reaches_the_old_address_even_after_the_link_is_used(
+    client: AsyncClient, outbox: Outbox
+) -> None:
+    assert (await ask(client)).status_code == 202
+    assert EMAIL not in str(outbox.jobs)
+    notice = outbox.jobs.pop(0)
+    ((_, link),) = await outbox.deliver()
+    assert (await post(client, "confirm-email", token=token_in(link))).status_code == 204
+    outbox.jobs = [notice]
+    ((to, content),) = await outbox.deliver()
+    assert (to, content.subject) == (EMAIL, "Your Spendnice email is about to change")
+
+
+@pytest.mark.usefixtures("ananya")
+async def test_moving_the_account_unlinks_google(
+    client: AsyncClient, outbox: Outbox, session_factory: SessionFactory
+) -> None:
+    async with session_factory() as session, session.begin():
+        (await session.scalars(select(User))).one().google_sub = "google-1"
+    token = await ask_and_get_link(client, outbox)
+    assert (await post(client, "confirm-email", token=token)).status_code == 204
+    async with session_factory() as session:
+        assert (await session.scalars(select(User.google_sub))).one() is None

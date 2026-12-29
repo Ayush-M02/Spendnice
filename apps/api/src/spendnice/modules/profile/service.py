@@ -4,13 +4,14 @@ import asyncio
 import io
 import uuid
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import date
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from spendnice.core.dates import local_date, today_for
-from spendnice.core.errors import NotFoundError
-from spendnice.core.limits import MAX_PROFILE_PHOTO_BYTES
+from spendnice.core.errors import NotFoundError, RateLimitError
+from spendnice.core.limits import MAX_PROFILE_PHOTO_BYTES, PHOTO_WAIT_SECONDS
 from spendnice.core.live_sync import notify_user_changed
 from spendnice.core.logging import get_logger
 from spendnice.core.storage import Storage, delete_unused
@@ -26,6 +27,19 @@ log = get_logger(__name__)
 PHOTO_PATH = f"{API_PREFIX}/profile/photo"
 # One photo at a time in each process: a large one needs hundreds of MB while it is decoded.
 _PHOTO_SLOT = asyncio.Semaphore(1)
+
+
+@asynccontextmanager
+async def _photo_slot() -> AsyncIterator[None]:
+    try:
+        async with asyncio.timeout(PHOTO_WAIT_SECONDS):
+            await _PHOTO_SLOT.acquire()
+    except TimeoutError as exc:
+        raise RateLimitError("photo slot busy", retry_after=PHOTO_WAIT_SECONDS) from exc
+    try:
+        yield
+    finally:
+        _PHOTO_SLOT.release()
 
 
 def create_profile(session: AsyncSession, user_id: uuid.UUID, *, full_name: str) -> None:
@@ -65,7 +79,7 @@ async def replace_photo(
     session: AsyncSession, storage: Storage, user_id: uuid.UUID, body: AsyncIterator[bytes]
 ) -> ProfileDetails:
     """Save a new photo from an upload, and delete the one it replaces."""
-    async with received_file(body, max_bytes=MAX_PROFILE_PHOTO_BYTES) as file, _PHOTO_SLOT:
+    async with received_file(body, max_bytes=MAX_PROFILE_PHOTO_BYTES) as file, _photo_slot():
         photo = await asyncio.to_thread(prepare_photo, file)
     # A new key every time, so a cached old photo can never stand in for this one.
     key = f"{photos_prefix(user_id)}{uuid.uuid4()}"

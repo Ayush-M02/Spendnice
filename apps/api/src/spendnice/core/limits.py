@@ -36,6 +36,20 @@ MAX_USER_AGENT_CHARS: Final = 200
 MIN_PASSWORD_CHARS: Final = 12
 MAX_PASSWORD_CHARS: Final = 128
 
+# A body that has not arrived by now is dropped, and only its first part is held in memory.
+UPLOAD_SECONDS: Final = 60
+UPLOAD_MEMORY_BYTES: Final = MIB
+# All of one person's receipts together.
+MAX_RECEIPT_STORAGE_BYTES: Final = 200 * MIB
+# A photo waits this long for the one decoding before it.
+PHOTO_WAIT_SECONDS: Final = 30
+# A progressive JPEG has about ten scans; thousands only make decoding slow.
+MAX_JPEG_SCANS: Final = 100
+# Rows in one CSV or data export.
+MAX_EXPORT_ROWS: Final = 50_000
+# No single statement may hold a database connection longer.
+STATEMENT_TIMEOUT_MS: Final = 10_000
+
 SIGNED_URL_TTL_SECONDS: Final = 60
 SLOW_QUERY_MS: Final = 500
 MAX_PROFILE_PHOTO_BODY_BYTES: Final = MAX_PROFILE_PHOTO_BYTES + MIB

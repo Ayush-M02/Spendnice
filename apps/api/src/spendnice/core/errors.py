@@ -18,8 +18,11 @@ class ErrorCode(StrEnum):
     NOT_FOUND = "NOT_FOUND"
     CONFLICT = "CONFLICT"
     EMAIL_TAKEN = "EMAIL_TAKEN"
+    EMAIL_REGISTERED = "EMAIL_REGISTERED"
     RATE_LIMITED = "RATE_LIMITED"
     PAYLOAD_TOO_LARGE = "PAYLOAD_TOO_LARGE"
+    RECEIPT_STORAGE_FULL = "RECEIPT_STORAGE_FULL"
+    EXPORT_TOO_LARGE = "EXPORT_TOO_LARGE"
     UNSUPPORTED_FILE = "UNSUPPORTED_FILE"
     IMPORT_PASSWORD_REQUIRED = "IMPORT_PASSWORD_REQUIRED"  # noqa: S105 - a code, not a password
     IMPORT_PASSWORD_WRONG = "IMPORT_PASSWORD_WRONG"  # noqa: S105
@@ -80,8 +83,13 @@ USER_MESSAGES: Final[Mapping[ErrorCode, str]] = {
     ErrorCode.NOT_FOUND: "We couldn't find that.",
     ErrorCode.CONFLICT: "That conflicts with something already saved. Refresh and try again.",
     ErrorCode.EMAIL_TAKEN: "Another account now uses this email, so we can't move yours to it.",
+    ErrorCode.EMAIL_REGISTERED: "An account with this email already exists. Sign in instead.",
     ErrorCode.RATE_LIMITED: "Too many attempts. Wait a little while and try again.",
     ErrorCode.PAYLOAD_TOO_LARGE: "That file is too large.",
+    ErrorCode.RECEIPT_STORAGE_FULL: "Your receipt storage is full. Remove some receipts first.",
+    ErrorCode.EXPORT_TOO_LARGE: (
+        "There are too many transactions to export at once. Try a shorter date range."
+    ),
     ErrorCode.UNSUPPORTED_FILE: "We can't read this type of file.",
     ErrorCode.IMPORT_PASSWORD_REQUIRED: "This PDF is password protected",
     ErrorCode.IMPORT_PASSWORD_WRONG: "This PDF is password protected",

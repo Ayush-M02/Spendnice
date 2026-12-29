@@ -2,11 +2,12 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 
 from spendnice.core.audit import Client
 from spendnice.core.db import DbSession
+from spendnice.core.errors import ForbiddenError
 from spendnice.core.rate_limit import Limit, Limiter
 from spendnice.modules.auth import CurrentUser, SignedIn
 from spendnice.modules.exports import service
@@ -18,6 +19,12 @@ router = APIRouter(prefix="/exports", tags=["exports"], dependencies=[SignedIn])
 EXPORTS_PER_USER = Limit("export.user", max_hits=10, window_seconds=60 * 60)
 
 
+def refuse_other_sites(request: Request) -> None:
+    """A download is a GET, so a link on another site could use up the person's exports."""
+    if request.headers.get("sec-fetch-site", "same-origin") not in ("same-origin", "none"):
+        raise ForbiddenError("export asked for by another site")
+
+
 async def limit_exports(user: CurrentUser, limiter: Limiter) -> None:
     await limiter.hit(EXPORTS_PER_USER, str(user.id))
 
@@ -25,7 +32,7 @@ async def limit_exports(user: CurrentUser, limiter: Limiter) -> None:
 @router.get(
     "/transactions.csv",
     operation_id="exports_transactions_csv",
-    dependencies=[Depends(limit_exports)],
+    dependencies=[Depends(refuse_other_sites), Depends(limit_exports)],
     response_class=Response,
     responses={200: {"content": {"text/csv": {"schema": {"type": "string"}}}}},
 )

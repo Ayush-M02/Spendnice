@@ -1,7 +1,7 @@
-import type { Page } from '@playwright/test';
-import { expect, test } from '@playwright/test';
+import type { Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-import { expectNoSidewaysScroll, SIGNED_IN, watchForProblems } from './support';
+import { expectNoSidewaysScroll, SIGNED_IN, watchForProblems } from "./support";
 
 test.use({ storageState: SIGNED_IN });
 
@@ -9,99 +9,128 @@ test.use({ storageState: SIGNED_IN });
  * Through the API, as the signed-in page: deletes every transaction in the category, which is
  * this project's own, then sets its budget, or removes it.
  */
-function resetCategory(page: Page, categoryId: string, budget: 'set' | 'remove') {
+function resetCategory(
+  page: Page,
+  categoryId: string,
+  budget: "set" | "remove",
+) {
   return page.evaluate(
     async ({ id, action }) => {
-      const json = { 'content-type': 'application/json' };
+      const json = { "content-type": "application/json" };
       const query = `category_id=${id}&page_size=100`;
-      const { items } = (await (await fetch(`/api/v1/transactions?${query}`)).json()) as {
+      const { items } = (await (
+        await fetch(`/api/v1/transactions?${query}`)
+      ).json()) as {
         items: { id: string }[];
       };
       for (const item of items) {
-        await fetch(`/api/v1/transactions/${item.id}`, { method: 'DELETE' });
+        await fetch(`/api/v1/transactions/${item.id}`, { method: "DELETE" });
       }
-      if (action === 'remove') {
-        await fetch(`/api/v1/budgets/categories/${id}`, { method: 'DELETE' });
+      if (action === "remove") {
+        await fetch(`/api/v1/budgets/categories/${id}`, { method: "DELETE" });
         return null;
       }
-      await fetch('/api/v1/preferences', {
-        method: 'PATCH',
+      await fetch("/api/v1/preferences", {
+        method: "PATCH",
         headers: json,
         body: JSON.stringify({ alerts_enabled: true }),
       });
       await fetch(`/api/v1/budgets/categories/${id}`, {
-        method: 'PUT',
+        method: "PUT",
         headers: json,
-        body: JSON.stringify({ amount: '1,000' }),
+        body: JSON.stringify({ amount: "1,000" }),
       });
-      const overview = (await (await fetch('/api/v1/budgets')).json()) as {
-        categories: { category_id: string; usage: { budget_paise: number; spent_paise: number } }[];
+      const overview = (await (await fetch("/api/v1/budgets")).json()) as {
+        categories: {
+          category_id: string;
+          usage: { budget_paise: number; spent_paise: number };
+        }[];
       };
-      return overview.categories.find(({ category_id }) => category_id === id)!.usage;
+      return overview.categories.find(({ category_id }) => category_id === id)!
+        .usage;
     },
     { id: categoryId, action: budget },
   );
 }
 
-test('an expense that crosses a budget raises a toast, the bell and an alert', async ({
+test("an expense that crosses a budget raises a toast, the bell and an alert", async ({
   page,
 }, testInfo) => {
   const problems = watchForProblems(page);
   // The projects share the account and run side by side, so each has a category no other
   // spec uses.
   const [id, name] =
-    testInfo.project.name === 'phone' ? ['edu', 'Education'] : ['health', 'Healthcare'];
-  await page.goto('/wallet');
-  const usage = (await resetCategory(page, id, 'set'))!;
+    testInfo.project.name === "phone"
+      ? ["edu", "Education"]
+      : ["health", "Healthcare"];
+  await page.goto("/wallet");
+  const usage = (await resetCategory(page, id, "set"))!;
   // Just enough to go over, whatever this month has spent in it already.
-  const rupees = Math.floor((usage.budget_paise - usage.spent_paise) / 100) + 50;
+  const rupees =
+    Math.floor((usage.budget_paise - usage.spent_paise) / 100) + 50;
 
   try {
     await page.reload();
-    await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Manual entry' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Add transaction' });
-    await dialog.getByLabel('Amount').fill(String(rupees));
-    await dialog.getByLabel('Category').selectOption({ label: name });
-    await dialog.getByRole('button', { name: 'Save transaction' }).click();
+    await page
+      .getByRole("button", { name: "Add transaction", exact: true })
+      .click();
+    await page.getByRole("menuitem", { name: "Manual entry" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add transaction" });
+    await dialog.getByLabel("Amount").fill(String(rupees));
+    await dialog.getByLabel("Category").selectOption({ label: name });
+    await dialog.getByRole("button", { name: "Save transaction" }).click();
 
     // The overall budget may cross at the same time, which makes one toast for both.
     await expect(
-      page.getByText(new RegExp(`^(${name} just crossed its budget|\\d budgets need attention)$`)),
+      page.getByText(
+        new RegExp(
+          `^(${name} just crossed its budget|\\d budgets need attention)$`,
+        ),
+      ),
     ).toBeVisible();
     // The form stays open for the next entry; See budget closes it on the way.
-    await page.getByRole('button', { name: 'See budget' }).click();
+    await page.getByRole("button", { name: "See budget" }).click();
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(/\/budget$/);
 
-    await page.goto('/wallet');
-    const bell = page.getByRole('button', { name: 'Budget alerts' });
-    await expect(bell).toHaveAccessibleDescription(/^\d+ budgets? needs? attention$/);
+    await page.goto("/wallet");
+    const bell = page.getByRole("button", { name: "Budget alerts" });
+    await expect(bell).toHaveAccessibleDescription(
+      /^\d+ budgets? needs? attention$/,
+    );
     await bell.click();
-    const list = page.getByRole('dialog', { name: 'Budget alerts' });
+    const list = page.getByRole("dialog", { name: "Budget alerts" });
     await expect(list.getByText(name, { exact: true })).toBeVisible();
-    await list.getByRole('link', { name: 'See all on Budget' }).click();
+    await list.getByRole("link", { name: "See all on Budget" }).click();
 
     await expect(page).toHaveURL(/\/budget#alerts$/);
     await expect(
-      page.getByRole('heading', { name: 'Budget alerts', exact: true }),
+      page.getByRole("heading", { name: "Budget alerts", exact: true }),
     ).toBeInViewport();
-    await expect(page.getByText(/crossed the limit in \w+ \d{4}\.$/)).toBeVisible();
-    const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name }) });
-    await expect(card.getByText(/^(Budget crossed|Repeatedly over)$/)).toBeVisible();
+    await expect(
+      page.getByText(/crossed the limit in \w+ \d{4}\.$/),
+    ).toBeVisible();
+    const card = page
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("heading", { name }) });
+    await expect(
+      card.getByText(/^(Budget crossed|Repeatedly over)$/),
+    ).toBeVisible();
     await expectNoSidewaysScroll(page);
 
-    await page.getByRole('tab', { name: 'Budget vs actual' }).click();
+    await page.getByRole("tab", { name: "Budget vs actual" }).click();
     await expect(page).toHaveURL(/\/budget\?view=actual/);
-    await expect(page.getByRole('heading', { name: 'Budget vs actual by month' })).toBeVisible();
-    await page.getByRole('tab', { name: 'Category-wise' }).click();
+    await expect(
+      page.getByRole("heading", { name: "Budget vs actual by month" }),
+    ).toBeVisible();
+    await page.getByRole("tab", { name: "Category-wise" }).click();
     await expect(page).toHaveURL(/\/budget\?tab=category&view=actual/);
     await expect(
       page.getByText(new RegExp(`^₹[\\d,]+ · \\d+% · ₹[\\d,]+ over$`)).first(),
     ).toBeVisible();
     await expectNoSidewaysScroll(page);
   } finally {
-    await resetCategory(page, id, 'remove');
+    await resetCategory(page, id, "remove");
   }
   expect(problems).toEqual([]);
 });

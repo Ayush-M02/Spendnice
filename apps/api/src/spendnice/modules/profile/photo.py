@@ -10,7 +10,11 @@ from PIL import Image, ImageOps
 
 from spendnice.core.errors import ErrorCode, StatementImportError
 from spendnice.core.file_types import PROFILE_PHOTO_TYPES, require_file_type
-from spendnice.core.limits import MAX_PROFILE_PHOTO_PIXELS, PROFILE_PHOTO_SIDE_PX
+from spendnice.core.limits import (
+    MAX_JPEG_SCANS,
+    MAX_PROFILE_PHOTO_PIXELS,
+    PROFILE_PHOTO_SIDE_PX,
+)
 
 PHOTO_CONTENT_TYPE = "image/webp"
 _QUALITY = 85
@@ -24,6 +28,10 @@ def prepare_photo(file: IO[bytes]) -> bytes:
     enough to run in a thread.
     """
     require_file_type(file, PROFILE_PHOTO_TYPES)
+    # Counted in the bytes, before the decoder sees them.
+    if file.read().count(b"\xff\xda") > MAX_JPEG_SCANS:
+        raise _unreadable("too many scans")
+    file.seek(0)
     try:
         with warnings.catch_warnings():
             # Corrupt EXIF only warns, and is dropped anyway. Not for the logs.

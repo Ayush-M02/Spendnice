@@ -68,61 +68,6 @@ export const AuthSignOutResponse = zod.void()
 
 
 /**
- * Send another verification link.
- * @summary Resend Verification
- */
-export const authResendVerificationBodyEmailMax = 254;
-
-
-export const authResendVerificationBodyEmailRegExp = new RegExp('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
-
-
-export const AuthResendVerificationBody = zod.object({
-  "email": zod.string().max(authResendVerificationBodyEmailMax).regex(authResendVerificationBodyEmailRegExp)
-})
-
-export const authResendVerificationResponseNextStepDefault = `check_email`;
-
-export const AuthResendVerificationResponse = zod.object({
-  "next_step": zod.literal("check_email").default(authResendVerificationResponseNextStepDefault).meta({ title: 'Next Step' })
-}).describe('The same whether or not the email has an account.')
-
-
-/**
- * Exchange an expired verification link for a new one, sent to the same email.
- * @summary Renew Verification
- */
-export const authRenewVerificationBodyTokenMin = 1;
-export const authRenewVerificationBodyTokenMax = 100;
-
-
-
-export const AuthRenewVerificationBody = zod.object({
-  "token": zod.string().min(authRenewVerificationBodyTokenMin).max(authRenewVerificationBodyTokenMax)
-})
-
-export const AuthRenewVerificationResponse = zod.object({
-  "next_step": zod.enum(['check_email', 'sign_in'])
-}).describe('`sign_in` means the email is already verified, so no link was sent.')
-
-
-/**
- * Use a verification link. Does not sign in.
- * @summary Verify Email
- */
-export const authVerifyEmailBodyTokenMin = 1;
-export const authVerifyEmailBodyTokenMax = 100;
-
-
-
-export const AuthVerifyEmailBody = zod.object({
-  "token": zod.string().min(authVerifyEmailBodyTokenMin).max(authVerifyEmailBodyTokenMax)
-})
-
-export const AuthVerifyEmailResponse = zod.void()
-
-
-/**
  * Send a password reset link.
  * @summary Forgot Password
  */
@@ -238,7 +183,7 @@ export const AuthGoogleStartResponse = zod.void()
 
 
 /**
- * Create an account. It does not sign in, because that would reveal a taken email.
+ * Create an account and sign in to it.
  * @summary Sign Up
  */
 export const authSignUpBodyFullNameMin = 1;
@@ -259,11 +204,7 @@ export const AuthSignUpBody = zod.object({
   "password": zod.string().min(authSignUpBodyPasswordMin).max(authSignUpBodyPasswordMax)
 })
 
-export const authSignUpResponseNextStepDefault = `check_email`;
-
-export const AuthSignUpResponse = zod.object({
-  "next_step": zod.literal("check_email").default(authSignUpResponseNextStepDefault).meta({ title: 'Next Step' })
-}).describe('The same whether or not the email has an account.')
+export const AuthSignUpResponse = zod.void()
 
 
 /**
@@ -274,7 +215,6 @@ export const AuthMeResponse = zod.object({
   "id": zod.uuid(),
   "full_name": zod.string(),
   "email": zod.string(),
-  "is_email_verified": zod.boolean(),
   "pending_email": zod.union([zod.string(),zod.null()]),
   "password_changed_on": zod.union([zod.iso.date(),zod.null()]),
   "theme": zod.enum(['light', 'dark', 'system']),

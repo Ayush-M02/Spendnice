@@ -70,7 +70,9 @@ async def suggest(session: AsyncSession, user_id: uuid.UUID) -> SuggestedEssenti
     async with session.begin():
         today = await profile.today_for_user(session, user_id)
         first, last = last_full_months(today)
-        totals = await transactions.sum_by_category(session, user_id, [(first, last)])
+        totals = await transactions.sum_by_category(
+            session, user_id, [(first, last)], only_within_ranges=True
+        )
     spent = sum(row.sums[0] for row in totals if row.category_id in _ESSENTIAL_IDS)
     return SuggestedEssentials(
         essentials_paise=suggest_essentials(spent), date_from=first, date_to=last

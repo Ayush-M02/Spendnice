@@ -154,7 +154,7 @@ export const AuthChangeEmailResponse = zod.object({
 
 
 /**
- * Use a link to move the account to a new address. Works without a session.
+ * Use a link to move the account to a new address. Needs that account's session.
  * @summary Confirm Email
  */
 export const authConfirmEmailBodyTokenMin = 1;

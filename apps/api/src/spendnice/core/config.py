@@ -69,8 +69,8 @@ class _EnvSettings(BaseSettings):
 class MigrationSettings(_EnvSettings):
     """Read only by Alembic, so the running app never needs the schema owner's password."""
 
-    # Set ENV in the migration job too, or the check below cannot know it is production.
-    env: Environment = Environment.LOCAL
+    # Required, so that the check below cannot be skipped by leaving it out.
+    env: Environment
     database_migration_url: AsyncpgDsn
 
     @model_validator(mode="after")

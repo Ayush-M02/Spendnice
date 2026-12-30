@@ -72,6 +72,8 @@ async def change_password(
         keep_signed_in = is_remembered(row.created_at, expires_at)
         user.password_hash = password_hash
         user.password_changed_at = now
+        # As a reset does: a password is changed to shut others out.
+        user.google_sub = None
         await repository.delete_sessions(session, user.id, keep=row.id)
         if not await repository.rotate_session(
             session, user.id, row.id, token_hash=hash_token(token), now=now

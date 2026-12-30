@@ -32,8 +32,7 @@ def password_changed(app_origin: str) -> EmailContent:
         heading="Your password was changed",
         paragraphs=(
             "Your new password is saved, and your other devices are signed out.",
-            "If you reset it, Google sign-in was unlinked too. "
-            "Continue with Google links it again.",
+            "Google sign-in was unlinked too.",
             "If you didn't do this, reset your password now to lock the other person out.",
         ),
         button_label="Reset password",
@@ -48,7 +47,8 @@ def confirm_new_email(app_origin: str, token: str) -> EmailContent:
         heading="Confirm your new email",
         paragraphs=(
             "Someone asked to use this address for their Spendnice account.",
-            "If it was you, confirm it below. The link works for 24 hours, and only once.",
+            "If it was you, confirm it below, on a device where you are signed in to that "
+            "account. The link works for 24 hours, and only once.",
         ),
         button_label="Confirm email",
         button_url=f"{app_origin}/confirm-email#token={token}",

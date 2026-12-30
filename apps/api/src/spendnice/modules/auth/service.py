@@ -32,7 +32,7 @@ from spendnice.modules.auth.schemas import (
 # Counted per email and network, so that a stranger cannot lock the owner out.
 SIGN_IN_PER_EMAIL = Limit("sign_in.email", max_hits=5, window_seconds=15 * 60)
 # A far higher ceiling across all networks, against distributed guessing.
-SIGN_IN_PER_ADDRESS = Limit("sign_in.address", max_hits=100, window_seconds=60 * 60)
+SIGN_IN_PER_ADDRESS = Limit("sign_in.address", max_hits=30, window_seconds=60 * 60)
 
 
 @dataclass(frozen=True, slots=True)
@@ -199,6 +199,14 @@ async def authenticate(session: AsyncSession, token: str | None) -> SignedInUser
         password_changed_at=user.password_changed_at if user.password_hash else None,
         pending_email=user.pending_email,
     )
+
+
+async def is_signed_in_as(session: AsyncSession, token: str | None, user_id: uuid.UUID) -> bool:
+    """Whether a session token is a working session of this user. In the caller's transaction."""
+    if token is None:
+        return False
+    found = await _find_valid_session(session, token, now=utc_now())
+    return found is not None and found[1].id == user_id
 
 
 async def find_session_owner(

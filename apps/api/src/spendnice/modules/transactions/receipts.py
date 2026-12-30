@@ -52,6 +52,8 @@ async def attach_receipt(
         async with session.begin():
             # Again, in case it was deleted while the file was uploading.
             transaction = await find_live(session, user_id, transaction_id)
+            # Locked, or two uploads could each see room for itself.
+            await repository.lock_receipts(session, user_id)
             await _require_room(session, user_id, transaction_id, size)
             old_key = await repository.swap_attachment(session, user_id, transaction, new)
             await session.flush()

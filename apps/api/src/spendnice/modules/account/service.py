@@ -127,6 +127,9 @@ async def sign_in_with_google(
         async with session.begin():
             user_id = await link_google_identity(session, identity, client=client)
             if user_id is None:
+                if not identity.is_authoritative:
+                    # Someone who had the address before could get in ahead of its owner.
+                    raise GoogleEmailUnverifiedError("google is not authoritative for this email")
                 outcome = await create_account(
                     session,
                     full_name=_full_name(identity),

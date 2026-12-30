@@ -10,6 +10,7 @@ from httpx import AsyncClient, Response
 from sqlalchemy import delete, select
 from tests.support import APP_ORIGIN, BREACHED_PASSWORD, Outbox, ReadLogs, token_in
 
+from spendnice.core import rate_limit
 from spendnice.core.audit import AuditEvent
 from spendnice.core.db import Database, SessionFactory
 from spendnice.core.errors import LinkExpiredError
@@ -310,3 +311,41 @@ async def test_a_reset_unlinks_google(
     await post(client, "reset-password", token=token, password=NEW_PASSWORD)
     async with session_factory() as session:
         assert (await session.scalars(select(User.google_sub))).one() is None
+
+
+async def test_changing_the_password_unlinks_google(
+    client: AsyncClient, session_factory: SessionFactory, account: None
+) -> None:
+    await sign_in(client)
+    async with session_factory() as session, session.begin():
+        (await session.scalars(select(User))).one().google_sub = "google-1"
+    response = await post(
+        client, "change-password", current_password=PASSWORD, new_password=NEW_PASSWORD
+    )
+    assert response.status_code == 204
+    async with session_factory() as session:
+        assert (await session.scalars(select(User.google_sub))).one() is None
+
+
+async def test_one_address_gets_at_most_three_reset_emails_an_hour(
+    client: AsyncClient, outbox: Outbox, account: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    network = ""
+    monkeypatch.setattr(rate_limit, "client_network", lambda _host: network)
+    for n in range(5):
+        network = f"network-{n}"
+        # The same answer every time, so nothing is learned and nobody is turned away.
+        assert (await post(client, "forgot-password", email=EMAIL)).status_code == 202
+    assert [to for to, _ in await outbox.deliver()] == [EMAIL] * 3
+
+
+async def test_guesses_from_many_networks_share_one_ceiling(
+    client: AsyncClient, account: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    network = ""
+    monkeypatch.setattr(rate_limit, "client_network", lambda _host: network)
+    statuses = []
+    for n in range(31):
+        network = f"network-{n // 3}"
+        statuses.append((await sign_in(client, password="not the password")).status_code)
+    assert statuses == [401] * 30 + [429]

@@ -6,7 +6,7 @@ import pytest
 import time_machine
 from httpx import AsyncClient, Response
 from sqlalchemy import select
-from tests.support import APP_ORIGIN, Outbox, ReadLogs, token_in
+from tests.support import APP_ORIGIN, Outbox, ReadLogs, SignInAs, token_in
 
 from spendnice.core.audit import AuditEvent
 from spendnice.core.db import SessionFactory
@@ -65,11 +65,9 @@ async def test_the_link_moves_the_account_and_keeps_it_signed_in(
     assert (await me(client))["email"] == EMAIL
 
     session = client.cookies[SESSION_COOKIE]
-    client.cookies.clear()
-    # The link works in any browser, signed in or not.
     assert (await post(client, "confirm-email", token=token)).status_code == 204
     assert (await post(client, "confirm-email", token=token)).status_code == 410
-    client.cookies.set(SESSION_COOKIE, session)
+    assert client.cookies[SESSION_COOKIE] == session
     body = await me(client)
     assert (body["email"], body["pending_email"]) == (NEW, None)
 
@@ -231,3 +229,20 @@ async def test_moving_the_account_unlinks_google(
     assert (await post(client, "confirm-email", token=token)).status_code == 204
     async with session_factory() as session:
         assert (await session.scalars(select(User.google_sub))).one() is None
+
+
+@pytest.mark.usefixtures("ananya")
+async def test_only_the_account_that_asked_can_confirm(
+    client: AsyncClient, outbox: Outbox, sign_in_as: SignInAs
+) -> None:
+    token = await ask_and_get_link(client, outbox)
+    client.cookies.clear()
+    signed_out = await post(client, "confirm-email", token=token)
+    assert signed_out.status_code == 403
+    assert signed_out.json()["error"]["code"] == "SIGN_IN_TO_CONFIRM"
+    await sign_in_as("Rohan Mehta")
+    assert (await post(client, "confirm-email", token=token)).status_code == 403
+    client.cookies.clear()
+    # Neither refusal used the link up.
+    await post(client, "sign-in", email=EMAIL, password=PASSWORD)
+    assert (await post(client, "confirm-email", token=token)).status_code == 204

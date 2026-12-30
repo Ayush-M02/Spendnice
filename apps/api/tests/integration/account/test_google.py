@@ -309,7 +309,7 @@ async def test_a_code_works_once(client: AsyncClient, google: FakeGoogle) -> Non
 async def test_a_name_google_does_not_have_falls_back_to_the_email(
     client: AsyncClient, google: FakeGoogle, session_factory: SessionFactory
 ) -> None:
-    await sign_in_with_google(client, google, {"sub": "g", "email": "ravi.k@example.com"})
+    await sign_in_with_google(client, google, {"sub": "g", "email": "ravi.k@gmail.com"})
     async with session_factory() as session:
         name = await session.scalar(select(Profile.full_name))
     assert name == "ravi.k"
@@ -349,4 +349,13 @@ async def test_refuses_an_email_our_own_forms_would_refuse(
     assert (
         sent_to(await sign_in_with_google(client, google, claims)) == "/sign-in?google_error=failed"
     )
+    assert await users(session_factory) == []
+
+
+async def test_no_account_is_made_when_google_does_not_run_the_mailbox(
+    client: AsyncClient, google: FakeGoogle, session_factory: SessionFactory
+) -> None:
+    stale = {name: value for name, value in PERSON.items() if name != "hd"}
+    response = await sign_in_with_google(client, google, stale)
+    assert sent_to(response) == "/sign-in?google_error=unverified"
     assert await users(session_factory) == []

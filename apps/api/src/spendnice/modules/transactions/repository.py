@@ -207,6 +207,13 @@ async def find_attachment(
     return (row[0], row[1]) if row else None
 
 
+async def lock_receipts(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """Let one of the user's receipt saves run at a time, until the transaction ends."""
+    await session.execute(
+        select(func.pg_advisory_xact_lock(func.hashtextextended(str(user_id), 0)))
+    )
+
+
 async def receipt_bytes(
     session: AsyncSession, user_id: uuid.UUID, *, excluding_transaction: uuid.UUID
 ) -> int:

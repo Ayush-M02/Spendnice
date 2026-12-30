@@ -20,6 +20,7 @@ const salary: TransactionDetails = {
   type: 'income',
   category_id: 'salary',
   amount_paise: 15000000,
+  payment_method: null,
   source: 'bank_upload',
 };
 const cardBill: TransactionDetails = {
@@ -213,6 +214,49 @@ it('edits only what changed, with the amount filled in as typed', async () => {
   expect(bodies()).toEqual([{ amount: '500' }]);
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getByRole('button', { name: `Edit ${LUNCH}` })).toHaveFocus();
+});
+
+it('edits an income, which has no payment method', async () => {
+  answer('PATCH', '/transactions/t2', () => Response.json(savedWrite(salary)));
+  await showCard();
+  await userEvent.click(screen.getByRole('button', { name: `Edit ${SALARY}` }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Edit transaction' }));
+  const amount = await dialog.findByLabelText('Amount');
+  expect(dialog.queryByLabelText('Payment method')).not.toBeInTheDocument();
+  await userEvent.clear(amount);
+  await userEvent.type(amount, '160000');
+  await userEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+  await vi.waitFor(() => expect(bodies()).toEqual([{ amount: '160000' }]));
+});
+
+it('gives an income made an expense a payment method', async () => {
+  answer('PATCH', '/transactions/t2', () => Response.json(savedWrite()));
+  await showCard();
+  await userEvent.click(screen.getByRole('button', { name: `Edit ${SALARY}` }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Edit transaction' }));
+  await userEvent.click(await dialog.findByRole('radio', { name: 'Expense' }));
+  await userEvent.selectOptions(dialog.getByLabelText('Category'), 'food');
+  expect(dialog.getByLabelText('Payment method')).toHaveValue('upi');
+  await userEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+  await vi.waitFor(() =>
+    expect(bodies()).toEqual([{ type: 'expense', category_id: 'food', payment_method: 'upi' }]),
+  );
+});
+
+it('shows a name typed for Others in place of the category, and edits it', async () => {
+  const gift: TransactionDetails = { ...saved, id: 't4', category_id: 'oth', other_name: 'Gift' };
+  answer('GET', '/transactions', page([gift]));
+  answer('PATCH', '/transactions/t4', () => Response.json(savedWrite(gift)));
+  await showCard();
+  const name = 'Gift, ₹450, 11 Dec 2026';
+  expect(within(screen.getByRole('table')).getByText('Gift')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: `Edit ${name}` }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Edit transaction' }));
+  const field = await dialog.findByLabelText(/Category name/);
+  expect(field).toHaveValue('Gift');
+  await userEvent.type(field, ' card');
+  await userEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+  await vi.waitFor(() => expect(bodies()).toEqual([{ other_name: 'Gift card' }]));
 });
 
 it('makes a transaction a transfer, which needs a transfer category', async () => {

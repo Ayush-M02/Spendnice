@@ -15,7 +15,7 @@ from spendnice.core.dates import today_for, utc_now
 from spendnice.core.db import SessionFactory
 from spendnice.modules.auth import find_user_id
 from spendnice.modules.transactions import has_transactions, purge_deleted_transactions
-from spendnice.modules.transactions.models import Transaction
+from spendnice.modules.transactions.models import PaymentMethod, Transaction
 
 URL = "/api/v1/transactions"
 LUNCH = {
@@ -70,6 +70,7 @@ async def test_adds_an_expense(client: AsyncClient, sign_in_as: SignInAs) -> Non
         "category_id": "food",
         "amount_paise": 1_50_000_50,
         "payment_method": "upi",
+        "other_name": None,
         "source": "manual",
         "attachment": None,
         "breaches": [],
@@ -87,6 +88,38 @@ async def test_adds_income(client: AsyncClient, sign_in_as: SignInAs) -> None:
     await sign_in_as("Ananya Iyer")
     body = await add(client, type="income", category_id="salary", amount="60000")
     assert (body["type"], body["amount_paise"]) == ("income", 60_000_00)
+    # Income has no payment method, even when one is sent.
+    assert body["payment_method"] is None
+
+
+async def test_others_take_a_name_of_their_own(client: AsyncClient, sign_in_as: SignInAs) -> None:
+    await sign_in_as("Ananya Iyer")
+    gift = await add(client, category_id="oth", other_name="  Birthday gift  ")
+    assert gift["other_name"] == "Birthday gift"
+    bonus = await add(client, type="income", category_id="oinc", other_name="Diwali bonus")
+    assert bonus["other_name"] == "Diwali bonus"
+    assert (await add(client, category_id="oth", other_name="   "))["other_name"] is None
+    listed = (await client.get(URL, params={"category_id": "oth"})).json()["items"]
+    assert {item["other_name"] for item in listed} == {"Birthday gift", None}
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"other_name": "Lunch"}, "Only Others and Other income take a name."),
+        ({"category_id": "oth", "other_name": "x" * 41}, "Use 40 characters or fewer."),
+        (
+            {"category_id": "oth", "other_name": "Gift\u0007"},
+            "Remove any special control characters.",
+        ),
+    ],
+)
+async def test_refuses_a_bad_name(
+    client: AsyncClient, sign_in_as: SignInAs, changes: dict[str, str], message: str
+) -> None:
+    await sign_in_as("Ananya Iyer")
+    response = await client.post(URL, json=LUNCH | changes)
+    assert field_errors(response) == {"other_name": message}
 
 
 @pytest.mark.parametrize(
@@ -268,6 +301,56 @@ async def test_changing_the_type_needs_a_matching_category(
     assert field_errors(await client.patch(path, json={"category_id": "salary"})) == {
         "category_id": "Choose a category."
     }
+
+
+async def test_an_edit_to_income_drops_the_payment_method(
+    client: AsyncClient, sign_in_as: SignInAs
+) -> None:
+    await sign_in_as("Ananya Iyer")
+    created = await add(client, payment_method="cash")
+    path = f"{URL}/{created['id']}"
+    response = await client.patch(
+        path, json={"type": "income", "category_id": "salary", "payment_method": "cash"}
+    )
+    assert response.json()["payment_method"] is None
+    # Back to an expense, it needs one again.
+    assert field_errors(
+        await client.patch(path, json={"type": "expense", "category_id": "food"})
+    ) == {"payment_method": "Choose a payment method."}
+    response = await client.patch(
+        path, json={"type": "expense", "category_id": "food", "payment_method": "upi"}
+    )
+    assert response.json()["payment_method"] == "upi"
+
+
+async def test_an_edit_keeps_or_drops_the_name(client: AsyncClient, sign_in_as: SignInAs) -> None:
+    await sign_in_as("Ananya Iyer")
+    created = await add(client, category_id="oth", other_name="Gift")
+    path = f"{URL}/{created['id']}"
+    assert (await client.patch(path, json={"amount": "500"})).json()["other_name"] == "Gift"
+    renamed = await client.patch(path, json={"other_name": "Wedding gift"})
+    assert renamed.json()["other_name"] == "Wedding gift"
+    # Moving to a category without names drops it.
+    moved = await client.patch(path, json={"category_id": "food"})
+    assert moved.json()["other_name"] is None
+    assert field_errors(await client.patch(path, json={"other_name": "Lunch"})) == {
+        "other_name": "Only Others and Other income take a name."
+    }
+
+
+async def test_the_database_keeps_income_without_a_method(
+    session_factory: SessionFactory, client: AsyncClient, sign_in_as: SignInAs
+) -> None:
+    await sign_in_as("Ananya Iyer")
+    created = await add(client, type="income", category_id="salary")
+    async with session_factory() as session:
+        with pytest.raises(IntegrityError):
+            async with session.begin():
+                await session.execute(
+                    update(Transaction)
+                    .where(Transaction.id == created["id"])
+                    .values(payment_method=PaymentMethod.UPI)
+                )
 
 
 async def test_an_edit_checks_the_date(client: AsyncClient, sign_in_as: SignInAs) -> None:

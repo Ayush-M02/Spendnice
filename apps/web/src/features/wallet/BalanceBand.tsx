@@ -14,6 +14,8 @@ interface BalanceBandProps {
 export function BalanceBand({ summary }: BalanceBandProps) {
   const { kpis, period, comparison } = summary;
   const from = formatDate(period.date_from);
+  // Greyed until there is a first transaction.
+  const tone = summary.first_transaction_date === null ? { tone: 'muted' as const } : {};
   return (
     <section
       aria-label="Balance"
@@ -23,6 +25,7 @@ export function BalanceBand({ summary }: BalanceBandProps) {
         hero
         label="Available balance"
         value={formatINR(kpis.available_balance_paise)}
+        {...tone}
         explanation={
           `Starting amount ${formatINR(kpis.starting_amount_paise)}` +
           ` + income ${formatINR(kpis.income_paise)}` +
@@ -35,6 +38,7 @@ export function BalanceBand({ summary }: BalanceBandProps) {
       <KpiCard
         label="Starting amount"
         value={formatINR(kpis.starting_amount_paise)}
+        {...tone}
         explanation={`Money across your bank accounts and cash on ${from}, before this period's transactions. Emergency fund and investments are tracked separately.`}
       >
         {comparison ? (
@@ -50,6 +54,7 @@ export function BalanceBand({ summary }: BalanceBandProps) {
       <KpiCard
         label="Total expenses"
         value={formatINR(kpis.total_expenses_paise)}
+        {...tone}
         explanation={`Everything you spent from ${from} to ${formatDate(period.date_to)}. Transfers between your own accounts and card bill payments are not counted.`}
       >
         {comparison ? (

@@ -20,6 +20,7 @@ const category = (id: string, name: string): CategoryDetails => ({
   color_token: 'cat-food',
   icon: 'utensils',
   is_essential: false,
+  takes_name: false,
 });
 const CATEGORIES = [
   category('food', 'Food & Dining'),

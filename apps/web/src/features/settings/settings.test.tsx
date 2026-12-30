@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Me, PreferencesDetails } from '@/api';
 import { Providers } from '@/components/layout/Providers';
 
-import { Settings } from '.';
+import { AccountMenu, Settings } from '.';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
@@ -157,6 +157,39 @@ it('asks before logging out, then leaves the app', async () => {
   expect(dialog.getByRole('button', { name: 'Cancel' })).toHaveFocus();
   expect(fetchMock).not.toHaveBeenCalled();
   await userEvent.click(dialog.getByRole('button', { name: 'Log out' }));
+  await vi.waitFor(() => expect(router.replace).toHaveBeenCalledWith('/sign-in'));
+  expect(sent()).toEqual([['POST', '/api/v1/auth/sign-out', undefined]]);
+});
+
+it('opens Profile from Settings', () => {
+  render(page());
+  expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/profile');
+});
+
+it('offers only Log out from the account in the sidebar, and asks first', async () => {
+  fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+  render(
+    <Providers>
+      <AccountMenu fullName="Ananya Iyer" photoUrl={null} />
+    </Providers>,
+  );
+  const account = screen.getByRole('button', { name: /Account:\s*Ananya Iyer/ });
+  // A menu, not a link to another page.
+  expect(screen.queryByRole('link')).toBeNull();
+  await userEvent.click(account);
+  const items = await screen.findAllByRole('menuitem');
+  expect(items.map((item) => item.textContent)).toEqual(['Log out']);
+  await userEvent.click(items[0]!);
+  const dialog = within(await screen.findByRole('alertdialog', { name: 'Log out of Spendnice?' }));
+  await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+  expect(fetchMock).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(account).toHaveFocus());
+
+  await userEvent.click(account);
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Log out' }));
+  await userEvent.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Log out' }),
+  );
   await vi.waitFor(() => expect(router.replace).toHaveBeenCalledWith('/sign-in'));
   expect(sent()).toEqual([['POST', '/api/v1/auth/sign-out', undefined]]);
 });

@@ -14,6 +14,7 @@ from spendnice.core.limits import (
     MAX_CITY_CHARS,
     MAX_EMAIL_CHARS,
     MAX_FULL_NAME_CHARS,
+    MAX_OTHER_NAME_CHARS,
     MAX_PASSWORD_CHARS,
     MAX_SAVINGS_PAISE,
     MAX_TRANSACTION_PAISE,
@@ -85,6 +86,13 @@ def _city(value: str) -> str | None:
     value = without_control_characters(value.strip())
     if len(value) > MAX_CITY_CHARS:
         raise ValueError(FieldMessage.CITY_TOO_LONG)
+    return value or None
+
+
+def _other_name(value: str) -> str | None:
+    value = without_control_characters(value.strip())
+    if len(value) > MAX_OTHER_NAME_CHARS:
+        raise ValueError(FieldMessage.OTHER_NAME_TOO_LONG)
     return value or None
 
 
@@ -163,6 +171,12 @@ type Phone = Annotated[
     str,
     AfterValidator(_phone),
     WithJsonSchema({"type": "string", "pattern": f"{_PHONE_PATTERN}|^$"}),
+]
+# What an Others or Other income transaction was for. Empty means none.
+type OtherName = Annotated[
+    str,
+    AfterValidator(_other_name),
+    WithJsonSchema({"type": "string", "maxLength": MAX_OTHER_NAME_CHARS}),
 ]
 type City = Annotated[
     str,

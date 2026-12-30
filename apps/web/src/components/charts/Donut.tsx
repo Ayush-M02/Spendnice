@@ -124,3 +124,26 @@ export function Donut({
     </svg>
   );
 }
+
+/** The donut with nothing to show: a grey ring, where the slices will be, and a caption. */
+export function EmptyDonut({ label, centre }: { label: string; centre: DonutProps['centre'] }) {
+  const ring = (OUTER + INNER) / 2;
+  return (
+    <svg
+      role="img"
+      aria-label={label}
+      viewBox={`${-SIZE / 2} ${-SIZE / 2} ${SIZE} ${SIZE}`}
+      className="aspect-square w-full max-w-80"
+    >
+      <circle r={ring} className="fill-none stroke-hover" strokeWidth={OUTER - INNER} />
+      <g aria-hidden>
+        <text y={-2} textAnchor="middle" className="fill-ink-3 text-section-title tabular-nums">
+          {centre.value}
+        </text>
+        <text y={20} textAnchor="middle" className="fill-ink-3 text-small">
+          {centre.caption}
+        </text>
+      </g>
+    </svg>
+  );
+}

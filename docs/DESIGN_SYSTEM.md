@@ -88,7 +88,7 @@ DM Sans for everything (self-host with `next/font`). Numbers use tabular figures
 
 ## 3. Layout
 
-- Desktop (≥ 1024px): collapsible sidebar (Wallet View, Budget on top; Settings, Profile at the bottom), top bar, 12-column card grid with `space-6` gaps, content max width 1280px.
+- Desktop (≥ 1024px): collapsible sidebar (logo with the collapse button beside it; Wallet View, Budget on top; Settings and the account menu at the bottom; 272px open, 72px collapsed), top bar without an avatar, 12-column card grid with `space-6` gaps, content max width 1280px.
 - Tablet (768–1023px): sidebar collapses to icons.
 - Phone (< 768px): bottom tab bar (Wallet View, Budget, More), round **+** in the top bar, cards stack, tables become stacked label/value rows.
 - Wallet View desktop: hero balance band with 3 KPIs; donut card (7 cols) beside emergency fund card (5 cols); Transactions card full width, collapsed.

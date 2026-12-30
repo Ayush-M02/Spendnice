@@ -100,7 +100,8 @@ Primary keys are UUIDs (`uuid4`, generated in Python). Every user-owned table ha
 | type | enum income, expense, transfer | |
 | category_id | text | must match `type`: checked in the service, and by a foreign key on `(category_id, type)` to `categories (id, type)` |
 | amount_paise | bigint, check > 0 | |
-| payment_method | enum upi, debit_card, credit_card, net_banking, cash | |
+| payment_method | enum upi, debit_card, credit_card, net_banking, cash, null | Null exactly when `type` is income (check `payment_method_unless_income`). Income rows lost theirs on 29 Dec 2026 |
+| other_name | varchar(40) null | What an Others or Other income transaction was for, typed by the person and shown in place of the category's name. Only for `oth` and `oinc` (check `only_others_have_names`; `NAMED_CATEGORY_IDS` in `categories/registry.py`) |
 | account_id | uuid null FK accounts | must belong to the same user. Added with accounts, after M2 |
 | source | enum manual, bank_upload | |
 | import_id | uuid null FK imports | Added in M5 |
@@ -108,7 +109,7 @@ Primary keys are UUIDs (`uuid4`, generated in Python). Every user-owned table ha
 | created_at / updated_at | timestamptz | |
 | deleted_at | timestamptz null | Soft delete for Undo; purged after 30 days |
 
-Indexes: `(user_id, date desc) where deleted_at is null`, `(user_id, category_id, date)`, `(user_id, type, date)`, `(user_id, date, amount_paise)` for dedupe, `(deleted_at) where deleted_at is not null` for the daily purge. Checks: `amount_paise` between 1 and `MAX_TRANSACTION_PAISE`, `date >= '2026-09-01'`.
+Indexes: `(user_id, date desc) where deleted_at is null`, `(user_id, category_id, date)`, `(user_id, type, date)`, `(user_id, date, amount_paise)` for dedupe, `(deleted_at) where deleted_at is not null` for the daily purge. Checks: `amount_paise` between 1 and `MAX_TRANSACTION_PAISE`, `date >= '2026-09-01'`, payment method null only for income, `other_name` only for Others and Other income.
 
 A receipt is the `attachments` row that points at its transaction (`attachments.transaction_id`).
 

@@ -7,6 +7,7 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { ThemeSync } from '@/components/layout/ThemeSync';
 import { TopBar } from '@/components/layout/TopBar';
 import { AlertBadge, AlertBell } from '@/features/alerts';
+import { AccountMenu } from '@/features/settings';
 import { AddTransactionMenu } from '@/features/transactions';
 import { currentUser } from '@/lib/api/server';
 import { isSidebarCollapsed, SIDEBAR_COOKIE } from '@/lib/sidebar';
@@ -25,13 +26,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <ThemeSync savedTheme={user.theme} />
       <LiveSync />
       <Sidebar
-        fullName={user.full_name}
-        photoUrl={user.photo_url}
         initiallyCollapsed={isSidebarCollapsed(sidebar)}
         budgetBadge={<AlertBadge />}
+        account={<AccountMenu fullName={user.full_name} photoUrl={user.photo_url} />}
       />
       <div className="flex min-w-0 grow flex-col">
-        <TopBar fullName={user.full_name} photoUrl={user.photo_url} theme={user.theme}>
+        <TopBar theme={user.theme}>
           <AddTransactionMenu />
           <AlertBell />
         </TopBar>

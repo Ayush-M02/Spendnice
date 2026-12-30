@@ -1,13 +1,11 @@
-import { Wallet } from 'lucide-react';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
 import type { WalletSummaryParams } from '@/api';
 import { categoriesList, emergencyFundGet, walletSummary } from '@/api';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { EmergencyFundCard } from '@/features/emergency-fund';
-import { AddTransactionButton, TransactionsCard } from '@/features/transactions';
+import { TransactionsCard } from '@/features/transactions';
 import {
   BalanceBand,
   PeriodFilter,
@@ -46,64 +44,49 @@ async function WalletView({ title, params }: { title: string; params: WalletSumm
     serverApi(emergencyFundGet),
   ]);
   const { period } = summary;
+  // With no transactions yet, the same page shows, its figures at ₹0 and its charts greyed.
+  const hasTransactions = summary.first_transaction_date !== null;
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title={title}
         action={
-          summary.first_transaction_date && (
-            <PeriodFilter
-              period={period}
-              today={summary.today}
-              firstTransactionDate={summary.first_transaction_date}
-            />
-          )
+          <PeriodFilter
+            period={period}
+            today={summary.today}
+            firstTransactionDate={summary.first_transaction_date ?? summary.today}
+          />
         }
       >
-        {summary.first_transaction_date && (
+        {hasTransactions ? (
           <>
             Showing <b className="font-semibold text-ink">{periodLabel(period)}</b> ·{' '}
             {periodDays(period)}
           </>
+        ) : (
+          'Add your first transaction with Add transaction, and these fill in.'
         )}
       </PageHeader>
-      {summary.first_transaction_date ? (
-        <>
-          <BalanceBand summary={summary} />
-          <div className="grid items-start gap-6 lg:grid-cols-12">
-            <div className="min-w-0 lg:col-span-7">
-              <SpendDonut
-                spending={summary.categories}
-                categories={categories}
-                totalPaise={summary.kpis.total_expenses_paise}
-                period={period}
-              />
-            </div>
-            <div className="min-w-0 lg:col-span-5">
-              <EmergencyFundCard fund={fund} />
-            </div>
-          </div>
-          <TransactionsCard
-            key={`${period.date_from}/${period.date_to}`}
-            recorded={summary.transactions_recorded}
-            dateFrom={period.date_from}
-            dateTo={period.date_to}
+      <BalanceBand summary={summary} />
+      <div className="grid items-start gap-6 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-7">
+          <SpendDonut
+            spending={summary.categories}
+            categories={categories}
+            totalPaise={summary.kpis.total_expenses_paise}
+            period={period}
           />
-        </>
-      ) : (
-        <EmptyState
-          icon={<Wallet aria-hidden className="size-7" />}
-          title="Let’s build your money picture"
-          actions={<AddTransactionButton />}
-        >
-          <p>Spendnice needs a few transactions before it can show where your money goes.</p>
-          <ol className="mt-3 list-decimal pl-5 text-left">
-            <li>Add your transactions</li>
-            <li>Set a monthly budget</li>
-            <li>Check your emergency fund cover</li>
-          </ol>
-        </EmptyState>
-      )}
+        </div>
+        <div className="min-w-0 lg:col-span-5">
+          <EmergencyFundCard fund={fund} />
+        </div>
+      </div>
+      <TransactionsCard
+        key={`${period.date_from}/${period.date_to}`}
+        recorded={summary.transactions_recorded}
+        dateFrom={period.date_from}
+        dateTo={period.date_to}
+      />
     </div>
   );
 }

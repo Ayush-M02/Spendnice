@@ -5,6 +5,7 @@ from spendnice.modules.categories.models import CategoryRow
 from spendnice.modules.categories.registry import (
     CATEGORIES,
     CATEGORIES_BY_ID,
+    NAMED_CATEGORY_IDS,
     Category,
     TransactionType,
 )
@@ -14,6 +15,7 @@ __all__ = [
     "CATEGORIES",
     "CATEGORIES_BY_ID",
     "KNOWN_MERCHANTS",
+    "NAMED_CATEGORY_IDS",
     "Category",
     "CategoryRow",
     "Merchant",

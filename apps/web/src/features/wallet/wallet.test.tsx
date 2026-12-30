@@ -80,6 +80,13 @@ describe('BalanceBand', () => {
     );
   });
 
+  it('greys its figures until there is a first transaction', () => {
+    const { rerender } = render(<BalanceBand summary={summary} />);
+    expect(screen.getByText('₹59,410')).not.toHaveClass('text-ink-3');
+    rerender(<BalanceBand summary={{ ...summary, first_transaction_date: null }} />);
+    expect(screen.getByText('₹59,410')).toHaveClass('text-ink-3');
+  });
+
   it('says when there is nothing to compare with', () => {
     render(
       <BalanceBand

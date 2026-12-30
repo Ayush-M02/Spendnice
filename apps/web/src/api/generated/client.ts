@@ -251,7 +251,8 @@ export interface TransactionDetails {
   type: TransactionType;
   category_id: string;
   amount_paise: number;
-  payment_method: PaymentMethod;
+  payment_method: PaymentMethod | null;
+  other_name: string | null;
   source: Source;
   attachment: AttachmentDetails | null;
 }
@@ -274,6 +275,8 @@ export interface CategoryDetails {
   color_token: string | null;
   icon: string;
   is_essential: boolean;
+  /** A transaction in it may have a name of its own, typed by the person. */
+  readonly takes_name: boolean;
 }
 
 /**
@@ -461,6 +464,9 @@ export const FieldMessage = {
   AMOUNT_NOT_POSITIVE: 'Amount must be more than ₹0.',
   AMOUNT_TOO_LARGE: 'That looks too large. Check the amount.',
   CATEGORY_MISSING: 'Choose a category.',
+  OTHER_NAME_TOO_LONG: 'Use 40 characters or fewer.',
+  OTHER_NAME_NOT_ALLOWED: 'Only Others and Other income take a name.',
+  PAYMENT_METHOD_MISSING: 'Choose a payment method.',
   DATE_MISSING: 'Pick a date.',
   DATE_IN_FUTURE: 'Date can\'t be in the future.',
   DATE_TOO_EARLY: 'Date is too far back.',
@@ -609,6 +615,11 @@ export interface MyDataRequest {
   current_password: ExistingPassword;
 }
 
+/**
+ * @maxLength 40
+ */
+export type OtherName = string;
+
 export type TransactionDate = string;
 
 /**
@@ -733,7 +744,8 @@ export interface TransactionCreate {
   amount: RupeeAmount;
   category_id: CategoryId;
   date: TransactionDate;
-  payment_method?: PaymentMethod;
+  payment_method?: PaymentMethod | null;
+  other_name?: OtherName | null;
 }
 
 export interface TransactionPage {
@@ -752,7 +764,8 @@ export interface TransactionSaved {
   type: TransactionType;
   category_id: string;
   amount_paise: number;
-  payment_method: PaymentMethod;
+  payment_method: PaymentMethod | null;
+  other_name: string | null;
   source: Source;
   attachment: AttachmentDetails | null;
   breaches: BudgetBreach[];
@@ -776,6 +789,7 @@ export interface TransactionUpdate {
   category_id?: CategoryId;
   date?: TransactionDate;
   payment_method?: PaymentMethod;
+  other_name?: OtherName | null;
 }
 
 export interface WalletSummary {

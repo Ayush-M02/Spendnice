@@ -246,7 +246,9 @@ async def test_edits_that_add_spending_report_breaches(
     assert [b["state"] for b in raised["breaches"]] == ["near"]
     became_expense = ok(
         await client.patch(
-            f"{TRANSACTIONS}/{salary['id']}", json={"type": "expense", "category_id": "food"}
+            f"{TRANSACTIONS}/{salary['id']}",
+            # Income has no payment method, so an expense made from it is given one.
+            json={"type": "expense", "category_id": "food", "payment_method": "upi"},
         )
     )
     assert [b["state"] for b in became_expense["breaches"]] == ["over"]

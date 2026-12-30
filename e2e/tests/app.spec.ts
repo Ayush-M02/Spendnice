@@ -130,6 +130,28 @@ test.describe("signed in", () => {
     await expect(heading(page, "Settings")).toBeVisible();
   });
 
+  test("the account in the sidebar offers only Log out, and asks first", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === "phone");
+    await page.goto("/wallet");
+    // No avatar in the top bar any more.
+    await expect(
+      page.getByRole("banner").getByRole("link", { name: "Profile" }),
+    ).toHaveCount(0);
+    await mainNav(page)
+      .getByRole("button", { name: new RegExp(FULL_NAME) })
+      .click();
+    await expect(page.getByRole("menuitem")).toHaveText(["Log out"]);
+    await page.getByRole("menuitem", { name: "Log out" }).click();
+    const dialog = page.getByRole("alertdialog", {
+      name: "Log out of Spendnice?",
+    });
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL("/wallet");
+  });
+
   test.describe("changes", () => {
     // They share an account, so only one project may change it.
     // Each starts from the defaults, so that a retry finds what the first try did.
@@ -157,7 +179,7 @@ test.describe("signed in", () => {
 
     test("the sidebar stays collapsed after a reload", async ({ page }) => {
       await page.goto("/wallet");
-      await button(page, "Collapse").click();
+      await button(page, "Collapse sidebar").click();
       await page.reload();
       await expect(button(page, "Expand sidebar")).toBeVisible();
       await expect(page.getByRole("complementary")).toHaveCSS("width", "72px");
@@ -237,14 +259,14 @@ test.describe("signed in", () => {
       await button(page, "Save changes").click();
       await expect(page.getByText("+91 98765 43210")).toBeVisible();
       await expect(
-        mainNav(page).getByRole("link", { name: /Ananya Rao/ }),
+        mainNav(page).getByRole("button", { name: /Ananya Rao/ }),
       ).toBeVisible();
 
       await button(page, "Edit profile").click();
       await page.getByLabel("Full name").fill(FULL_NAME);
       await button(page, "Save changes").click();
       await expect(
-        mainNav(page).getByRole("link", { name: FULL_NAME }),
+        mainNav(page).getByRole("button", { name: new RegExp(FULL_NAME) }),
       ).toBeVisible();
     });
   });

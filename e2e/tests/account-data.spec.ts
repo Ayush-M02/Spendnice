@@ -30,6 +30,27 @@ test("my data can be exported, then the account deleted for good", async ({
   );
   expect(status).toBe(204);
 
+  await test.step("an empty Wallet View keeps its layout, at ₹0 and greyed", async () => {
+    await page.goto("/wallet");
+    await expect(
+      page.getByText("Add your first transaction with Add transaction"),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("img", { name: "No spending in this period" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Emergency fund calculator" }),
+    ).toBeVisible();
+    await expect(page.getByText("0 recorded in all")).toBeVisible();
+    // An earlier month opens the same way.
+    await page.getByRole("link", { name: "Previous month" }).click();
+    await expect(
+      page.getByRole("img", { name: "No spending in this period" }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/[?&]m=\d{4}-\d{2}/);
+    expect(problems).toEqual([]);
+  });
+
   await test.step("export my data", async () => {
     await page.goto("/settings");
     await page.getByRole("button", { name: "Export", exact: true }).click();

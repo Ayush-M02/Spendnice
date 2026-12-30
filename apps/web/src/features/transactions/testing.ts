@@ -13,12 +13,15 @@ const category = (id: string, name: string, type: CategoryDetails['type']): Cate
   color_token: type === 'expense' ? 'cat-food' : null,
   icon: 'utensils',
   is_essential: false,
+  takes_name: id === 'oth' || id === 'oinc',
 });
 
 export const categories = [
   category('food', 'Food & Dining', 'expense'),
   category('groceries', 'Groceries', 'expense'),
+  category('oth', 'Others', 'expense'),
   category('salary', 'Salary', 'income'),
+  category('oinc', 'Other income', 'income'),
   category('card_bill', 'Credit card bill', 'transfer'),
 ];
 
@@ -29,6 +32,7 @@ export const saved: TransactionDetails = {
   category_id: 'food',
   amount_paise: 45000,
   payment_method: 'upi',
+  other_name: null,
   source: 'manual',
   attachment: null,
 };

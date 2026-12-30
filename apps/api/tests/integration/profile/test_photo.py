@@ -1,13 +1,19 @@
 """Uploading, showing and removing the profile photo, through the API."""
 
+from collections.abc import AsyncIterator
+
 import pytest
 from httpx import AsyncClient, Response
+from sqlalchemy import delete, select
 from tests.images import image_bytes, open_image
 from tests.support import ReadLogs, SignInAs
 
+from spendnice.core.db import SessionFactory
 from spendnice.core.errors import ExternalServiceError
 from spendnice.core.limits import MAX_PROFILE_PHOTO_BYTES
 from spendnice.core.storage import Storage
+from spendnice.modules.auth.models import UserSession
+from spendnice.modules.profile.models import Profile
 
 URL = "/api/v1/profile/photo"
 
@@ -138,3 +144,23 @@ async def test_logs_nothing_about_the_file(
 async def _folder(client: AsyncClient) -> str:
     user_id = (await client.get("/api/v1/auth/me")).json()["id"]
     return f"profile-photos/{user_id}"
+
+
+async def test_an_upload_that_outlasts_its_session_changes_nothing(
+    client: AsyncClient, sign_in_as: SignInAs, session_factory: SessionFactory
+) -> None:
+    await sign_in_as("Ananya Iyer")
+
+    async def signed_out_midway() -> AsyncIterator[bytes]:
+        async with session_factory() as session, session.begin():
+            await session.execute(delete(UserSession))
+        yield image_bytes()
+
+    response = await client.put(
+        "/api/v1/profile/photo",
+        content=signed_out_midway(),
+        headers={"Content-Type": "image/jpeg"},
+    )
+    assert response.status_code == 401
+    async with session_factory() as session:
+        assert (await session.scalars(select(Profile.photo_key))).one() is None

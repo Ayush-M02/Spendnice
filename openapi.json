@@ -411,7 +411,7 @@
           "auth"
         ],
         "summary": "Confirm Email",
-        "description": "Use a link to move the account to a new address. Works without a session.",
+        "description": "Use a link to move the account to a new address. Needs that account's session.",
         "operationId": "auth_confirm_email",
         "requestBody": {
           "content": {
@@ -3424,6 +3424,7 @@
           "CONFLICT",
           "EMAIL_TAKEN",
           "EMAIL_REGISTERED",
+          "SIGN_IN_TO_CONFIRM",
           "RATE_LIMITED",
           "PAYLOAD_TOO_LARGE",
           "RECEIPT_STORAGE_FULL",

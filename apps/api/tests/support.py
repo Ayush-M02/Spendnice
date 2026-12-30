@@ -104,7 +104,7 @@ def run_alembic(urls: DatabaseUrls, *args: str) -> subprocess.CompletedProcess[s
     return subprocess.run(
         [sys.executable, "-m", "alembic", *args],
         cwd=API_ROOT,
-        env={**os.environ, "DATABASE_MIGRATION_URL": urls.owner},
+        env={**os.environ, "ENV": "test", "DATABASE_MIGRATION_URL": urls.owner},
         capture_output=True,
         text=True,
         check=False,

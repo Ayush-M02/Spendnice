@@ -488,6 +488,7 @@ export const ErrorCode = {
   CONFLICT: 'CONFLICT',
   EMAIL_TAKEN: 'EMAIL_TAKEN',
   EMAIL_REGISTERED: 'EMAIL_REGISTERED',
+  SIGN_IN_TO_CONFIRM: 'SIGN_IN_TO_CONFIRM',
   RATE_LIMITED: 'RATE_LIMITED',
   PAYLOAD_TOO_LARGE: 'PAYLOAD_TOO_LARGE',
   RECEIPT_STORAGE_FULL: 'RECEIPT_STORAGE_FULL',
@@ -1720,7 +1721,7 @@ export const getAuthConfirmEmailUrl = () => {
 }
 
 /**
- * Use a link to move the account to a new address. Works without a session.
+ * Use a link to move the account to a new address. Needs that account's session.
  * @summary Confirm Email
  */
 export const authConfirmEmail = async (linkRequest: LinkRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
@@ -1773,7 +1774,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthConfirmEmailMutationVariables = {data: LinkRequest}
 
     /**
- * Use a link to move the account to a new address. Works without a session.
+ * Use a link to move the account to a new address. Needs that account's session.
  * @summary Confirm Email
  */
 export const useAuthConfirmEmail = <TError = ErrorType<ErrorEnvelope>,

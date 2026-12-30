@@ -3,7 +3,7 @@
 import asyncio
 import io
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import date
 
@@ -76,7 +76,12 @@ async def update_profile(
 
 
 async def replace_photo(
-    session: AsyncSession, storage: Storage, user_id: uuid.UUID, body: AsyncIterator[bytes]
+    session: AsyncSession,
+    storage: Storage,
+    user_id: uuid.UUID,
+    body: AsyncIterator[bytes],
+    *,
+    recheck: Callable[[], Awaitable[object]],
 ) -> ProfileDetails:
     """Save a new photo from an upload, and delete the one it replaces."""
     async with received_file(body, max_bytes=MAX_PROFILE_PHOTO_BYTES) as file, _photo_slot():
@@ -84,10 +89,18 @@ async def replace_photo(
     # A new key every time, so a cached old photo can never stand in for this one.
     key = f"{photos_prefix(user_id)}{uuid.uuid4()}"
     await storage.put_private(key, io.BytesIO(photo), content_type=PHOTO_CONTENT_TYPE)
-    async with session.begin():
-        old_key = await repository.swap_photo(session, user_id, key)
-        await notify_user_changed(session, user_id)
-        details = await _read(session, user_id)
+    saved = False
+    try:
+        # The upload may have outlasted the session, such as through a password reset.
+        await recheck()
+        async with session.begin():
+            old_key = await repository.swap_photo(session, user_id, key)
+            await notify_user_changed(session, user_id)
+            details = await _read(session, user_id)
+        saved = True
+    finally:
+        if not saved:
+            await delete_unused(storage, key, event="profile.unused_photo_not_deleted")
     log.info("profile.photo_changed")
     await delete_unused(storage, old_key, event="profile.old_photo_not_deleted")
     return details

@@ -10,6 +10,7 @@ from spendnice.core.errors import (
     ConflictError,
     ErrorCode,
     FieldMessage,
+    ForbiddenError,
     LinkExpiredError,
     UnauthorizedError,
     ValidationError,
@@ -23,6 +24,7 @@ from spendnice.modules.auth.link_service import use_link
 from spendnice.modules.auth.models import TokenPurpose
 from spendnice.modules.auth.password_service import require_current_password
 from spendnice.modules.auth.schemas import ChangeEmailRequest, SignedInUser
+from spendnice.modules.auth.service import is_signed_in_as
 from spendnice.modules.auth.tasks import SendEmailArgs, notice_context, send_email
 
 CHANGE_EMAIL_PER_USER = Limit("change_email.user", max_hits=5, window_seconds=60 * 60)
@@ -69,11 +71,22 @@ async def request_email_change(
     await queue.defer(send_email, SendEmailArgs(kind=EmailKind.CHANGE_EMAIL, user_id=user.id))
 
 
-async def confirm_email_change(session: AsyncSession, token: str, *, client: ClientInfo) -> None:
-    """Use a link to move the account to the address it was sent to."""
+async def confirm_email_change(
+    session: AsyncSession, token: str, *, session_token: str | None, client: ClientInfo
+) -> None:
+    """Use a link to move the account to the address it was sent to.
+
+    Only for someone signed in to that account: the link alone would let an account be moved
+    to a stranger's address, and keep its password, by getting the stranger to click it.
+    """
     try:
         async with session.begin():
             user = await use_link(session, token, TokenPurpose.CHANGE_EMAIL)
+            if not await is_signed_in_as(session, session_token, user.id):
+                # Raising rolls back, so the link still works once they have signed in.
+                raise ForbiddenError(
+                    "not signed in as the owner", code=ErrorCode.SIGN_IN_TO_CONFIRM
+                )
             new_email = user.pending_email
             if new_email is None:
                 raise LinkExpiredError("no change waiting")

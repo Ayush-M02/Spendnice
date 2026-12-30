@@ -200,9 +200,16 @@ async def change_email(
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[Depends(RateLimit(USE_LINK_PER_IP, by=by_ip))],
 )
-async def confirm_email(body: LinkRequest, session: DbSession, client: Client) -> None:
-    """Use a link to move the account to a new address. Works without a session."""
-    await email_service.confirm_email_change(session, body.token.get_secret_value(), client=client)
+async def confirm_email(
+    body: LinkRequest, request: Request, session: DbSession, client: Client
+) -> None:
+    """Use a link to move the account to a new address. Needs that account's session."""
+    await email_service.confirm_email_change(
+        session,
+        body.token.get_secret_value(),
+        session_token=read_session_cookie(request),
+        client=client,
+    )
 
 
 @router.get(

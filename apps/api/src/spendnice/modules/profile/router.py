@@ -1,6 +1,7 @@
 """The signed-in user's personal details. Their email comes from `/auth/me`."""
 
 from collections.abc import AsyncIterator
+from functools import partial
 
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import StreamingResponse
@@ -8,7 +9,13 @@ from fastapi.responses import StreamingResponse
 from spendnice.core.db import DbSession
 from spendnice.core.rate_limit import Limit, Limiter
 from spendnice.core.storage import Store
-from spendnice.modules.auth import CurrentUser, ReadLimit, SignedIn, WriteLimit
+from spendnice.modules.auth import (
+    CurrentUser,
+    ReadLimit,
+    SignedIn,
+    WriteLimit,
+    get_current_user,
+)
 from spendnice.modules.profile import service
 from spendnice.modules.profile.photo import PHOTO_CONTENT_TYPE
 from spendnice.modules.profile.schemas import ProfileDetails, ProfileUpdate
@@ -57,7 +64,13 @@ async def upload_photo(
     request: Request, user: CurrentUser, session: DbSession, storage: Store
 ) -> ProfileDetails:
     """Replace the photo with a JPEG, PNG or WebP of up to 2 MB, sent as the whole body."""
-    return await service.replace_photo(session, storage, user.id, request.stream())
+    return await service.replace_photo(
+        session,
+        storage,
+        user.id,
+        request.stream(),
+        recheck=partial(get_current_user, request, session),
+    )
 
 
 @router.delete(

@@ -204,7 +204,7 @@ Screens, as in the final design: sign in, sign up, forgot password, reset email 
 - **Sign up:** name, email, password (12 characters or more, with a strength hint). Links to the Terms and Privacy Policy. Creates the account, signs in and opens the wallet; the email address is not verified. An address that already has an account: "An account with this email already exists. Sign in instead."
 - **Sign in:** "Keep me signed in" is ticked by default. Bad credentials: "Email or password is incorrect." Too many attempts: sign-in pauses for 15 minutes and suggests a password reset.
 - **Links:** reset works for 1 hour and confirming a new email for 24 hours, once each. A new email is confirmed with a button on the page the link opens.
-- **Google:** "Continue with Google" shows only when Google sign-in is set up. It appears under the sign-in and sign-up forms, follows "Keep me signed in", and creates an account on first use (no password; Settings offers to email a link to add one). If Google sends the person back, sign-in explains why: cancelled, an email Google has not verified, or anything else.
+- **Google:** "Continue with Google" shows only when Google sign-in is set up. It appears under the sign-in and sign-up forms, follows "Keep me signed in", and creates an account on first use for Gmail and Google Workspace addresses (no password; Settings offers to email a link to add one). If Google sends the person back, sign-in explains why: cancelled, an email Google has not verified, or anything else.
 
 ## 10. States every screen must have
 Loading (skeletons), empty, error (with retry), validation errors inline, success toasts, confirmation dialogs for destructive actions (delete, cancel upload, log out, delete account).

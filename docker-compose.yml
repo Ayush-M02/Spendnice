@@ -86,6 +86,7 @@ services:
     image: spendnice-api:dev
     command: ["alembic", "upgrade", "head"]
     environment:
+      ENV: local
       DATABASE_MIGRATION_URL: postgresql+asyncpg://spendnice_owner:spendnice@db:5432/spendnice
     depends_on:
       db: { condition: service_healthy }

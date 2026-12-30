@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from spendnice.core.audit import ClientInfo, record_audit_event
 from spendnice.core.breached_passwords import BreachedPasswords, refuse_breached_password
 from spendnice.core.dates import utc_now
-from spendnice.core.errors import LinkExpiredError
+from spendnice.core.errors import LinkExpiredError, RateLimitError
 from spendnice.core.live_sync import notify_user_changed
 from spendnice.core.rate_limit import Limit, RateLimiter
 from spendnice.core.security import hash_password, hash_token
@@ -23,7 +23,7 @@ from spendnice.modules.auth.service import (
 from spendnice.modules.auth.tasks import SendEmailArgs, send_email
 
 FORGOT_PER_EMAIL = Limit("forgot_password.email", max_hits=3, window_seconds=60 * 60)
-FORGOT_PER_ADDRESS = Limit("forgot_password.address", max_hits=20, window_seconds=60 * 60)
+FORGOT_PER_ADDRESS = Limit("forgot_password.address", max_hits=3, window_seconds=60 * 60)
 
 
 async def forgot_password(
@@ -37,10 +37,16 @@ async def forgot_password(
 ) -> None:
     """Send a reset link, if the email has an account."""
     await limiter.hit(FORGOT_PER_EMAIL, email_and_network(email, network))
-    await limiter.hit(FORGOT_PER_ADDRESS, email)
+    try:
+        await limiter.hit(FORGOT_PER_ADDRESS, email)
+        may_send = True
+    except RateLimitError:
+        # Not refused, only not sent: a stranger must not be able to turn the owner away,
+        # and the links already sent still work.
+        may_send = False
     async with session.begin():
         user = await repository.find_user_by_email(session, email)
-        user_id = user.id if user else None
+        user_id = user.id if user and may_send else None
         record_audit_event(session, "auth.password_reset_requested", client=client, user_id=user_id)
     await queue.defer(send_email, SendEmailArgs(kind=EmailKind.RESET_PASSWORD, user_id=user_id))
 

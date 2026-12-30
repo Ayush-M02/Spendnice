@@ -28,6 +28,7 @@ SQL
 # As root, only to add time-machine (a locked dev dependency) to this throwaway container.
 docker compose run --rm --no-deps -T --user 0 \
   -v "$(pwd -W 2>/dev/null || pwd)/apps/api/tests:/work/tests:ro" \
+  -e ENV=local \
   -e DATABASE_MIGRATION_URL="$OWNER_URL" \
   -e DATABASE_URL="$APP_URL" \
   api sh -eu -c "

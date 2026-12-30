@@ -1,6 +1,10 @@
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 from tests.support import PRODUCTION_MAIL, make_settings, random_key
+
+from spendnice.core.config import MigrationSettings
 
 
 @pytest.mark.parametrize(
@@ -55,3 +59,13 @@ def test_production_needs_a_database_connection_with_verified_tls(query: str) ->
     url = f"postgresql+asyncpg://app:secret@db.internal/spendnice{query}"
     with pytest.raises(ValueError, match="verify-full"):
         make_settings(env="production", **PRODUCTION_MAIL | {"database_url": url})
+
+
+def test_the_migration_job_must_say_which_environment_it_is(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.chdir(tmp_path)  # away from any .env file
+    monkeypatch.setenv("DATABASE_MIGRATION_URL", "postgresql+asyncpg://o:o@localhost/spendnice")
+    with pytest.raises(ValueError, match="env"):
+        MigrationSettings()

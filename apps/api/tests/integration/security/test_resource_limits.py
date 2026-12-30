@@ -1,6 +1,7 @@
 """Limits that keep one person from using up the server (SECURITY.md §7)."""
 
 import asyncio
+import uuid
 from collections.abc import AsyncIterator
 
 import pytest
@@ -8,10 +9,11 @@ from httpx import AsyncClient
 from tests.support import SignInAs
 
 from spendnice.core import uploads
+from spendnice.core.db import Database
 from spendnice.core.errors import ValidationError
 from spendnice.core.rate_limit import Limit, client_network
 from spendnice.modules.auth import deps
-from spendnice.modules.transactions import service
+from spendnice.modules.transactions import repository, service
 
 
 async def test_reads_are_limited_per_user(
@@ -66,3 +68,19 @@ async def test_a_slow_upload_is_dropped(monkeypatch: pytest.MonkeyPatch) -> None
 )
 def test_one_ipv6_network_counts_as_one_caller(address: str, network: str) -> None:
     assert client_network(address) == network
+
+
+async def test_receipt_saves_for_one_user_wait_for_each_other(database: Database) -> None:
+    # Real connections: the lock is what stops two uploads both fitting under the quota.
+    user_id = uuid.uuid4()
+    async with (
+        database.session_factory() as first,
+        database.session_factory() as second,
+        first.begin(),
+    ):
+        await repository.lock_receipts(first, user_id)
+        async with second.begin():
+            await repository.lock_receipts(second, uuid.uuid4())
+        with pytest.raises(TimeoutError):
+            async with asyncio.timeout(0.5), second.begin():
+                await repository.lock_receipts(second, user_id)

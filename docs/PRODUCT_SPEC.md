@@ -196,14 +196,14 @@ When saving a transaction or import pushes a budget into `near` or `over` (it wa
   - **Delete my account** also asks to type DELETE ("Type DELETE to confirm."). Everything goes at once and every device is signed out; files follow within 24 hours. The same email can sign up again as a new account. Afterwards the page goes to sign-in with the toast "Your account has been deleted." Security records stay for their year, without the email (SECURITY.md §10).
 
 ## 8. Profile (`/profile`)
-Photo (upload/remove, image ≤ 2 MB), full name, email (verified chip; changing email requires re-verification), phone (+91, optional), city, "Which best describes you?" (College student, Young working professional, Married couple, Family, Freelancer or self-employed), account created date, stats (transactions recorded, months tracked; from M2, when there are transactions to count). Edit and save; Reset discards changes.
+Photo (upload/remove, image ≤ 2 MB), full name, email (changing it requires the new address to be confirmed), phone (+91, optional), city, "Which best describes you?" (College student, Young working professional, Married couple, Family, Freelancer or self-employed), account created date, stats (transactions recorded, months tracked; from M2, when there are transactions to count). Edit and save; Reset discards changes.
 
 ## 9. Auth pages
-Screens, as in the final design: sign in, sign up, check your email, email verified, verification link expired, forgot password, reset email sent, set a new password, reset link expired, password updated. Two columns on desktop; below 900px only the card, with the logo on top.
+Screens, as in the final design: sign in, sign up, forgot password, reset email sent, set a new password, reset link expired, password updated. Two columns on desktop; below 900px only the card, with the logo on top.
 
-- **Sign up:** name, email, password (12 characters or more, with a strength hint). Links to the Terms and Privacy Policy. Always leads to "Check your email", which has **Resend email** (once a minute), **Use a different email** and **Sign in**. People can sign in and use Spendnice before verifying. Until they verify, a banner asks them to ("Verify your email so this account stays yours."): an address nobody has proved is theirs gives way to a Google sign-in with it (SECURITY.md §2). Once statement import arrives, uploading will need a verified email.
+- **Sign up:** name, email, password (12 characters or more, with a strength hint). Links to the Terms and Privacy Policy. Creates the account, signs in and opens the wallet; the email address is not verified. An address that already has an account: "An account with this email already exists. Sign in instead."
 - **Sign in:** "Keep me signed in" is ticked by default. Bad credentials: "Email or password is incorrect." Too many attempts: sign-in pauses for 15 minutes and suggests a password reset.
-- **Links:** verification works for 24 hours and reset for 1 hour, once each. An expired or used link offers a new one.
+- **Links:** reset works for 1 hour and confirming a new email for 24 hours, once each. A new email is confirmed with a button on the page the link opens.
 - **Google:** "Continue with Google" shows only when Google sign-in is set up. It appears under the sign-in and sign-up forms, follows "Keep me signed in", and creates an account on first use (no password; Settings offers to email a link to add one). If Google sends the person back, sign-in explains why: cancelled, an email Google has not verified, or anything else.
 
 ## 10. States every screen must have

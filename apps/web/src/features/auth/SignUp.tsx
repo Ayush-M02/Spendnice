@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
 import { useForm, useWatch } from 'react-hook-form';
 
 import { schemas, useAuthSignUp } from '@/api';
@@ -13,37 +14,28 @@ import { AuthForm } from './AuthForm';
 import { AuthHeading } from './AuthHeading';
 import { AuthLink } from './AuthLink';
 import { GoogleButton } from './GoogleButton';
-import { CheckEmail } from './CheckEmail';
 import { NewPasswordField } from './NewPasswordField';
 
-type Step = 'form' | 'check-email' | 'form-again';
-
 export function SignUp({ withGoogle }: { withGoogle: boolean }) {
-  const [step, setStep] = useState<Step>('form');
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const form = useForm({
     resolver: formResolver(schemas.AuthSignUpBody),
     defaultValues: { full_name: '', email: '', password: '' },
   });
-  const signUp = useFormMutation(useAuthSignUp, form, { onSuccess: () => setStep('check-email') });
+  const signUp = useFormMutation(useAuthSignUp, form, {
+    onSuccess: () => {
+      // Nothing loaded for whoever was here before may show.
+      queryClient.clear();
+      router.replace('/wallet');
+    },
+  });
   const typed = useWatch({ control: form.control, name: 'password' });
   const { errors } = form.formState;
 
-  if (step === 'check-email') {
-    return (
-      <CheckEmail
-        email={form.getValues('email')}
-        onUseDifferentEmail={() => {
-          form.resetField('email');
-          setStep('form-again');
-        }}
-      />
-    );
-  }
   return (
     <>
-      <AuthHeading title="Create your account" takesFocus={step === 'form-again'}>
-        Free, private, and ready in a minute.
-      </AuthHeading>
+      <AuthHeading title="Create your account">Free, private, and ready in a minute.</AuthHeading>
       {signUp.problem && <Banner variant="error">{signUp.problem.message}</Banner>}
       <AuthForm
         submitLabel="Create account"

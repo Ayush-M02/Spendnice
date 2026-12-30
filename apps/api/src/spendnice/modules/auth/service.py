@@ -14,9 +14,7 @@ from spendnice.core.errors import ErrorCode, RateLimitError, UnauthorizedError
 from spendnice.core.live_sync import notify_user_changed
 from spendnice.core.rate_limit import Limit, RateLimiter
 from spendnice.core.security import check_password, hash_token, new_token
-from spendnice.core.tasks import TaskQueue
 from spendnice.modules.auth import repository
-from spendnice.modules.auth.domain.emails import EmailKind
 from spendnice.modules.auth.domain.session_rules import (
     SessionTimes,
     is_session_valid,
@@ -30,9 +28,11 @@ from spendnice.modules.auth.schemas import (
     SignedInUser,
     SignInRequest,
 )
-from spendnice.modules.auth.tasks import SendEmailArgs, send_email
 
+# Counted per email and network, so that a stranger cannot lock the owner out.
 SIGN_IN_PER_EMAIL = Limit("sign_in.email", max_hits=5, window_seconds=15 * 60)
+# A far higher ceiling across all networks, against distributed guessing.
+SIGN_IN_PER_ADDRESS = Limit("sign_in.address", max_hits=100, window_seconds=60 * 60)
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,9 +49,14 @@ class Purged:
     links: int
 
 
-def sign_in_attempts_key(hash_key: bytes, email: str) -> str:
+def email_and_network(email: str, network: str) -> str:
+    """The subject of a limit that one network cannot use up for another."""
+    return f"{email}|{network}"
+
+
+def sign_in_attempts_key(hash_key: bytes, email: str, network: str) -> str:
     """Return the key under which failed sign-ins for an email are counted."""
-    return keyed_hash(hash_key, f"sign_in:{email}")
+    return keyed_hash(hash_key, f"sign_in:{email_and_network(email, network)}")
 
 
 async def create_user(
@@ -62,10 +67,7 @@ async def create_user(
     client: ClientInfo,
     google_sub: str | None = None,
 ) -> SignUpOutcome:
-    """Add an account in the caller's transaction, unless the email has one.
-
-    After committing, pass the result to `send_sign_up_email`, unless Google vouched for it.
-    """
+    """Add an account in the caller's transaction, unless the email has one."""
     user_id = await repository.insert_user(
         session, email=email, password_hash=password_hash, now=utc_now(), google_sub=google_sub
     )
@@ -78,24 +80,10 @@ async def create_user(
     return SignUpOutcome(user_id, is_new)
 
 
-async def mark_email_verified(session: AsyncSession, user_id: uuid.UUID) -> None:
-    """Trust an email without a link, in the caller's transaction."""
-    user = await repository.lock_user(session, user_id)
-    if user is not None:
-        user.email_verified_at = user.email_verified_at or utc_now()
-        await notify_user_changed(session, user_id)
-
-
 async def find_user_id(session: AsyncSession, email: str) -> uuid.UUID | None:
     """Return the id of the account with this email, in the caller's transaction."""
     user = await repository.find_user_by_email(session, email)
     return user.id if user else None
-
-
-async def send_sign_up_email(queue: TaskQueue, outcome: SignUpOutcome) -> None:
-    """Send a new user their verification link, or tell an existing one about the attempt."""
-    kind = EmailKind.VERIFY_EMAIL if outcome.is_new else EmailKind.SIGN_UP_ATTEMPT
-    await queue.defer(send_email, SendEmailArgs(kind=kind, user_id=outcome.user_id))
 
 
 async def sign_in(
@@ -104,6 +92,7 @@ async def sign_in(
     *,
     limiter: RateLimiter,
     hash_key: bytes,
+    network: str,
     client: ClientInfo,
     replaced_token: str | None,
 ) -> tuple[str, timedelta]:
@@ -112,8 +101,9 @@ async def sign_in(
     Uses several short transactions: hashing is slow, and a failure must be saved even
     though the request is refused.
     """
-    await limiter.hit(SIGN_IN_PER_EMAIL, request.email)
-    email_hash = sign_in_attempts_key(hash_key, request.email)
+    await limiter.hit(SIGN_IN_PER_EMAIL, email_and_network(request.email, network))
+    await limiter.hit(SIGN_IN_PER_ADDRESS, request.email)
+    email_hash = sign_in_attempts_key(hash_key, request.email, network)
     async with session.begin():
         locked_until = await repository.find_lock(session, email_hash, now=utc_now())
         user = await repository.find_user_by_email(session, request.email)
@@ -206,7 +196,6 @@ async def authenticate(session: AsyncSession, token: str | None) -> SignedInUser
     return SignedInUser(
         id=user.id,
         email=user.email,
-        is_email_verified=user.email_verified_at is not None,
         password_changed_at=user.password_changed_at if user.password_hash else None,
         pending_email=user.pending_email,
     )

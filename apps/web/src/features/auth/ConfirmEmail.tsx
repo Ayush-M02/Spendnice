@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { useAuthConfirmEmail } from '@/api';
 import { Button, ButtonLink } from '@/components/ui/Button';
@@ -12,7 +12,7 @@ import { AuthMessage } from './AuthMessage';
 import { useLinkToken } from './useLinkToken';
 
 type Result =
-  | { kind: 'checking' }
+  | { kind: 'ready' }
   | { kind: 'changed' }
   | { kind: 'expired' }
   | { kind: 'failed'; error: ApiError };
@@ -24,10 +24,10 @@ const toProfile = (
   </ButtonLink>
 );
 
-/** Uses the link sent to a new address as soon as the page opens. */
+/** Uses the link sent to a new address, once the person confirms. */
 export function ConfirmEmail() {
   const token = useLinkToken();
-  const [result, setResult] = useState<Result>({ kind: 'checking' });
+  const [result, setResult] = useState<Result>({ kind: 'ready' });
   const { mutate: confirm, isPending } = useApiMutation(useAuthConfirmEmail, {
     onSuccess: () => setResult({ kind: 'changed' }),
     onError: (error) => {
@@ -35,10 +35,6 @@ export function ConfirmEmail() {
       return true;
     },
   });
-
-  useEffect(() => {
-    if (token) confirm({ data: { token } });
-  }, [token, confirm]);
 
   if (token === null) {
     return (
@@ -52,11 +48,24 @@ export function ConfirmEmail() {
     );
   }
   switch (result.kind) {
-    case 'checking':
+    case 'ready':
+      // A click, not the page opening: someone else may have asked for this link to be sent.
       return (
-        <div role="status">
-          <AuthHeading title="Confirming your new email">This takes a moment.</AuthHeading>
-        </div>
+        <>
+          <AuthHeading title="Confirm your new email">
+            Only confirm if you asked for this. The account will move to this address, and Google
+            sign-in will be unlinked.
+          </AuthHeading>
+          <Button
+            loading={isPending}
+            disabled={!token}
+            onClick={() => {
+              if (token) confirm({ data: { token } });
+            }}
+          >
+            Confirm this email
+          </Button>
+        </>
       );
     case 'changed':
       return (

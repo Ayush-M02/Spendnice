@@ -101,7 +101,7 @@ import-linter contracts enforce: `core` must not import `modules`; `domain` must
 
 | Module | Owns | Main endpoints |
 |---|---|---|
-| `auth` | Users, sessions, password hashing, verification and reset tokens, `CurrentUser` dependency | `POST /auth/sign-in`, `/auth/sign-out`, `/auth/verify-email`, `/auth/resend-verification`, `/auth/renew-verification`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/change-password`, `/auth/change-email`, `/auth/confirm-email`, `/auth/google/start` |
+| `auth` | Users, sessions, password hashing, reset and change-email tokens, `CurrentUser` dependency | `POST /auth/sign-in`, `/auth/sign-out`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/change-password`, `/auth/change-email`, `/auth/confirm-email`, `/auth/google/start` |
 | `profile` | Name, phone, city, household type, photo | `GET/PATCH /profile`, `GET/PUT/DELETE /profile/photo` |
 | `preferences` | Theme, alerts, humour, threshold, email prefs | `GET/PATCH /preferences` |
 | `categories` | The category **registry** (code), and the `categories` table that its migration fills | `GET /categories` |
@@ -211,7 +211,8 @@ Security rules for the connection are in `SECURITY.md` §8.
 | 16 Dec 2026 | Live sync across devices by WebSocket, built after M2, using Postgres `LISTEN`/`NOTIFY` |
 | 16 Dec 2026 | Sign-in keeps opaque session tokens in an HttpOnly cookie; JWT considered and not used |
 | 16 Dec 2026 | Email goes over SMTP (Mailpit locally) instead of the Resend SDK |
-| 16 Dec 2026 | Sign-up never says whether an email already has an account, so it does not sign the person in |
+| 16 Dec 2026 | Sign-up never says whether an email already has an account, so it does not sign the person in (replaced on 29 Dec 2026) |
+| 29 Dec 2026 | No email verification at sign-up: it creates the account and signs in, and says when an email is taken |
 | 16 Dec 2026 | "Keep me signed in": ticked 30 days, unticked until the browser closes or 24 hours |
 | 16 Dec 2026 | Google sign-in is built at the end of M1 and hidden until its keys are set |
 | 18 Dec 2026 | joserfc in place of Authlib for Google sign-in: Authlib 1.9 has no type hints and deprecates its own JOSE and httpx modules in favour of joserfc, from the same author. The OpenID flow itself is two HTTP calls in `core/google.py` |

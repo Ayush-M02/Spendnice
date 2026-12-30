@@ -1,6 +1,7 @@
 """The signed-in user's transactions."""
 
 import uuid
+from functools import partial
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, status
@@ -10,7 +11,7 @@ from spendnice.core.db import DbSession
 from spendnice.core.file_types import ATTACHMENT_TYPES, MIME_TYPES
 from spendnice.core.rate_limit import Limit, Limiter
 from spendnice.core.storage import Store
-from spendnice.modules.auth import CurrentUser, SignedIn, WriteLimit
+from spendnice.modules.auth import CurrentUser, ReadLimit, SignedIn, WriteLimit, get_current_user
 from spendnice.modules.transactions import receipts, service
 from spendnice.modules.transactions.schemas import (
     TransactionCreate,
@@ -46,7 +47,7 @@ async def limit_receipt_uploads(user: CurrentUser, limiter: Limiter) -> None:
     await limiter.hit(RECEIPTS_PER_USER, str(user.id))
 
 
-@router.get("", operation_id="transactions_list")
+@router.get("", operation_id="transactions_list", dependencies=[ReadLimit])
 async def list_transactions(
     filters: Annotated[TransactionFilters, Query()], user: CurrentUser, session: DbSession
 ) -> TransactionPage:
@@ -67,7 +68,7 @@ async def create_transaction(
     return await service.create_transaction(session, user.id, body, watch)
 
 
-@router.get("/stats", operation_id="transactions_stats")
+@router.get("/stats", operation_id="transactions_stats", dependencies=[ReadLimit])
 async def get_stats(user: CurrentUser, session: DbSession) -> TransactionStats:
     """How many transactions the user has recorded, and over how many months."""
     return await service.get_stats(session, user.id)
@@ -126,7 +127,12 @@ async def attach_receipt(
     It replaces any receipt the transaction had.
     """
     return await receipts.attach_receipt(
-        session, storage, user.id, transaction_id, request.stream()
+        session,
+        storage,
+        user.id,
+        transaction_id,
+        request.stream(),
+        recheck=partial(get_current_user, request, session),
     )
 
 
@@ -149,6 +155,7 @@ async def remove_receipt(
     status_code=status.HTTP_302_FOUND,
     response_class=RedirectResponse,
     responses={302: {"description": "Sends the browser to a link that works for 60 seconds"}},
+    dependencies=[ReadLimit],
 )
 async def download_receipt(
     attachment_id: uuid.UUID, user: CurrentUser, session: DbSession, storage: Store

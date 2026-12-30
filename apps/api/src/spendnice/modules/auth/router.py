@@ -32,7 +32,6 @@ from spendnice.modules.auth.schemas import (
     ChangePasswordRequest,
     CheckEmail,
     EmailRequest,
-    LinkRenewal,
     LinkRequest,
     ResetPasswordRequest,
     SignInRequest,
@@ -41,7 +40,6 @@ from spendnice.modules.auth.schemas import (
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 SIGN_IN_PER_IP = Limit("sign_in.ip", max_hits=20, window_seconds=15 * 60)
-RESEND_PER_IP = Limit("resend_verification.ip", max_hits=10, window_seconds=60 * 60)
 FORGOT_PER_IP = Limit("forgot_password.ip", max_hits=10, window_seconds=60 * 60)
 USE_LINK_PER_IP = Limit("use_link.ip", max_hits=20, window_seconds=15 * 60)
 GOOGLE_PER_IP = Limit("google.ip", max_hits=30, window_seconds=15 * 60)
@@ -68,6 +66,7 @@ async def sign_in(
         body,
         limiter=limiter,
         hash_key=request.app.state.hash_key,
+        network=by_ip(request),
         client=client,
         replaced_token=read_session_cookie(request),
     )
@@ -84,58 +83,22 @@ async def sign_out(
 
 
 @router.post(
-    "/resend-verification",
-    operation_id="auth_resend_verification",
-    status_code=status.HTTP_202_ACCEPTED,
-    dependencies=[Depends(RateLimit(RESEND_PER_IP, by=by_ip))],
-)
-async def resend_verification(
-    body: EmailRequest, session: DbSession, limiter: Limiter, queue: Queue
-) -> CheckEmail:
-    """Send another verification link."""
-    await link_service.resend_verification(session, body.email, limiter=limiter, queue=queue)
-    return CheckEmail()
-
-
-@router.post(
-    "/renew-verification",
-    operation_id="auth_renew_verification",
-    status_code=status.HTTP_202_ACCEPTED,
-    dependencies=[Depends(RateLimit(RESEND_PER_IP, by=by_ip))],
-)
-async def renew_verification(
-    body: LinkRequest, session: DbSession, limiter: Limiter, queue: Queue
-) -> LinkRenewal:
-    """Exchange an expired verification link for a new one, sent to the same email."""
-    next_step = await link_service.renew_verification(
-        session, body.token.get_secret_value(), limiter=limiter, queue=queue
-    )
-    return LinkRenewal(next_step=next_step)
-
-
-@router.post(
-    "/verify-email",
-    operation_id="auth_verify_email",
-    status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(RateLimit(USE_LINK_PER_IP, by=by_ip))],
-)
-async def verify_email(body: LinkRequest, session: DbSession, client: Client) -> None:
-    """Use a verification link. Does not sign in."""
-    await link_service.verify_email(session, body.token.get_secret_value(), client=client)
-
-
-@router.post(
     "/forgot-password",
     operation_id="auth_forgot_password",
     status_code=status.HTTP_202_ACCEPTED,
     dependencies=[Depends(RateLimit(FORGOT_PER_IP, by=by_ip))],
 )
 async def forgot_password(
-    body: EmailRequest, session: DbSession, limiter: Limiter, queue: Queue, client: Client
+    body: EmailRequest,
+    request: Request,
+    session: DbSession,
+    limiter: Limiter,
+    queue: Queue,
+    client: Client,
 ) -> CheckEmail:
     """Send a password reset link."""
     await link_service.forgot_password(
-        session, body.email, limiter=limiter, queue=queue, client=client
+        session, body.email, limiter=limiter, queue=queue, network=by_ip(request), client=client
     )
     return CheckEmail()
 
@@ -164,6 +127,7 @@ async def reset_password(
         breached_passwords=breached_passwords,
         hash_key=request.app.state.hash_key,
         queue=queue,
+        network=by_ip(request),
         client=client,
     )
     clear_session_cookie(response)
@@ -210,6 +174,7 @@ async def change_password(
 )
 async def change_email(
     body: ChangeEmailRequest,
+    request: Request,
     user: CurrentUser,
     session: DbSession,
     limiter: Limiter,
@@ -218,7 +183,13 @@ async def change_email(
 ) -> CheckEmail:
     """Send a link to a new address. The email changes when it is used."""
     await email_service.request_email_change(
-        session, user, body, limiter=limiter, queue=queue, client=client
+        session,
+        user,
+        body,
+        limiter=limiter,
+        queue=queue,
+        key_ring=request.app.state.key_ring,
+        client=client,
     )
     return CheckEmail()
 

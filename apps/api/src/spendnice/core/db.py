@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from spendnice.core.limits import SLOW_QUERY_MS
+from spendnice.core.limits import SLOW_QUERY_MS, STATEMENT_TIMEOUT_MS
 from spendnice.core.logging import get_logger
 
 log = get_logger(__name__)
@@ -27,7 +27,10 @@ class Database:
     def __init__(self, url: str) -> None:
         # hide_parameters keeps bound values (amounts, emails) out of error messages.
         self.engine: AsyncEngine = create_async_engine(
-            url, hide_parameters=True, pool_pre_ping=True
+            url,
+            hide_parameters=True,
+            pool_pre_ping=True,
+            connect_args={"server_settings": {"statement_timeout": str(STATEMENT_TIMEOUT_MS)}},
         )
         self.session_factory: SessionFactory = async_sessionmaker(
             self.engine, expire_on_commit=False

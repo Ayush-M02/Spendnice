@@ -10,8 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from spendnice.core.dates import utc_now
 from spendnice.core.db import SessionFactory
-from spendnice.core.errors import FieldMessage, NotFoundError, ValidationError
-from spendnice.core.limits import DELETED_TRANSACTION_RETENTION
+from spendnice.core.errors import (
+    ConflictError,
+    ErrorCode,
+    FieldMessage,
+    NotFoundError,
+    ValidationError,
+)
+from spendnice.core.limits import DELETED_TRANSACTION_RETENTION, MAX_EXPORT_ROWS
 from spendnice.core.live_sync import notify_user_changed
 from spendnice.core.logging import get_logger
 from spendnice.core.money import Paise
@@ -253,6 +259,8 @@ async def export_transactions(
     """Return every transaction matching the query, for a download."""
     async with session.begin():
         rows = await repository.list_all_transactions(session, user_id, query)
+        if len(rows) > MAX_EXPORT_ROWS:
+            raise ConflictError("export too large", code=ErrorCode.EXPORT_TOO_LARGE)
         return [TransactionDetails.model_validate(row) for row in rows]
 
 

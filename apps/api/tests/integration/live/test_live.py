@@ -392,8 +392,6 @@ async def test_every_emailed_link_signals(
         assert (await client.post(f"/api/v1/auth/{finish}", json=sent)).status_code == 204
         assert signalled == [str(ananya)], finish
 
-    email = {"email": "ananya@example.com"}
-    await use("resend-verification", email, "verify-email", {})
     move = {"current_password": PASSWORD, "new_email": "new@example.com"}
     await use("change-email", move, "confirm-email", {})
     await use(

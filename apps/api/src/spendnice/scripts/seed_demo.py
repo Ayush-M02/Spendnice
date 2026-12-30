@@ -14,7 +14,7 @@ from spendnice.core.db import Database, SessionFactory
 from spendnice.core.limits import EARLIEST_TRANSACTION_DATE
 from spendnice.core.security import hash_password
 from spendnice.modules.account import create_account
-from spendnice.modules.auth import find_user_id, mark_email_verified
+from spendnice.modules.auth import find_user_id
 from spendnice.modules.categories import TransactionType
 from spendnice.modules.profile import HouseholdType, ProfileUpdate, today_for_user, update_profile
 from spendnice.modules.transactions import (
@@ -118,7 +118,6 @@ async def seed(session_factory: SessionFactory) -> bool:
             )
             if not outcome.is_new or outcome.user_id is None:
                 return False
-            await mark_email_verified(session, outcome.user_id)
         await update_profile(
             session,
             outcome.user_id,

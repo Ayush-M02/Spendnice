@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 
 from spendnice.core.db import DbSession
-from spendnice.modules.auth import CurrentUser, SignedIn, WriteLimit
+from spendnice.modules.auth import CurrentUser, ReadLimit, SignedIn, WriteLimit
 from spendnice.modules.emergency_fund import service
 from spendnice.modules.emergency_fund.schemas import (
     EmergencyFundDetails,
@@ -14,7 +14,7 @@ from spendnice.modules.emergency_fund.schemas import (
 router = APIRouter(prefix="/emergency-fund", tags=["emergency fund"], dependencies=[SignedIn])
 
 
-@router.get("", operation_id="emergency_fund_get")
+@router.get("", operation_id="emergency_fund_get", dependencies=[ReadLimit])
 async def get_fund(user: CurrentUser, session: DbSession) -> EmergencyFundDetails:
     """The calculator's inputs (the defaults until first saved) and their result."""
     return await service.get_fund(session, user.id)
@@ -28,7 +28,11 @@ async def save_fund(
     return await service.save_fund(session, user.id, body)
 
 
-@router.get("/suggested-essentials", operation_id="emergency_fund_suggested_essentials")
+@router.get(
+    "/suggested-essentials",
+    operation_id="emergency_fund_suggested_essentials",
+    dependencies=[ReadLimit],
+)
 async def suggest(user: CurrentUser, session: DbSession) -> SuggestedEssentials:
     """For "Use my average": a month of essential spending over the last 3 whole months."""
     return await service.suggest(session, user.id)

@@ -8,7 +8,7 @@ from fastapi.responses import StreamingResponse
 from spendnice.core.db import DbSession
 from spendnice.core.rate_limit import Limit, Limiter
 from spendnice.core.storage import Store
-from spendnice.modules.auth import CurrentUser, SignedIn, WriteLimit
+from spendnice.modules.auth import CurrentUser, ReadLimit, SignedIn, WriteLimit
 from spendnice.modules.profile import service
 from spendnice.modules.profile.photo import PHOTO_CONTENT_TYPE
 from spendnice.modules.profile.schemas import ProfileDetails, ProfileUpdate
@@ -33,7 +33,7 @@ async def limit_photo_uploads(user: CurrentUser, limiter: Limiter) -> None:
     await limiter.hit(PHOTOS_PER_USER, str(user.id))
 
 
-@router.get("", operation_id="profile_get")
+@router.get("", operation_id="profile_get", dependencies=[ReadLimit])
 async def get_profile(user: CurrentUser, session: DbSession) -> ProfileDetails:
     """Return the user's details."""
     return await service.get_profile(session, user.id)
@@ -76,6 +76,7 @@ async def remove_photo(user: CurrentUser, session: DbSession, storage: Store) ->
     operation_id="profile_photo_get",
     response_class=StreamingResponse,
     responses={200: {"content": {PHOTO_CONTENT_TYPE: {}}}},
+    dependencies=[ReadLimit],
 )
 async def get_photo(user: CurrentUser, session: DbSession, storage: Store) -> StreamingResponse:
     """Return the photo. Same origin, so pages can show it without a signed URL."""

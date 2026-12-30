@@ -14,7 +14,6 @@ const user: Me = {
   id: 'u',
   full_name: 'Ananya Iyer',
   email: 'a@example.com',
-  is_email_verified: true,
   password_changed_on: '2026-12-11',
   theme: 'system',
   pending_email: null,

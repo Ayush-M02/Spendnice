@@ -7,6 +7,7 @@ share of the previous window that still overlaps the last `window_seconds`.
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from ipaddress import IPv4Address, IPv6Network, ip_address
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -138,7 +139,20 @@ Limiter = Annotated[RateLimiter, Depends(get_rate_limiter)]
 
 def by_ip(request: Request) -> str:
     """Identify the caller by address. uvicorn resolves X-Forwarded-For, from Caddy only."""
-    return request.client.host if request.client else "unknown"
+    return client_network(request.client.host) if request.client else "unknown"
+
+
+def client_network(host: str) -> str:
+    """The address to count by: an IPv6 client owns its whole /64."""
+    try:
+        address = ip_address(host)
+    except ValueError:
+        return host
+    if isinstance(address, IPv4Address):
+        return str(address)
+    if address.ipv4_mapped is not None:
+        return str(address.ipv4_mapped)
+    return str(IPv6Network((address, 64), strict=False))
 
 
 class RateLimit:

@@ -35,3 +35,15 @@ async def limit_writes(user: CurrentUser, limiter: Limiter) -> None:
 
 # For every route that changes data and has no stricter limit: `dependencies=[WriteLimit]`.
 WriteLimit = Depends(limit_writes)
+
+# Well above what several open tabs ask for, live refreshes included.
+READS_PER_USER = Limit("reads.user", max_hits=3000, window_seconds=60)
+
+
+async def limit_reads(user: CurrentUser, limiter: Limiter) -> None:
+    """Count a read against the signed-in user."""
+    await limiter.hit(READS_PER_USER, str(user.id))
+
+
+# For every route that reads the user's data.
+ReadLimit = Depends(limit_reads)

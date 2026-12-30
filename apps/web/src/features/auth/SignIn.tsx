@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useForm, useWatch } from 'react-hook-form';
 
@@ -24,6 +25,7 @@ interface SignInProps {
 
 export function SignIn({ withGoogle, googleProblem }: SignInProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const form = useForm({
     resolver: formResolver(schemas.AuthSignInBody),
     defaultValues: {
@@ -33,7 +35,11 @@ export function SignIn({ withGoogle, googleProblem }: SignInProps) {
     },
   });
   const signIn = useFormMutation(useAuthSignIn, form, {
-    onSuccess: () => router.replace('/wallet'),
+    onSuccess: () => {
+      // Nothing loaded for whoever was here before may show.
+      queryClient.clear();
+      router.replace('/wallet');
+    },
   });
   const { errors } = form.formState;
   const keepSignedIn = useWatch({ control: form.control, name: 'keep_signed_in' });

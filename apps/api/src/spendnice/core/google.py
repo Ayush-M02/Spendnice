@@ -58,6 +58,8 @@ class GoogleIdentity:
     email: str
     email_verified: bool
     name: str | None
+    # Google runs the mailbox: Gmail, or a Workspace domain (the `hd` claim).
+    is_authoritative: bool
 
 
 def code_challenge(verifier: str) -> str:
@@ -127,6 +129,8 @@ class GoogleOidc:
             email=checked_email,
             email_verified=claims.get("email_verified") is True,
             name=name if isinstance(name, str) else None,
+            is_authoritative=checked_email.endswith("@gmail.com")
+            or isinstance(claims.get("hd"), str),
         )
 
     async def _verify(self, id_token: str, nonce: str) -> dict[str, object]:

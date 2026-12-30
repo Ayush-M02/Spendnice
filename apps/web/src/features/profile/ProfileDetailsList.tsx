@@ -1,8 +1,6 @@
-import { CircleCheck, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import type { Me, ProfileDetails, TransactionStats } from '@/api';
-import { Chip } from '@/components/ui/Chip';
 import { formatCount, formatDate, formatPhone } from '@/lib/format';
 
 import { HOUSEHOLD_LABELS } from './householdLabels';
@@ -18,16 +16,7 @@ export function ProfileDetailsList({ user, profile, stats }: ProfileDetailsListP
     <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-y-4">
       <Detail label="Full name">{profile.full_name}</Detail>
       <Detail label="Email address">
-        <span className="mr-2">{user.email}</span>
-        {user.is_email_verified ? (
-          <Chip variant="income" icon={<CircleCheck aria-hidden className="size-3.5" />}>
-            Verified
-          </Chip>
-        ) : (
-          <Chip variant="warning" icon={<TriangleAlert aria-hidden className="size-3.5" />}>
-            Not verified
-          </Chip>
-        )}
+        {user.email}
         {user.pending_email && (
           <span className="mt-1 block text-small font-normal text-ink-2">
             Waiting for you to confirm {user.pending_email}. Check that inbox for the link.

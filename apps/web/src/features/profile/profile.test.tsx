@@ -13,7 +13,6 @@ const user: Me = {
   id: 'u',
   full_name: 'Ananya Iyer',
   email: 'a@example.com',
-  is_email_verified: true,
   password_changed_on: '2026-12-01',
   theme: 'system',
   pending_email: null,
@@ -57,7 +56,6 @@ it('shows the details, formatted', () => {
   expect(screen.getByText('+91 98765 43210')).toBeVisible();
   expect(screen.getByText('Young working professional · Bengaluru')).toBeVisible();
   expect(screen.getByText('01 Dec 2026')).toBeVisible();
-  expect(screen.getByText('Verified')).toBeVisible();
 });
 
 it('counts transactions once there are some', () => {
@@ -69,9 +67,8 @@ it('counts transactions once there are some', () => {
 });
 
 it('says what is missing for a new account', () => {
-  show(bare, { ...user, is_email_verified: false });
+  show(bare);
   expect(screen.getAllByText('Not added')).toHaveLength(3);
-  expect(screen.getByText('Not verified')).toBeVisible();
 });
 
 it('sends only what changed, and clears a field that was emptied', async () => {

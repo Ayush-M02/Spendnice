@@ -4,6 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from spendnice.core.audit import ClientInfo, record_audit_event
+from spendnice.core.crypto import KeyRing
 from spendnice.core.dates import utc_now
 from spendnice.core.errors import (
     ConflictError,
@@ -22,9 +23,11 @@ from spendnice.modules.auth.link_service import use_link
 from spendnice.modules.auth.models import TokenPurpose
 from spendnice.modules.auth.password_service import require_current_password
 from spendnice.modules.auth.schemas import ChangeEmailRequest, SignedInUser
-from spendnice.modules.auth.tasks import SendEmailArgs, send_email
+from spendnice.modules.auth.tasks import SendEmailArgs, notice_context, send_email
 
 CHANGE_EMAIL_PER_USER = Limit("change_email.user", max_hits=5, window_seconds=60 * 60)
+# So that several accounts cannot flood one stranger's inbox.
+CHANGE_EMAIL_PER_ADDRESS = Limit("change_email.address", max_hits=3, window_seconds=60 * 60)
 
 
 async def request_email_change(
@@ -34,6 +37,7 @@ async def request_email_change(
     *,
     limiter: RateLimiter,
     queue: TaskQueue,
+    key_ring: KeyRing,
     client: ClientInfo,
 ) -> None:
     """Send a link to the new address. The answer is the same whether or not it is taken."""
@@ -42,20 +46,27 @@ async def request_email_change(
         raise ValidationError(
             "email unchanged", field_errors={"new_email": FieldMessage.EMAIL_UNCHANGED}
         )
-    await require_current_password(session, current_user.id, request.current_password)
+    stored_hash = await require_current_password(session, current_user.id, request.current_password)
+    # After the password, so a wrong guess does not use up the address's limit.
+    await limiter.hit(CHANGE_EMAIL_PER_ADDRESS, request.new_email)
     async with session.begin():
         user = await repository.lock_user(session, current_user.id)
-        if user is None:
-            raise UnauthorizedError("account deleted during the request")
+        # A reset may have ended this session while the password was being checked.
+        if user is None or user.password_hash != stored_hash:
+            raise UnauthorizedError("account changed during the request")
         user.pending_email = request.new_email
+        sealed_old = key_ring.encrypt(user.email, context=notice_context(user.id))
         # Only the newest request may finish, so no older link can move the account.
         await repository.void_tokens(session, user.id, [TokenPurpose.CHANGE_EMAIL], now=utc_now())
         record_audit_event(session, "auth.email_change_requested", client=client, user_id=user.id)
         await notify_user_changed(session, user.id)
     # The notice first, so it reaches the old address even if the link is used at once.
     # The worker decides between a link and a note that the address is taken.
-    for kind in (EmailKind.EMAIL_CHANGE_REQUESTED, EmailKind.CHANGE_EMAIL):
-        await queue.defer(send_email, SendEmailArgs(kind=kind, user_id=user.id))
+    notice = SendEmailArgs(
+        kind=EmailKind.EMAIL_CHANGE_REQUESTED, user_id=user.id, sealed_to=sealed_old
+    )
+    await queue.defer(send_email, notice)
+    await queue.defer(send_email, SendEmailArgs(kind=EmailKind.CHANGE_EMAIL, user_id=user.id))
 
 
 async def confirm_email_change(session: AsyncSession, token: str, *, client: ClientInfo) -> None:
@@ -73,6 +84,8 @@ async def confirm_email_change(session: AsyncSession, token: str, *, client: Cli
             user.pending_email = None
             # The link proves they can read the new address.
             user.email_verified_at = now
+            # A Google account linked through the old address must not keep its way in.
+            user.google_sub = None
             # Older verify and reset links went to the old address.
             await repository.void_tokens(session, user.id, list(TokenPurpose), now=now)
             record_audit_event(session, "auth.email_changed", client=client, user_id=user.id)
